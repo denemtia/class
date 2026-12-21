@@ -1,5 +1,5 @@
 // 방탈출 자동 테스트: 세 테마를 화면 조작만으로 끝까지 풀어 본다 (잠금, 실패 장면, 이어하기 포함).
-// 연습 모드로 돌리려면 주소 끝에 #practice 를 붙인다 (도전 모드의 추가 눈금 문제는 아직 이 테스트가 풀지 못한다).
+// 기본은 도전 모드(계산 눈금·연동 다이얼·톱니까지 푼다). 연습 모드로 돌리려면 주소 끝에 #practice 를 붙인다.
 // 사용: 저장소 맨 위에서  python3 -m http.server 8765  를 켜 두고
 //       cd escape/tests && npm i playwright && npx playwright install chromium && node run.mjs
 //       (다른 주소: node run.mjs https://denemtia.github.io/class/escape/)
@@ -17,11 +17,24 @@ const SET = s => s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["�
 const box = p.locator("#ov-box"), msg = () => p.textContent("#ov-msg");
 const story = async () => { while (await p.locator("#story").isVisible()) await p.click("#st-next"); };
 const open = async i => { await p.click(`#chips [data-st="${i}"]`); };
+// 도전 모드 장치: 계산 문제 눈금(정답은 game.js의 adjust와 같다)과 마지막 장소의 맞물린 톱니
+const CH = !/#practice/.test(BASE);
+const SLIDE = {"sw:0": [9], "bench:0": [28], "bench:1": [270], "garage:0": [54], "drone:0": [8, 3], "labx:0": [8, 4], "map:0": [60, 30], "belt:0": [3], "power:0": [4], "printer:0": [24], "village:1": [4, 1]};
+async function challengeFill(st, k, s) {
+  if (!CH) return;
+  let vals = SLIDE[st.id + ":" + k] || [];
+  if (["draw", "place"].includes(s.type)) vals = [s.model.flat().reduce((a, b) => a + b, 0)];
+  const n = await p.locator(".calibrate input[type=range]").count();
+  if (n !== vals.length + 0 && !st.final) throw `${st.id}:${k} 도전 모드 눈금 ${n}개, 테스트가 아는 정답 ${vals.length}개`;
+  if (vals.length) await p.evaluate(v => { const rs = [...document.querySelectorAll(".calibrate input[type=range]")]; v.forEach((x, i) => { rs[i].value = x; rs[i].oninput?.(); }); }, vals);
+  if (st.final) for (let i = 0; i < 3; i++) for (let m = 0; m < 4 && !(await p.locator(".gear").nth(i).evaluate(e => e.classList.contains("aligned"))); m++) await p.locator(".gear").nth(i).click();
+}
 async function fill(s) {
   if (s.type === "rig") for (let i = 0; i < s.slots.length; i++) { if (await box.locator(`[data-slot="${i}"] [data-item="${s.slots[i].want}"]`).count()) continue; await box.locator(`.tray2 [data-item="${s.slots[i].want}"]`).click(); await box.locator(`[data-slot="${i}"]`).click(); }
   if (s.type === "sort") for (let i = 0; i < s.items.length; i++) { await box.locator(`.tray2 .chip[data-i="${i}"]`).click(); await box.locator(`.bin[data-b="${s.ans[i]}"] > b`).click(); }
   if (s.type === "switches") for (const i of s.ans) await box.locator(`[data-sw="${i}"]`).click();
-  if (s.type === "dial") { const set = SET(s); for (let i = 0; i < s.ans.length; i++) for (let k = 0; k < set.indexOf(s.ans[i]); k++) await box.locator(`.dial[data-d="${i}"] [data-turn="1"]`).click(); }
+  // 왼쪽부터 글자를 읽어 가며 맞춘다 (도전 모드는 바퀴를 돌리면 오른쪽 바퀴도 함께 돈다)
+  if (s.type === "dial") { const set = SET(s); for (let i = 0; i < s.ans.length; i++) for (let n = 0; n <= set.length && (await box.locator(`.dial[data-d="${i}"] b`).textContent()) !== s.ans[i]; n++) await box.locator(`.dial[data-d="${i}"] [data-turn="1"]`).click(); }
   if (s.type === "heat") {
     // 차가운 조각 → 거절, B(열경화성) 가열 후 → 거절, 도전 모드에서 A를 너무 데우면 → 넘침, 알맞게 데운 A → 틀에서 굳어 열쇠
     const temp = async i => parseInt(await box.locator(`[data-piece="${i}"] output`).textContent());
@@ -59,11 +72,12 @@ for (const [key, T] of Object.entries(THEMES)) {
       // 가방에 없는 물건은 source에서 꺼내 온다 (먼저 틀린 것을 가져가 실패 장면을 확인)
       if (s.type === "rig") for (const sl of s.slots) { const src = sources.find(x => x.steps[0].items.includes(sl.want)); if (!src || (s.tray || []).includes(sl.want)) continue;
         const wrong = Object.keys(s.fail || {}).find(id => src.steps[0].items.includes(id));
-        if (wrong && s.slots.length === 1) { await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); await p.click("#ov-close"); await open(i); await box.locator(`.tray2 [data-item="${wrong}"]`).click(); await box.locator('[data-slot="0"]').click(); await p.click("#ov-ok"); const m = await msg(); if (!m.includes(s.fail[wrong].replace(/<[^>]+>/g, "").slice(0, 12))) throw `${key}/${st.id}: fail scene missing: ${m}`; await p.click("#ov-close"); await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); }
+        if (wrong && s.slots.length === 1) { await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); await p.click("#ov-close"); await open(i); await challengeFill(st, k, s); await box.locator(`.tray2 [data-item="${wrong}"]`).click(); await box.locator('[data-slot="0"]').click(); await p.click("#ov-ok"); const m = await msg(); if (!m.includes(s.fail[wrong].replace(/<[^>]+>/g, "").slice(0, 12))) throw `${key}/${st.id}: fail scene missing: ${m}`; await p.click("#ov-close"); await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); }
         else await open(ix(src.id));
         await box.locator(`[data-take="${sl.want}"]`).click(); await p.click("#ov-close"); }
       await open(i);
       if (await p.locator("#story").isVisible()) throw `${key}/${st.id}: unexpectedly locked: ${await p.textContent("#st-text")}`;
+      await challengeFill(st, k, s);
       if (k === 0 && s.type !== "rig") { await p.click("#ov-ok"); if (!(await msg())) throw `${key}/${st.id}: no feedback on empty try`; }
       // 그 자리의 함정 물건으로 한 번 실패해 본다
       if (s.type === "rig" && s.fail) { const bad = Object.keys(s.fail).find(id => (s.tray || []).includes(id)); if (bad) { await fillWrong(s, bad); } }
