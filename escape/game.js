@@ -149,7 +149,9 @@ const W = {
     const pal = el("div", "tray2"), slots = el("div", "rslots"); box.append(pal, slots);
     const draw = () => {
       pal.innerHTML = ""; slots.innerHTML = "";
-      const pool = [...(s.tray || []), ...S.inv].filter(id => !at.includes(id));
+      // 가방에서는 이 장치에 맞는 부품과 이 장치의 함정 부품만 꺼낸다 (다른 곳에서 담은 물건은 보이지 않게)
+      const fits = id => s.slots.some(sl => sl.want === id) || (s.fail && id in s.fail);
+      const pool = [...new Set([...(s.tray || []), ...S.inv.filter(fits)])].filter(id => !at.includes(id));
       pool.forEach(id => { const c = itemChip(id); if (id === sel) c.classList.add("sel"); c.title = T.items[id].d || ""; c.onclick = () => { sel = sel === id ? null : id; draw(); }; pal.append(c); });
       if (!pool.length) pal.append(el("small", "", at.some(Boolean) ? "모두 놓았어요." : "쓸 수 있는 물건이 없어요. 방 안에서 찾아 가방에 넣어 오세요."));
       const info = sel && T.items[sel].d; if (info) pal.append(el("small", "full", `🔍 ${T.items[sel].n}: ${info}`));
@@ -707,7 +709,9 @@ function openStation(i) {
     if (r !== true) return say(r);
     closeOv();
     if (k + 1 < st.steps.length) { S.prog[st.id] = k + 1; save(); labels(); return story([`✨ ${s.ok || "됐다!"}`], () => objective()===i ? openStation(i) : labels()); }
-    S.sol[st.id] = true; S.inv = S.inv.filter(id => !(st.needs?.items || []).includes(id)); give(st.gives); if (st.note) S.notes.push(st.note); save(); labels();
+    // 풀고 나면 이 장소에서 쓴 물건과, 이 장소의 함정으로만 쓰이던 물건(이제 쓸모없음)은 가방에서 뺀다
+    const traps = st.steps.flatMap(x => Object.keys(x.fail || {})).filter(id => !T.stations.some(o => !S.sol[o.id] && o !== st && o.steps.some(x => x.slots?.some(sl => sl.want === id) || (x.fail && id in x.fail))));
+    S.sol[st.id] = true; S.inv = S.inv.filter(id => !(st.needs?.items || []).includes(id) && !traps.includes(id)); give(st.gives); if (st.note) S.notes.push(st.note); save(); labels();
     story([`✨ ${st.reward}`, ...(st.gives ? [`🎒 가방에 들어왔다: <b>${st.gives.map(id => T.items[id].n).join(", ")}</b>`] : []), ...(st.note ? [`📒 수첩에 적었다.<br>${st.note}`] : [])], () => st.final && finish());
   };
   $("ov-hint").onclick = () => {
