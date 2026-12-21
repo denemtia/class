@@ -312,6 +312,7 @@ function openStation(i) {
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
     $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
     check = W[s.type](s, $("ov-box"), () => { S.pen = (S.pen || 0) + PEN; save(); });
+    instrument(st,k,s);
   };
   say(""); show();
   $("ov-ok").onclick = () => {
@@ -358,16 +359,124 @@ function still(fx, frame, update) {
   return canvas;
 }
 
+let lastShot=2;
 function cinematic(lines,i){
-  const intro=lines===T.intro, ending=lines===T.outro||lines===T.late;
-  $("story").classList.toggle("cinema",intro||ending);
-  $("story").querySelector(".film")?.remove();
-  if(!intro&&!ending)return;
-  const fx=T.look.fx;
+  const story=$("story"), intro=lines===T.intro, ending=lines===T.outro||lines===T.late;
+  const text=lines[i], dialogue=intro||ending||/^(✨|🎒|📒)/.test(text);
+  story.classList.toggle("cinema",dialogue);
+  story.querySelector(".film")?.remove();
+  if(!dialogue)return;
+  const fx=T.look.fx, names={ghost:"목공 선배",hearts:"하람",power:"루미"};
   const sequence={ghost:[0,5,2,1,2],hearts:[0,2,1,5],power:[0,2,1,3]};
-  const film=el("div","film");
-  film.append(still(fx,ending?5:sequence[fx][i]??0),el("b","",T.title+"　"+(i+1)+" / "+lines.length));
+  const film=el("div","film"), actor=el("div","actor "+fx);
+  const caption=/[“”]/.test(text)&&(intro||ending)?names[fx]:intro||ending?"나":/^✨/.test(text)?"작업 완료":/^🎒/.test(text)?"가방":"수첩";
+  const shot=intro?sequence[fx][i]??0:ending?5:lastShot;
+  film.append(still(fx,shot),actor,el("b","",T.title+"　"+(i+1)+" / "+lines.length));
   $("st-text").before(film);
+  $("st-text").dataset.speaker=caption;
+  $("st-text").scrollTop=0;
+  story.style.setProperty("--tone",({ghost:"#ffdb91",hearts:"#ffb8ce",power:"#81f6fc"})[fx]);
+  if(!reduce.matches)$("st-text").animate([{opacity:.25,translate:"0 6px"},{opacity:1,translate:"0 0"}],{duration:220});
+}
+
+// Visual state is read from the controls; only the original puzzle checks decide success.
+const plates={sw:[0],shelf:[1],bench:[2,3],lab:[4],safe:[5],board:[6],door:[7],
+  belt:[8],museum:[9,10],garage:[11],drone:[12],desk:[13],gate:[14],
+  power:[16],store:[17],labx:[18],map:[19],village:[20,20],printer:[21],tower:[22]};
+function instrument(st,k,s){
+  lastShot=st.wall+2;
+  const code=plates[st.id][k],box=$("ov-box"),panel=$("instrument"),host=$("ov-main");
+  const tile=code%16,cols=code<16?4:3, rows=code<16?4:2;
+  const face=el("div","machine"),status=el("div","reading");
+  const plate=el("div","plate"),fx=el("div","effect");
+  panel.replaceChildren(face,status);face.append(plate,fx);
+  panel.dataset.kind=s.type;
+  if(code===22)plate.append(still("power",5));
+  else{
+    plate.style.backgroundImage="url(./img/"+(code<16?"tools":"devices")+".webp)";
+    plate.style.backgroundSize=cols*100+"% "+rows*100+"%";
+    plate.style.backgroundPosition=(tile%cols)*100/(cols-1)+"% "+Math.floor(tile/cols)*100/(rows-1)+"%";
+  }
+  if(st.id==="village"&&k)plate.style.transform="scale(1.9) translate(-20%,-21%)";
+  const count=sel=>box.querySelectorAll(sel).length;
+  const label=sel=>[...box.querySelectorAll(sel)].map(o=>o.textContent).join(" · ");
+  function sync(){
+    const placed=count(".rslot.full"), taken=count(".held");
+    const messages={
+      rig:"부품 배치　"+placed+" / "+(s.slots?.length||0),
+      sort:"수하물 분류　"+count(".bin .chip")+" / "+(s.items?.length||0),
+      take:"가방에 담은 물건　"+taken,
+      heat:count(".keyed")?"열쇠 성형 완료":count(".hot")?"가열 중":"가열 대기",
+      switches:"차단기 ON　"+count(".sw.on"),
+      draw:"칠한 칸　"+count(".vg button.on"),
+      place:"도면 배치　"+count(".slot .card2")+" / 3",
+      dial:"입력　"+label(".dial b"),
+      build:"블록　"+[...box.querySelectorAll(".pad button")].reduce((n,b)=>n+Number(b.textContent),0)
+    };
+    status.textContent=messages[s.type]||s.title;
+    face.classList.toggle("powered",!!(placed||taken||count(".sw.on,.hot,.keyed,.bin .chip,.slot .card2,.pad .on,.vg button.on")));
+    if(code===0)face.classList.toggle("joined",placed>0);
+  }
+  sync();
+  function motion(e){
+    const b=e.target.closest("button");if(!b)return;
+    sync();
+    if(reduce.matches)return;
+    const frames=(o,a,d=420)=>o.animate(a.map(v=>({opacity:1,...v})),{duration:d,easing:"ease-out"});
+    const from=b.closest(".dial");
+    if(from)frames(from.querySelector("b"),[{transform:"rotateX(58deg)"},{transform:"rotateX(0)"}],210);
+    if(b.matches("[data-item],[data-card],[data-i]")&&!b.closest(".bin"))return;
+    if(b.matches("[data-take],[data-slot],[data-b]")){
+      const dest=box.querySelector(b.dataset.slot!=null?'[data-slot="'+b.dataset.slot+'"]':b.dataset.b!=null?'[data-b="'+b.dataset.b+'"]':'[data-take="'+b.dataset.take+'"]');
+      if(dest)frames(dest,[{transform:"translateY(-5px)",filter:"brightness(1.45)"},{transform:"translateY(0)",filter:"none"}],280);
+    }
+    fx.className="effect";fx.replaceChildren();
+    if(code===21||code===19||code===8||code===12||code===7||code===2||code===20){
+      // Animate individual device parts in the same coordinate space as the plate.
+      fx.classList.add("parts");
+      const part=(type,x,y,w,h)=>{
+        const o=el("i",type);
+        o.style.cssText="left:"+x+"%;top:"+y+"%;width:"+w+"%;height:"+h+"%";
+        fx.append(o);return o;
+      };
+      if(code===21){
+        frames(part("nozzle",49,37,7,10),[{translate:"-120% 0"},{translate:"130% 0"},{translate:"0 0",opacity:0}],600);
+        frames(part("filament",20,60,62,2),[{scale:"0 1"},{scale:"1 1"},{opacity:0}],690);
+      }else if(code===19){
+        for(const [x,y] of [[24,54],[62,34],[72,58]])frames(part("ping",x,y,8,8),[{scale:.2},{scale:3,opacity:0}],700);
+      }else if(code===8){
+        frames(part("rollers",0,86,100,11),[{translate:"-15% 0"},{translate:"12% 0",opacity:0}],650);
+      }else if(code===12){
+        for(let x of [4,62])frames(part("propeller",x,24,34,4),[{scale:"1 1"},{scale:"0.06 1"},{scale:"1 1"},{scale:"0.1 1"},{scale:"1 1",opacity:0}],420);
+      }else if(code===20){
+        frames(part("drop",56,34,4,6),[{translate:"0 0"},{translate:"0 540%",opacity:0}],630);
+      }else{
+        frames(part("insert",code===7?26:20,code===7?21:35,code===7?46:59,code===7?62:38),[{translate:"0 -40%",opacity:0},{translate:"0 0"},{translate:"0 0",opacity:0}],740);
+      }
+    }else if(code===5||code===10||code===3){
+      fx.classList.add("ring");
+      frames(fx,[{rotate:"0deg"},{rotate:(Number(b.dataset.turn)||1)*70+"deg",opacity:0}]);
+    }else if(code===18){
+      for(let i=0;i<12;i++){
+        const dot=el("i","bubble");dot.style.left=(i%2?27:65)+i%5*2+"%";fx.append(dot);
+        frames(dot,[{translate:"0 0"},{translate:"0 -60px",opacity:0}],410+i*40);
+      }
+    }else if(code===4||code===16||code===0){
+      fx.classList.add(code===4?"heatGlow":"spark");
+      frames(fx,[{opacity:0},{opacity:.85},{opacity:0}],620);
+    }else if(code===11||code===1||code===17){
+      frames(plate,[{scale:1.07},{scale:1.16,translate:"5% 0"},{scale:1.07,translate:"0 0"}]);
+    }else if(code===22){
+      fx.classList.add("rotor");frames(fx,[{rotate:"0deg"},{rotate:"240deg",opacity:0}],810);
+    }else{
+      fx.classList.add("beam");
+      frames(fx,[{top:"5%"},{top:"95%",opacity:0}],610);
+    }
+  }
+  box.addEventListener("click",motion);
+  const observer=new MutationObserver(sync);
+  observer.observe(box,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+  cleanup.push(()=>{box.removeEventListener("click",motion);observer.disconnect()});
 }
 
 // Compute the next scene from the existing save, including trips back for tools.
@@ -424,26 +533,19 @@ function sceneUI(){
   }
 }
 
-// Original translucent chalk spirit, with an apron and a little carpenter's pencil.
+// Use the same portrait on the workshop window and in dialogue.
 function spirit(){
-  const c=el("canvas");c.width=256;c.height=352;
-  const p=c.getContext("2d");
-  const shape=(d,color)=>{const a=new Path2D(d);p.fillStyle=color;p.fill(a);p.strokeStyle="#dcffff";p.lineWidth=3;p.stroke(a)};
-  const fog=p.createLinearGradient(0,20,0,330);fog.addColorStop(0,"#eeffff");fog.addColorStop(.6,"#97e5fa");fog.addColorStop(1,"#70cdff08");
-  p.shadowColor="#80e6ff";p.shadowBlur=15;
-  shape("M50 133 Q28 55 98 38 Q176 9 202 92 Q214 134 191 166 C230 274 123 301 210 322 Q137 336 111 282 Q79 316 54 289 C105 260 20 218 50 133",fog);
-  p.shadowBlur=0;
-  shape("M46 120 Q20 81 64 44 L50 28 L93 33 Q150 0 197 63 L213 121 Q185 92 167 76 L154 100 L128 75 Q115 91 91 103 L98 79Z","#427694");
-  for(const x of [91,159]){
-    p.fillStyle="#18475f";p.beginPath();p.ellipse(x,129,9,14,0,0,7);p.fill();
-    p.fillStyle="#fff";p.fillRect(x-4,120,6,6);p.fillStyle="#ed9da5";p.fillRect(x-12,151,23,5);
-  }
-  shape("M117 150 Q126 155 135 150 Q128 173 117 150","#255579");
-  shape("M81 177 L101 176 L102 196 H149 L150 176 H169 L181 251 Q126 278 70 250Z","#346383");
-  shape("M101 220 H150 V246 H101Z","#235272");
-  shape("M165 211 L204 137 L216 129 L215 144 L177 220Z","#f2b950");
-  shape("M42 184 Q12 221 79 225 Q104 199 42 184 M194 179 Q224 213 170 222 Q144 198 194 179",fog);
-  return c;
+  const c=el("canvas"),p=c.getContext("2d"),img=new Image();
+  c.width=350;c.height=580;
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  img.onload=()=>{
+    p.drawImage(img,0,85,526,820,0,0,c.width,c.height);
+    const fade=p.createLinearGradient(0,350,0,570);
+    fade.addColorStop(0,"#fff");fade.addColorStop(1,"#fff0");
+    p.globalCompositeOperation="destination-in";p.fillStyle=fade;p.fillRect(0,0,350,580);
+    map.needsUpdate=true;
+  };
+  img.src="./img/cast.webp";return map;
 }
 
 let R3=null,labels=()=>{},face=()=>{};
@@ -468,26 +570,19 @@ function buildRoom(){
     const wall=new THREE.Mesh(new THREE.PlaneGeometry(9,5.97),new THREE.MeshBasicMaterial({map}));
     wall.rotation.y=-w*HALF;wall.translateZ(-4.5);walls.push(wall);scene.add(wall);
   }
-  const ghost=new THREE.Sprite(new THREE.SpriteMaterial({map:texture(spirit()),transparent:true,depthWrite:false}));
-  ghost.scale.set(1.12,1.54,1);ghost.position.set(.37,.12,-4);scene.add(ghost);
+  const ghost=new THREE.Sprite(new THREE.SpriteMaterial({map:spirit(),color:0x9feaff,transparent:true,depthWrite:false}));
+  ghost.scale.set(1.24,2.05,1);ghost.position.set(.37,.12,-4);scene.add(ghost);
   const anchors=[[-2.65,-.04],[2.87,-.26],[-1.65,-.76],[2.83,.46],[-2.31,.12],[2.02,.05],[0,-.24]];
   T.stations.forEach((st,i)=>{
     const a=st.wall*HALF, [x,y]=anchors[i],g=new THREE.Group();
     g.rotation.y=-a;g.translateZ(-4.4);g.translateX(x);
     const hit=new THREE.Mesh(new THREE.PlaneGeometry(i===6?7:3.28,4.7),new THREE.MeshBasicMaterial({visible:false}));
     const tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false}));
-    tag.scale.set(2.91,.73,1);tag.position.y=1.94;
+    tag.scale.set(2.64,.66,1);tag.position.x=THREE.MathUtils.clamp(x,-2.78,2.78)-x;tag.position.y=1.94;
     const target=new THREE.Sprite(new THREE.SpriteMaterial({map:textTexture("◎",128,128,108,"#ffea92",null),transparent:true,depthTest:false}));
     target.position.y=i===0?-1.03:y;target.scale.setScalar(.68);
     g.add(hit,tag,target);g.userData={tag,target};g.traverse(o=>o.userData.i=i);groups.push(g);scene.add(g);
   });
-  // Project a dimensional beveled switch onto the plate in the artwork.
-  const profile=new THREE.Shape();
-  profile.moveTo(-.17,-.37);profile.lineTo(.17,-.37);profile.lineTo(.17,.37);profile.lineTo(-.17,.37);profile.closePath();
-  const rocker=new THREE.Mesh(new THREE.ExtrudeGeometry(profile,{depth:.09,bevelThickness:.025,bevelSize:.018,bevelSegments:3}),new THREE.MeshStandardMaterial({color:0xd5b893,metalness:.24,roughness:.44}));
-  rocker.position.set(-2.49,.02,-4.19);rocker.rotation.x=-.45;
-  const light=new THREE.PointLight(0xffdcad,7);light.position.set(-2,1,-2.7);
-  scene.add(light,rocker,new THREE.AmbientLight(0xbbeaff,1.2));
   let yaw=0,goal=0,down=null,moved=0,live=true;
   face=w=>{goal=yaw+Math.atan2(Math.sin(w*HALF-yaw),Math.cos(w*HALF-yaw))};
   $("turn-l").onclick=()=>goal=Math.round(goal/HALF-1)*HALF;
@@ -509,26 +604,30 @@ function buildRoom(){
       m.map?.dispose();m.map=textTexture((active?"▶ ":S.sol[st.id]?"✓ ":available(i)?"↩ ":"🔒 ")+st.name,512,128,55,active?"#261807":"#fff",active?"#ffda79":"#07172cda");m.needsUpdate=true;
       g.userData.target.visible=active;
     });
-    rocker.rotation.x=S.sol.sw ? .5 : -.45;
+
     face(T.stations[current].wall);chips();sceneUI();
   };
   yaw=goal=T.stations[objective()].wall*HALF;
   function frame(ms){
     if(!live)return;requestAnimationFrame(frame);
     if(document.hidden||!$("ov").hidden||!$("story").hidden||$("game").hidden)return;
-    const box=$("turn"), span=Math.min(box.clientWidth,box.clientHeight*621/412);
+    const box=$("turn"), span=Math.floor(Math.min(box.clientWidth,box.clientHeight*621/412));
     if(Math.abs(cv.clientWidth-span)>1||Math.abs(cv.clientHeight-span*412/621)>1){
       cv.style.width=span+"px";cv.style.height=span*412/621+"px";
     }
     const w=cv.clientWidth,h=cv.clientHeight;
+    const inset=Math.max(0,(box.clientWidth-w)/2-64)+"px";
+    if(box.style.getPropertyValue("--inset")!==inset)box.style.setProperty("--inset",inset);
     if(!w||!h)return;
-    if(cv.width!==Math.floor(w*renderer.getPixelRatio())||cv.height!==Math.floor(h*renderer.getPixelRatio())){
-      renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=2*Math.atan(1/cam.aspect)*180/Math.PI;cam.updateProjectionMatrix();
+    if(cam.aspect!==w/h||cv.width!==Math.floor(w*renderer.getPixelRatio())||cv.height!==Math.floor(h*renderer.getPixelRatio())){
+      renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=2*Math.atan(Math.min(5.97/9,1/cam.aspect)*.996)*180/Math.PI;cam.updateProjectionMatrix();
     }
     yaw+=(goal-yaw)*(reduce.matches?1:.14);cam.rotation.y=-yaw;
     const calm=S.calm||reduce.matches,t=ms/1000;
     ghost.visible=!calm;ghost.material.opacity=.44+.21*Math.sin(t*.8);ghost.position.y=.16+.12*Math.sin(t);
     const level=S.sol.sw?1:.5;
+    const view=String((Math.round(yaw/HALF)%4+4)%4);
+    if($("game").dataset.wall!==view)$("game").dataset.wall=view;
     walls.forEach(o=>o.material.color.setScalar(level*(!calm&&Math.sin(t*2)>.993 ? .81 : 1)));
     renderer.render(scene,cam);
   }
