@@ -1,9 +1,10 @@
 // 방탈출 자동 테스트: 세 테마를 화면 조작만으로 끝까지 풀어 본다 (잠금, 실패 장면, 이어하기 포함).
+// 연습 모드로 돌리려면 주소 끝에 #practice 를 붙인다 (도전 모드의 추가 눈금 문제는 아직 이 테스트가 풀지 못한다).
 // 사용: 저장소 맨 위에서  python3 -m http.server 8765  를 켜 두고
 //       cd escape/tests && npm i playwright && npx playwright install chromium && node run.mjs
 //       (다른 주소: node run.mjs https://denemtia.github.io/class/escape/)
 import {chromium} from "playwright";
-const BASE = process.argv[2] || "http://localhost:8765/escape/", PW = process.argv[3];
+const BASE = process.argv[2] || "http://localhost:8765/escape/", PW = process.argv[3], ROOT = BASE.replace(/#.*$/, "");
 const {THEMES} = await import("../themes.js");
 // game.js의 views()와 따로 적은 검산용 투상
 function views(h) { const N = 4, mk = () => Array.from({length: N}, () => Array(N).fill(0)), f = mk(), t = mk(), r = mk();
@@ -21,7 +22,16 @@ async function fill(s) {
   if (s.type === "sort") for (let i = 0; i < s.items.length; i++) { await box.locator(`.tray2 .chip[data-i="${i}"]`).click(); await box.locator(`.bin[data-b="${s.ans[i]}"] > b`).click(); }
   if (s.type === "switches") for (const i of s.ans) await box.locator(`[data-sw="${i}"]`).click();
   if (s.type === "dial") { const set = SET(s); for (let i = 0; i < s.ans.length; i++) for (let k = 0; k < set.indexOf(s.ans[i]); k++) await box.locator(`.dial[data-d="${i}"] [data-turn="1"]`).click(); }
-  if (s.type === "heat") { await box.locator('[data-press="0"]').click(); if (!/먼저 가열/.test(await msg())) throw "heat: cold press"; await box.locator('[data-h="0"]').click(); await box.locator('[data-h="1"]').click(); await box.locator('[data-press="1"]').click(); if (!/열경화성/.test(await msg())) throw "heat: thermoset msg"; await box.locator('[data-press="0"]').click(); }
+  if (s.type === "heat") {
+    // 차가운 조각 → 거절, B(열경화성) 가열 후 → 거절, 도전 모드에서 A를 너무 데우면 → 넘침, 알맞게 데운 A → 틀에서 굳어 열쇠
+    const temp = async i => parseInt(await box.locator(`[data-piece="${i}"] output`).textContent());
+    await box.locator('[data-press="0"]').click(); if (!/먼저.*가열/.test(await msg())) throw "heat: cold press";
+    await box.locator('[data-h="1"]').click(); await box.locator('[data-press="1"]').click(); if (!/열경화성/.test(await msg())) throw "heat: thermoset msg";
+    if (!/#practice/.test(BASE)) { for (let n = 0; n < 3; n++) await box.locator('[data-h="0"]').click(); await box.locator('[data-press="0"]').click(); if (!/넘쳐/.test(await msg())) throw "heat: overheat spill";
+      while (await temp(0) > 160) await p.waitForTimeout(300); }
+    if (await temp(0) < 80) await box.locator('[data-h="0"]').click();
+    await box.locator('[data-press="0"]').click(); await box.locator(".hmold.done").waitFor({timeout: 8000});
+  }
   if (s.type === "draw") { for (const k of "ftr") await box.locator(`[data-snap="${k}"]`).click(); const v = views(s.model); for (const k of "ftr") for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (v[k][r][c]) await box.locator(`.vg[data-v="${k}"] button`).nth(r * 4 + c).click(); }
   if (s.type === "place") { for (const k of "ftr") await box.locator(`[data-snap="${k}"]`).click();
     for (const [k, sl] of [["f", "c"], ["t", "d"], ["r", "r"]]) { await box.locator(`.tray2 [data-card="${k}"]`).click(); await box.locator(`[data-slot="${sl}"]`).click(); }
@@ -77,7 +87,7 @@ async function fillWrong(s, bad) {
   await p.click("#ov-ok"); const m = await msg(); if (!m.includes(s.fail[bad].replace(/<[^>]+>/g, "").slice(0, 10))) throw "fail scene missing for " + bad + ": " + m;
 }
 if (PW) {   // 선생님 화면: 비밀번호를 줬을 때만 확인
-  await p.goto(BASE + "teacher.html");
+  await p.goto(ROOT + "teacher.html");
   await p.fill("#pw", "wrong"); await p.click("#gate .btn"); await p.waitForTimeout(1500); if (!/달라요/.test(await p.textContent("#g-msg"))) throw "wrong pw accepted";
   await p.fill("#pw", PW); await p.click("#gate .btn"); await p.waitForSelector("#mon:not([hidden])", {timeout: 8000});
   await p.click('[data-tab="key"]'); console.log("teacher key rows:", await p.locator("#key tbody tr").count());
