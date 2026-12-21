@@ -107,6 +107,7 @@ for (const [key, T] of Object.entries(THEMES)) {
       // 그 자리의 함정 물건으로 한 번 실패해 본다
       if (s.type === "rig" && s.fail) { const bad = Object.keys(s.fail).find(id => (s.tray || []).includes(id)); if (bad) { await fillWrong(s, bad); } }
       await fill(s);
+      if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/${key}-${st.id}-${k}.jpg`, quality: 55});
       await p.click("#ov-ok");
       if (await p.locator("#ov").isVisible()) throw `not solved ${key}/${st.id}/${s.type}: ${await msg()}`;
       if (st.id === T.stations.filter(x => !x.source)[1].id && k === 0) { await p.reload(); await p.waitForTimeout(500); if (!(await p.locator("#game").isVisible())) throw "resume failed"; }
