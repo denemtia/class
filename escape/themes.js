@@ -15,7 +15,7 @@ const pic = f => `img/${f}.jpg`;
 const ORTHO = `<b>정투상법</b>: 물체를 똑바로 마주 보고 본 모양을 그리는 방법. 앞에서 본 모양은 <b>정면도</b>, 위에서 본 모양은 <b>평면도</b>, 오른쪽에서 본 모양은 <b>우측면도</b>.`;
 const THIRD = `<b>제3각법</b>: 본 쪽에 그대로 놓는 배치. <b>정면도</b>를 가운데 두고 <u>평면도는 위</u>, <u>우측면도는 오른쪽</u>. 우리나라 산업 표준(KS)이 정한 방법.`;
 
-export const THEMES = {
+const ALL = {
   horror: {
     emoji: "👻", title: "자정의 기술실", tag: "공포 (순한 맛)", unit: "재료의 종류 · 정투상법",
     look: {wall: 0x2c3338, floor: 0x3a2f28, light: 0x9fb4c8, dim: 0.55, fx: "ghost", dark: "sw"},
@@ -284,3 +284,6 @@ export const THEMES = {
     ],
   },
 };
+
+// 테마 고르기 화면에 보이는 순서: 등대섬 → 기술실 → 승강장
+export const THEMES = {island: ALL.island, horror: ALL.horror, love: ALL.love};
