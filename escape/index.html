@@ -740,7 +740,7 @@ body[data-scene=ghost]{--accent:#ffda87;--tint:#102f30}
 .rroll{position:absolute;inset:0 -40px 0 0;background:repeating-linear-gradient(90deg,#3a3542 0 18px,#2a2631 18px 22px);animation:rroll 1s linear infinite}
 @keyframes rroll{to{transform:translateX(22px)}}
 .rgate{position:absolute;left:52%;top:125px;width:0;height:0}
-.rgate b{position:absolute;left:-6px;top:-6px;width:72px;height:12px;border-radius:6px;background:#ffe16b;box-shadow:0 0 12px #ffe16b88;transform-origin:6px 6px;transform:rotate(calc(var(--g)*32deg));transition:transform .25s}
+.rgate b{position:absolute;left:-6px;top:-6px;width:44px;height:12px;border-radius:6px;background:#ffe16b;box-shadow:0 0 12px #ffe16b88;transform-origin:6px 6px;transform:rotate(calc(var(--g)*32deg));transition:transform .25s}
 .rgate::before{content:"";position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:#59505f;border:3px solid #ffe16b}
 .rlane{position:absolute;left:66%;right:8px;height:64px;border-radius:10px;background:#0004;border:2px dashed #fff3;display:grid;grid-template-columns:1fr auto;align-items:center;padding:4px 10px;overflow:hidden}
 .rlane.l0{top:10px}.rlane.l1{top:93px}.rlane.l2{top:176px}
@@ -755,6 +755,13 @@ body[data-scene=ghost]{--accent:#ffda87;--tint:#102f30}
 .rbag small{display:block;font-size:11px;font-weight:400;opacity:.7}
 .rbag.to0,.rbag.to1,.rbag.to2{transition:left .6s ease-in,top .6s ease-in,opacity .6s;left:70%;opacity:0}
 .rbag.to0{top:20px}.rbag.to1{top:103px}.rbag.to2{top:186px}
+.rpaths{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rp{fill:none;stroke:#ffffff22;stroke-width:6;vector-effect:non-scaling-stroke}
+.rp.on{stroke:#ffe16b;stroke-dasharray:10 8;animation:rflow .6s linear infinite;filter:drop-shadow(0 0 4px #ffe16b)}
+@keyframes rflow{to{stroke-dashoffset:-18}}
+.rlane.on{border:2px solid #ffe16b;background:#ffe16b1f;box-shadow:0 0 12px #ffe16b55}
+.rlane.on::before{content:"▶";position:absolute;left:-2px;top:50%;translate:-100% -50%;color:#ffe16b;font-size:18px}
+.rlane{overflow:visible}
 .rgates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .rgates button{min-height:54px;border-radius:10px;border:2px solid #fff4;background:#0003;color:inherit;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .rgates button.on{border-color:#ffe16b;background:#ffe16b26}
