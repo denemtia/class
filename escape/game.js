@@ -271,6 +271,79 @@ const W = {
       return `${s.why} (${bad}개가 다시 쓰러졌다)`;
     };
   },
+  // 등대 반사경: 거울을 눌러 돌려 등대 불빛을 구조선까지 보낸다
+  mirror(s, box) {
+    const {cols, rows, src, ship, rocks} = s, m = s.mirrors.map(x => ({...x, o: x.start || "/"}));
+    const st = el("div", "mgrid"); st.style.setProperty("--c", cols); st.style.setProperty("--r", rows);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const k = m.findIndex(x => x.r === r && x.c === c), cell = el(k >= 0 ? "button" : "div", "mcell");
+      if (rocks.some(([a, b]) => a === r && b === c)) cell.classList.add("rock");
+      if (k >= 0) { cell.type = "button"; cell.dataset.m = k; cell.classList.add("mir"); cell.onclick = () => { m[k].o = m[k].o === "/" ? "\\" : "/"; sfx("tap"); trace(); }; }
+      st.append(cell);
+    }
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", `0 0 ${cols * 10} ${rows * 10}`); svg.classList.add("mbeam");
+    st.append(svg, el("i", "msrc", "💡"), el("i", "mship", "🚢"));
+    st.querySelector(".msrc").style.top = `calc(${(src + .5) / rows * 100}% - 16px)`; st.querySelector(".mship").style.top = `calc(${(ship + .5) / rows * 100}% - 18px)`;
+    box.append(el("p", "guide", "거울을 눌러 기울기를 바꾸세요. 불빛이 바위에 막히거나 바다로 새지 않게, 구조선까지 이어지면 성공!"), st);
+    let hit = false;
+    function trace() {
+      let r = src, c = 0, dr = 0, dc = 1; const pts = [[0, r * 10 + 5]]; hit = false;
+      for (let n = 0; n < 60; n++) {
+        if (c >= cols) { hit = r === ship; pts.push([cols * 10, r * 10 + 5]); break; }
+        if (r < 0 || r >= rows || c < 0) { pts.push([c * 10 + 5 - dc * 5, r * 10 + 5 - dr * 5]); break; }
+        if (rocks.some(([a, b]) => a === r && b === c)) { pts.push([c * 10 + 5 - dc * 5, r * 10 + 5 - dr * 5]); break; }
+        const k = m.findIndex(x => x.r === r && x.c === c);
+        if (k >= 0) { pts.push([c * 10 + 5, r * 10 + 5]); [dr, dc] = m[k].o === "/" ? [-dc, -dr] : [dc, dr]; }
+        r += dr; c += dc;
+      }
+      svg.innerHTML = `<polyline points="${pts.map(p => p.join(",")).join(" ")}"/>`;
+      st.querySelectorAll(".mir").forEach(b => { const k = +b.dataset.m; b.dataset.o = m[k].o === "/" ? "a" : "b"; b.innerHTML = `<svg viewBox="0 0 10 10"><line x1="1.5" x2="8.5" y1="${m[k].o === "/" ? 8.5 : 1.5}" y2="${m[k].o === "/" ? 1.5 : 8.5}"/></svg>`; });
+      st.classList.toggle("lit", hit);
+    }
+    trace();
+    return () => hit || (s.why || "불빛이 구조선에 닿지 않았다. 빛이 어디서 꺾이고 어디서 막히는지 따라가 보자.");
+  },
+  // 목공 비밀 상자: 나뭇결을 따라 미는 판만 미끄러진다. 판을 연 순서대로 다음 판 표시가 나온다
+  slidebox(s, box) {
+    const open = s.panels.map(() => false), wrapEl = el("div", "sbox");
+    box.append(el("p", "guide", "판을 손가락으로 밀어 보세요. 나뭇결을 거슬러 밀면 걸리고, 다른 판이 막고 있으면 덜컥 멈춥니다."), wrapEl);
+    const D = {left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1]};
+    s.panels.forEach((pn, i) => {
+      const b = el("div", "spanel g-" + (pn.dir === "left" || pn.dir === "right" ? "h" : "v") + " n-" + pn.dir, `<b>${pn.mark}</b>`), under = el("div", "sunder", pn.under);
+      b.dataset.pn = i; wrapEl.append(under, b); under.style.gridArea = b.style.gridArea = pn.at;
+      let st0 = null;
+      b.onpointerdown = e => { if (open[i]) return; st0 = [e.clientX, e.clientY]; b.setPointerCapture(e.pointerId); };
+      b.onpointermove = e => { if (!st0) return; const dx = e.clientX - st0[0], dy = e.clientY - st0[1]; if (Math.hypot(dx, dy) < 28) return;
+        const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"); st0 = null; push(i, dir); };
+      b.onpointerup = () => st0 = null;
+    });
+    function push(i, dir) {
+      const pn = s.panels[i], b = wrapEl.querySelector(`[data-pn="${i}"]`);
+      const axisOk = (pn.dir === "left" || pn.dir === "right") === (dir === "left" || dir === "right");
+      const blocked = s.panels.findIndex((q, j) => q.order < pn.order && !open[j]);
+      if (dir === pn.dir && blocked < 0) { open[i] = true; b.classList.add("open"); b.style.translate = `${D[dir][0] * 78}% ${D[dir][1] * 78}%`; sfx("take"); return; }
+      b.classList.remove("jig"); void b.offsetWidth; b.classList.add("jig"); sfx("bad");
+      say(!axisOk ? "끼익… 나뭇결을 거슬러 미니 판이 꽉 걸린다." : dir !== pn.dir ? "결 방향은 맞는데 이쪽은 막혀 있다. 손가락 홈이 파인 쪽을 보자." : "덜컥. 다른 판이 안에서 막고 있다. 먼저 열어야 할 판이 있다.");
+    }
+    return () => open.every(Boolean) || "아직 닫힌 판이 있다. 모든 판을 열어야 안쪽 열쇠가 나온다.";
+  },
+  // 출발 신호: 기관사가 보내는 신호등 순서를 그대로 따라 누른다
+  signal(s, box) {
+    const lamps = el("div", "slamps"), play = el("button", "opt", "▶ 신호 다시 보기"); play.type = "button";
+    const L = s.lamps.map((l, i) => { const b = el("button", "slamp c" + i, `<i></i><span>${l}</span>`); b.type = "button"; b.dataset.lamp = i; b.onclick = () => press(i); lamps.append(b); return b; });
+    box.append(el("p", "guide", "기관사 신호를 잘 보고, 같은 순서로 신호등을 누르세요."), lamps, play);
+    let got = [], done = false, showing = 0;
+    const flash = i => { L[i].classList.add("on"); sfx("tap"); setTimeout(() => L[i].classList.remove("on"), 380); };
+    const show = () => { clearTimeout(showing); got = []; let k = 0; const step = () => { if (k < s.seq.length) { flash(s.seq[k++]); showing = setTimeout(step, 650); } }; showing = setTimeout(step, 400); };
+    play.onclick = show;
+    function press(i) {
+      if (done) return; flash(i); got.push(i);
+      if (s.seq[got.length - 1] !== i) { got = []; sfx("bad"); say(s.why); return; }
+      if (got.length === s.seq.length) { done = true; lamps.classList.add("ok"); say("신호가 맞았다! 출발 버튼을 누르자.", true); }
+    }
+    show();
+    return () => done || "신호 순서를 아직 다 따라 누르지 않았다. ▶ 신호 다시 보기로 다시 확인하자.";
+  },
   // 물건들을 여러 칸에 나눠 싣는다. 틀린 것은 되돌아온다
   sort(s, box) {
     const at = s.items.map(() => -1); let sel = -1;
@@ -882,31 +955,6 @@ function controls(st,k,s) {
     if(st.id==="printer")judge("프린터 재료는 노즐에서 녹아 나왔다가 식으면 굳는다. 잘못 뽑은 부품을 다시 녹여 재료로 쓰려면 어떤 플라스틱이어야 할까?",["열경화성 플라스틱","열가소성 플라스틱","세라믹","탄소 섬유"],1,"열을 가하면 다시 부드러워지는 플라스틱과, 한 번 굳으면 다시 녹지 않는 플라스틱의 이름을 구분해 보자.");
   }
   // Coupled shafts on the final mechanisms. Rotating a shaft also turns its neighbour.
-  if(challenge&&st.final){
-    const angles=[1,3,2],target=({door:[0,1,2],gate:[2,0,3],tower:[1,2,0]})[st.id];
-    const strip=el("div","shafts");
-    extra.append(el("b","",({door:"액자 걸쇠에는 톱니바퀴 세 개가 맞물려 있다.",gate:"스크린도어 신호기에는 톱니바퀴 세 개가 맞물려 있다.",tower:"터빈 동력축에는 톱니바퀴 세 개가 맞물려 있다."})[st.id]+" 맞물린 톱니는 하나를 돌리면 오른쪽 톱니도 함께 돈다. 노란 바늘을 모두 흰 점에 맞춰야 움직인다."),strip);
-    const wheels=angles.map((a,i)=>{
-      const wheel=el("button","gear","<i></i><b></b>");
-      wheel.type="button";wheel.style.setProperty("--goal",target[i]*90+"deg");
-      const rotate=dir=>{
-        angles[i]+=dir;if(i<2)angles[i+1]+=dir;paint();
-      };
-      wheel.onclick=()=>rotate(1);
-      wheel.onkeydown=e=>{if(e.key==="ArrowLeft"){e.preventDefault();rotate(-1)}};
-      strip.append(wheel);return wheel;
-    });
-    function paint(){
-      wheels.forEach((w,i)=>{
-        const val=(angles[i]%4+4)%4;
-        w.style.setProperty("--angle",angles[i]*90+"deg");
-        w.classList.toggle("aligned",val===target[i]);
-        w.ariaLabel=(i+1)+"번 바늘 "+["위","오른쪽","아래","왼쪽"][val]+" 방향, 목표 "+["위","오른쪽","아래","왼쪽"][target[i]];
-      });
-    }
-    paint();
-    tests.push(()=>wheels.every(w=>w.classList.contains("aligned"))?"":"왼쪽부터 차례로 맞춰 보세요. 흰 점과 겹치면 초록색으로 바뀝니다.");
-  }
   if(challenge&&["draw","place"].includes(s.type)){
     const total=s.model.flat().reduce((a,b)=>a+b,0);
     if(st.id==="board")judge("도면을 완성하고 보니 모형 뒤쪽에 앞에서는 보이지 않는 홈이 있다. 정면도에 이 홈을 나타낼 선은?",["굵은 실선 (외형선)","가는 실선 (치수선)","파선 (숨은선)","가는 1점 쇄선 (중심선)"],2,"보이지 않는 부분을 나타내는 선의 이름을 떠올려 보자.");
