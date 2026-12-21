@@ -17,7 +17,7 @@ const THIRD = `<b>제3각법</b>: 본 쪽에 그대로 놓는 배치. <b>정면�
 
 const ALL = {
   horror: {
-    emoji: "👻", title: "자정의 기술실", tag: "공포 (순한 맛)", unit: "재료의 종류 · 정투상법",
+    emoji: "👻", title: "자정의 기술실", unit: "재료의 종류 · 정투상법",
     look: {wall: 0x2c3338, floor: 0x3a2f28, light: 0x9fb4c8, dim: 0.55, fx: "ghost", dark: "sw"},
     intro: [
       "밤 11시 40분. 수행평가 작품을 기술실에 두고 온 게 생각났다.",
@@ -105,7 +105,7 @@ const ALL = {
   },
 
   love: {
-    emoji: "💌", title: "3번 승강장의 편지", tag: "연애 (풋풋한 짝사랑)", unit: "수송 기술 · 제3각법",
+    emoji: "💌", title: "3번 승강장의 편지", unit: "수송 기술 · 제3각법",
     look: {wall: 0x5b4a63, floor: 0x6b5a50, light: 0xffd9e2, dim: 0.9, fx: "hearts"},
     intro: [
       "짝꿍 하람이가 오늘 전학을 간다.",
@@ -198,7 +198,7 @@ const ALL = {
   },
 
   island: {
-    emoji: "🏝️", title: "에너지 제로: 등대섬 정전", tag: "SF 모험", unit: "친환경 에너지 · 적정 기술 · 정투상법",
+    emoji: "🏝️", title: "에너지 제로: 등대섬 정전", unit: "친환경 에너지 · 적정 기술 · 정투상법",
     look: {wall: 0x23364a, floor: 0x2d3b45, light: 0xa8d8ff, dim: 0.6, fx: "power"},
     intro: [
       "체험 학습으로 온 외딴 등대섬 연구소. 태풍이 지나가자 섬 전체가 깜깜해졌다.",

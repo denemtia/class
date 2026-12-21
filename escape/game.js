@@ -1218,7 +1218,7 @@ function pick() {
   screen("pick"); $("who").textContent = `${S.no}번 ${S.name}`;
   $("cards").innerHTML = "";
   for (const [key, t] of Object.entries(THEMES)) {
-    const b = el("button", "tcard", `<span>${t.emoji}</span><b>${t.title}</b><small>${t.tag}</small><em>${t.unit}</em>`); b.type = "button"; b.dataset.theme = key; b.prepend(still(t.look.fx,0));
+    const b = el("button", "tcard", `<span>${t.emoji}</span><b>${t.title}</b><em>${t.unit}</em>`); b.type = "button"; b.dataset.theme = key; b.prepend(still(t.look.fx,0));
     b.onclick = () => { Object.assign(S, {theme: key, sol: {}, prog: {}, inv: [], notes: [], at: "", t0: 0, pen: 0, hints: 0, done: 0, calm: false}); T = THEMES[key]; save(); music(key); story(T.intro, () => { S.t0 = Date.now(); save(); play(); }, "시작!"); };
     $("cards").append(b);
   }
