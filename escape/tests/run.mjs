@@ -1,5 +1,5 @@
 // 방탈출 자동 테스트: 세 테마를 화면 조작만으로 끝까지 풀어 본다 (잠금, 실패 장면, 이어하기 포함).
-// 기본은 도전 모드(판단 문제·톱니까지 푼다). 연습 모드로 돌리려면 주소 끝에 #practice 를 붙인다.
+// 연습 모드는 없다. 판단 문제와 마지막 장소 기믹까지 모두 푼다.
 // 사용: 저장소 맨 위에서  python3 -m http.server 8765  를 켜 두고
 //       cd escape/tests && npm i playwright && npx playwright install chromium && node run.mjs
 //       (다른 주소: node run.mjs https://denemtia.github.io/class/escape/)
@@ -17,7 +17,7 @@ const SET = s => s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["�
 const box = p.locator("#ov-box"), msg = () => p.textContent("#ov-msg");
 const story = async () => { while (await p.locator("#story").isVisible()) await p.click("#st-next"); };
 const open = async i => { await p.click(`#chips [data-st="${i}"]`); };
-// 도전 모드 장치: 판단 문제(정답은 game.js의 judge와 같다)와 마지막 장소의 맞물린 톱니
+// 판단 문제(정답은 game.js의 judge와 같다)
 const CH = !/#practice/.test(BASE);
 const PICK = {"sw:0": 1, "bench:0": 1, "garage:0": 2, "labx:0": 1, "map:0": 2, "belt:0": 1, "power:0": 2, "printer:0": 1, "village:1": 1, "board:0": 2, "desk:0": 0};
 async function challengeFill(st, k, s) {

@@ -788,7 +788,7 @@ const say = (t, ok) => { const m = $("ov-msg"); m.innerHTML = t; m.className = o
 const closeOv = () => { cleanup.forEach(f => f()); cleanup = []; $("ov").hidden = true; $("ov-box").innerHTML = ""; };
 
 // All controls below operate the existing puzzle buttons. No answers are kept in the UI.
-let challenge=location.hash!=="#practice";
+const challenge=true;   // 연습 모드는 없앴다(사용자 요청). 도전 모드 장치만 쓴다
 function controls(st,k,s) {
   const box=$("ov-box"), main=$("ov-main"), scope=new AbortController();
   const listen=(o,type,fn,capture=false)=>o.addEventListener(type,fn,{signal:scope.signal,capture});
@@ -1370,8 +1370,6 @@ function play() {
 function pick() {
   if (R3) { R3.stop(); R3 = null; }
   music(null);
-  $("practice").checked=!challenge;
-  $("practice").onchange=()=>{challenge=!$("practice").checked; history.replaceState(null,"",location.pathname+location.search+(challenge?"":"#practice"))};
   screen("pick"); $("who").textContent = `${S.no}번 ${S.name}`;
   $("cards").innerHTML = "";
   for (const [key, t] of Object.entries(THEMES)) {
@@ -1405,7 +1403,7 @@ setInterval(() => {
 // escape/<교실 코드>/<기기 익명 uid> = {no, name, theme, step, hints, on, away, done, seen, left}
 let netOn = false;
 async function netStart() {
-  if (netOn || !room || !S.name || typeof fb !== "function") return void ($("net").textContent = room ? "" : "연습 모드");
+  if (netOn || !room || !S.name || typeof fb !== "function") return void ($("net").textContent = room ? "" : "혼자 하기");
   netOn = true;
   try {
     const {db, au, auth, d} = await fb();
