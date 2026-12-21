@@ -30,6 +30,7 @@ async function challengeFill(st, k, s) {
 }
 async function fill(s) {
   if (s.type === "rig") for (let i = 0; i < s.slots.length; i++) { if (await box.locator(`[data-slot="${i}"] [data-item="${s.slots[i].want}"]`).count()) continue; await box.locator(`.tray2 [data-item="${s.slots[i].want}"]`).click(); await box.locator(`[data-slot="${i}"]`).click(); }
+  if (s.type === "exhibit") for (let k = 0; k < s.slots.length; k++) { await box.locator(`.floor [data-ex="${s.slots[k].want}"]`).click(); await box.locator(`.ped[data-slot="${k}"] > b`).click(); }
   if (s.type === "route") { const bag = box.locator(".rbag"); let wrongTried = false;
     for (let n = 0; n < 40 && await bag.isVisible(); n++) { const i = +(await bag.getAttribute("data-i")), g = wrongTried ? s.ans[i] : (s.ans[i] + 1) % 3;
       await p.waitForFunction(() => getComputedStyle(document.querySelector(".rbag")).getPropertyValue("--x") >= 1);

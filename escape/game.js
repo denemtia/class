@@ -238,6 +238,39 @@ const W = {
       return left ? `아직 보내지 않은 가방이 ${left}개 있다. 가방마다 게이트를 돌려 알맞은 길로 보내자.` : true;
     };
   },
+  // 전시실: 자외선 손전등으로 받침에 숨겨 쓴 연도를 비춰 보고, 쓰러진 전시물을 받침대 위에 일으켜 세운다
+  exhibit(s, box) {
+    const at = s.slots.map(() => null); let sel = null;
+    const hall = el("div", "hall"), floor = el("div", "floor"), peds = el("div", "peds"), uv = el("div", "uv", "<i></i>");
+    hall.append(peds, floor, uv);
+    box.append(el("p", "guide", "🔦 보라색 손전등을 끌어 전시물을 비춰 보세요. 받침에 무언가 숨어 있어요. 쓰러진 전시물을 누르고 받침대를 누르면 일으켜 세웁니다."), hall);
+    const card = id => { const it = T.items[id], b = el("button", "exh", `<img src="${it.img}" alt=""><span>${it.n}</span><em class="ink">${s.year[id]}</em>`); b.type = "button"; b.dataset.ex = id; return b; };
+    const draw = () => {
+      floor.innerHTML = ""; peds.innerHTML = "";
+      s.slots.forEach((sl, k) => { const d = el("button", "ped", `<b>${sl.label}</b>`); d.type = "button"; d.dataset.slot = k;
+        if (at[k]) { const c = card(at[k]); c.classList.add("up"); c.onclick = e => { e.stopPropagation(); at[k] = null; draw(); }; d.prepend(c); }
+        d.onclick = () => { if (!sel) return; const old = at.indexOf(sel); if (old >= 0) at[old] = null; at[k] = sel; sel = null; sfx("tap"); draw(); };
+        peds.append(d); });
+      s.tray.filter(id => !at.includes(id)).forEach(id => { const c = card(id); c.classList.toggle("sel", sel === id); c.onclick = () => { sel = sel === id ? null : id; draw(); }; floor.append(c); });
+      shine();
+    };
+    // 손전등 빛 안에 들어온 글씨만 보인다
+    const shine = () => { const r = uv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      hall.querySelectorAll(".ink").forEach(n => { const q = n.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy); n.style.opacity = Math.max(0, 1 - Math.max(0, d - 40) / 50); }); };
+    let drag = null;
+    uv.onpointerdown = e => { drag = {x: e.clientX - uv.offsetLeft, y: e.clientY - uv.offsetTop}; uv.setPointerCapture(e.pointerId); };
+    uv.onpointermove = e => { if (!drag) return; const W2 = hall.clientWidth - uv.offsetWidth, H2 = hall.clientHeight - uv.offsetHeight;
+      uv.style.left = Math.max(0, Math.min(W2, e.clientX - drag.x)) + "px"; uv.style.top = Math.max(0, Math.min(H2, e.clientY - drag.y)) + "px"; shine(); };
+    uv.onpointerup = () => drag = null;
+    draw();
+    return () => {
+      if (at.includes(null)) return "받침대가 아직 비어 있다. 전시물 다섯 개를 모두 세워야 조명이 들어온다.";
+      const bad = at.filter((id, k) => id !== s.slots[k].want).length;
+      if (!bad) return true;
+      at.forEach((id, k) => { if (id !== s.slots[k].want) at[k] = null; }); sel = null; draw();
+      return `${s.why} (${bad}개가 다시 쓰러졌다)`;
+    };
+  },
   // 물건들을 여러 칸에 나눠 싣는다. 틀린 것은 되돌아온다
   sort(s, box) {
     const at = s.items.map(() => -1); let sel = -1;
@@ -279,6 +312,21 @@ const W = {
     // 단서는 자물쇠 바로 옆에: 벽의 패널(사진·연도·설명)과 붙어 있는 쪽지
     if (s.plaques) { const row = el("div", "plaques"); s.plaques.forEach(p => row.append(el("figure", "plq", (p.img ? `<img src="img/${p.img}.jpg" alt="">` : `<i>${p.e || "🧪"}</i>`) + (p.y ? `<b>${p.y}</b>` : "") + `<figcaption>${p.n}${p.d ? `<small>${p.d}</small>` : ""}</figcaption>`))); box.append(row); }
     if (s.ask) box.append(el("div", "ask", s.ask));
+    // 구멍 뚫린 카드를 편지 위에 겹치면 숨은 글자만 보인다
+    if (s.letter) {
+      const {cols, text, holes} = s.letter, wrap = el("div", "grille"), paper = el("div", "paper"), cardEl = el("div", "gcard");
+      paper.style.setProperty("--c", cols); cardEl.style.setProperty("--c", cols);
+      [...text].forEach(ch => paper.append(el("span", "", ch)));
+      [...text].forEach((ch, i) => { const c = el("i", holes.includes(i) ? "hole" : ""); if (holes.includes(i)) c.dataset.ch = ch; cardEl.append(c); });
+      cardEl.append(el("b", "", "♡ 하람이 카드 ♡"));
+      wrap.append(paper, cardEl); const gw = el("div", "gwrap"); gw.append(el("p", "guide", "편지는 글자가 뒤죽박죽이다. 하람이 가방에서 나온 구멍 뚫린 카드를 끌어 편지 위에 딱 맞게 겹쳐 보세요."), wrap); box.append(gw);
+      let dg = null, ox = 0, oy = 0;
+      const put = (x, y) => { ox = x; oy = y; cardEl.style.translate = `${x}px ${y}px`; const on = Math.hypot(x, y) < 18; cardEl.classList.toggle("on", on); if (on && (x || y)) { put(0, 0); sfx("tap"); } };
+      cardEl.onpointerdown = e => { dg = {x: e.clientX - ox, y: e.clientY - oy}; cardEl.setPointerCapture(e.pointerId); };
+      cardEl.onpointermove = e => dg && put(e.clientX - dg.x, e.clientY - dg.y);
+      cardEl.onpointerup = () => dg = null;
+      requestAnimationFrame(() => { wrap.style.paddingBottom = paper.offsetHeight + 14 + "px"; put(0, paper.offsetHeight + 14); });
+    }
     const v = s.ans.map(() => 0), d = el("div", "lock"); box.append(d);
     s.ans.forEach((_, i) => {
       const col = el("div", "dial"), val = el("b", "", set[0]); col.dataset.d = i;
@@ -533,7 +581,7 @@ const W = {
     const at = s.slots.map(() => null); let sel = null;
     const pal = el("div", "tray2"), stage = el("div", "fstage"); box.append(pal, stage);
     stage.innerHTML = `<svg viewBox="-150 -150 300 300" aria-hidden="true"><defs><marker id="fhead" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
-      <g class="fdrone"><rect x="-34" y="-10" width="68" height="20" rx="8"/><line x1="-46" y1="-14" x2="-22" y2="-14"/><line x1="22" y1="-14" x2="46" y2="-14"/><rect x="-14" y="10" width="28" height="22" rx="3" class="fbox"/><text x="0" y="26">🎁</text></g>
+      <g class="fgo"><text x="-140" y="-128">선로 건너편으로 →</text><path d="M-132 -112h70M-120 -100h52M-132 -88h70"/></g><g class="fdrone"><rect x="-34" y="-10" width="68" height="20" rx="8"/><circle class="fcam" cx="38" cy="0" r="5"/><line x1="-46" y1="-14" x2="-22" y2="-14"/><line x1="22" y1="-14" x2="46" y2="-14"/><rect x="-14" y="10" width="28" height="22" rx="3" class="fbox"/><text x="0" y="26">🎁</text></g>
       ${["up", "down", "left", "right"].map(d => `<line class="farrow a-${d}" marker-end="url(#fhead)"/><text class="fnum n-${d}"></text>`).join("")}
       ${challenge ? '<circle class="fgrip g-up" r="13"/><circle class="fgrip g-right" r="13"/>' : ""}</svg>`;
     const slotEls = s.slots.map((sl, i) => { const b = el("button", "slot fslot f-" + sl.dir, "<em>?</em>"); b.type = "button"; b.dataset.slot = i; b.onclick = () => { if (!sel) return; at[i] = sel; sel = null; draw(); }; stage.append(b); return b; });
