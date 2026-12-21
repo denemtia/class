@@ -30,6 +30,12 @@ async function challengeFill(st, k, s) {
 }
 async function fill(s) {
   if (s.type === "rig") for (let i = 0; i < s.slots.length; i++) { if (await box.locator(`[data-slot="${i}"] [data-item="${s.slots[i].want}"]`).count()) continue; await box.locator(`.tray2 [data-item="${s.slots[i].want}"]`).click(); await box.locator(`[data-slot="${i}"]`).click(); }
+  if (s.type === "route") { const bag = box.locator(".rbag"); let wrongTried = false;
+    for (let n = 0; n < 40 && await bag.isVisible(); n++) { const i = +(await bag.getAttribute("data-i")), g = wrongTried ? s.ans[i] : (s.ans[i] + 1) % 3;
+      await p.waitForFunction(() => getComputedStyle(document.querySelector(".rbag")).getPropertyValue("--x") >= 1);
+      await box.locator(`[data-gate="${g}"]`).click();
+      if (!wrongTried) { wrongTried = true; await p.waitForTimeout(800); if (!/되돌아갔다/.test(await msg())) throw "분류기 오답 안내 없음"; }
+      await p.waitForFunction(i => { const b = document.querySelector(".rbag"); return b.hidden || b.dataset.i != i && !b.className.includes("to"); }, i); } }
   if (s.type === "sort") for (let i = 0; i < s.items.length; i++) { await box.locator(`.tray2 .chip[data-i="${i}"]`).click(); await box.locator(`.bin[data-b="${s.ans[i]}"] > b`).click(); }
   if (s.type === "switches") for (const i of s.ans) await box.locator(`[data-sw="${i}"]`).click();
   // 왼쪽부터 글자를 읽어 가며 맞춘다 (도전 모드는 바퀴를 돌리면 오른쪽 바퀴도 함께 돈다)

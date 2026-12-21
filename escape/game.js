@@ -198,6 +198,46 @@ const W = {
       return told ? s.fail[told] : s.why || "작동하지 않는다.";
     };
   },
+  // 수하물 분류기: 가방이 벨트를 타고 오면 분기 게이트를 돌려 알맞은 수송 길로 보낸다
+  route(s, box) {
+    const MED = ["땅 위의 도로나 철길", "하늘이나 우주", "물 위나 물속"], WAIT = challenge ? 2600 : 1e9, RIDE = 2200;
+    const queue = s.items.map((_, i) => i), sent = s.bins.map(() => []);
+    let gate = 1, cur = -1, t0 = 0, waitAt = 0, raf = 0, busy = false;
+    const st = el("div", "rstage");
+    st.innerHTML = `<div class="rbelt"><i class="rroll"></i></div><div class="rgate" style="--g:0"><b></b></div>` +
+      s.bins.map((n, b) => `<div class="rlane l${b}" data-lane="${b}"><span>${s.lanes?.[b] || ""}</span><b>${n}</b><em>0</em><div class="rgo"></div></div>`).join("");
+    const bag = el("div", "rbag"); st.append(bag);
+    const gates = el("div", "rgates");
+    s.bins.forEach((n, b) => { const k = el("button", "", `${["▲", "▶", "▼"][b] || ""} ${n.replace(" 벨트", "")}`); k.type = "button"; k.dataset.gate = b; k.onclick = () => setGate(b, true); gates.append(k); });
+    box.append(el("p", "guide", challenge ? "가방이 분기 게이트에 닿기 전에 갈 길을 골라 게이트를 돌리세요. 게이트 앞에서 잠깐 멈췄다가 그대로 보내집니다." : "가방이 분기 게이트 앞에 서면, 갈 길을 골라 게이트를 돌리세요."), st, gates);
+    const lanes = [...st.querySelectorAll(".rlane")];
+    const setGate = (b, push) => { gate = b; st.querySelector(".rgate").style.setProperty("--g", b - 1); gates.querySelectorAll("button").forEach(x => x.classList.toggle("on", +x.dataset.gate === b)); sfx("tap"); if (push && waitAt) release(); };
+    const next = () => { if (!queue.length) { bag.hidden = true; return; } cur = queue.shift(); bag.hidden = false; bag.className = "rbag"; bag.dataset.i = cur; bag.innerHTML = `<small>꼬리표</small>${s.items[cur].t.replace("🧳 ", "")}`; t0 = performance.now(); waitAt = 0; };
+    const release = () => {
+      waitAt = 0; busy = true; const ok = gate === s.ans[cur], name = s.items[cur].t.replace("🧳 ", "");
+      bag.className = "rbag to" + gate;
+      setTimeout(() => {
+        if (ok) {
+          sent[gate].push(cur); lanes[gate].querySelector("em").textContent = sent[gate].length;
+          const v = el("i", "veh", s.items[cur].e || "🧳"); lanes[gate].querySelector(".rgo").append(v); sfx("take");
+          setTimeout(() => v.remove(), 2600);
+        } else { sfx("bad"); queue.push(cur); say(`${josa(name, "은", "는")} ${ro(MED[s.ans[cur]])} 다니는 탈것이다. 가방이 벨트 끝으로 되돌아갔다.`); }
+        busy = false; next();
+      }, 650);
+    };
+    const tick = now => {
+      raf = requestAnimationFrame(tick); if (!st.isConnected) return cancelAnimationFrame(raf);
+      if (cur < 0 || busy || bag.hidden) return;
+      const x = Math.min(1, (now - t0) / RIDE); bag.style.setProperty("--x", x);
+      if (x >= 1 && !waitAt) waitAt = now;
+      if (waitAt && now - waitAt > WAIT) release();
+    };
+    setGate(1); next(); raf = requestAnimationFrame(tick);
+    return () => {
+      const left = queue.length + (bag.hidden ? 0 : 1);
+      return left ? `아직 보내지 않은 가방이 ${left}개 있다. 가방마다 게이트를 돌려 알맞은 길로 보내자.` : true;
+    };
+  },
   // 물건들을 여러 칸에 나눠 싣는다. 틀린 것은 되돌아온다
   sort(s, box) {
     const at = s.items.map(() => -1); let sel = -1;
