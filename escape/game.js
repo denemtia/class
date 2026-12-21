@@ -1084,9 +1084,9 @@ function cinematic(lines,i){
 }
 
 // Visual state is read from the controls; only the original puzzle checks decide success.
-const plates={sw:[0],shelf:[1],bench:[2,3],lab:[4],safe:[5],board:[6],door:[7],
-  belt:[8],museum:[9,10],garage:[11],drone:[12],desk:[13],gate:[14],
-  power:[16],store:[17],labx:[18],map:[19],village:[20,20],printer:[21],tower:[22]};
+const plates={sw:[0],shelf:[1],bench:[2,3],lab:[4],safe:[5],board:[6],door:[7,2],
+  belt:[8],museum:[9,10],garage:[11],drone:[12],desk:[13],gate:[14,14],
+  power:[16],store:[17],labx:[18],map:[19],village:[20,20],printer:[21],tower:[22,22]};
 function instrument(st,k,s){
   lastShot=st.wall+2;lastPlace=st.id;
   const code=plates[st.id][k],box=$("ov-box"),panel=$("instrument"),host=$("ov-main");
