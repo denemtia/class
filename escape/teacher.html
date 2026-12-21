@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>방탈출 선생님 화면</title>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#efe6d3;font-family:Gaegu,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:20px;color:#333;padding:clamp(10px,3vw,32px)}
+button,input{font:inherit}button{cursor:pointer}
+[hidden]{display:none!important}
+main{max-width:1100px;margin:auto;display:grid;gap:18px}
+.board{background:#2f5d48;color:#f3f2e6;border:12px solid #a9744a;border-image:linear-gradient(#b98356,#8d5c36) 1;padding:20px;box-shadow:0 12px 30px #0004}
+.paper{background:#fffbe6;padding:16px 20px;box-shadow:2px 4px 8px #0003}
+h1{font-size:34px}h2{font-size:26px;margin-bottom:8px}h3{margin:14px 0 6px}
+.btn{background:#fffbe6;color:#333;border:0;font-weight:700;padding:8px 18px;box-shadow:2px 3px 6px #0005}
+#gate{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+#gate input{padding:8px;font-size:22px;border:0;width:min(260px,100%)}#g-msg{color:#ffd166}
+.top{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+@media(max-width:700px){.top{grid-template-columns:1fr}}
+#qr{background:#fff;padding:12px;width:260px;line-height:0}#qr svg{width:100%;height:auto}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.stat b{background:#0003;padding:4px 12px;border-radius:999px}
+table{border-collapse:collapse;width:100%;font-size:19px}th,td{border-bottom:1px solid #0002;padding:6px 8px;text-align:left;vertical-align:top}
+th{white-space:nowrap}.off td{background:#ffe1dc}.away td{background:#fff1c4}.fin td{background:#dff3e3}
+.dots{letter-spacing:2px;color:#b0452f}
+#tabs{display:flex;gap:8px;flex-wrap:wrap}#tabs button[aria-pressed=true]{outline:4px solid #ffe66d}
+small{color:#666}.board small{color:#f3f2e6cc}
+</style>
+</head>
+<body>
+<main>
+<section class="board">
+  <h1>🔐 방탈출 선생님 화면</h1>
+  <form id="gate"><input id="pw" type="password" placeholder="선생님 비밀번호" autocomplete="current-password"><button class="btn">열기</button><span id="g-msg"></span></form>
+  <div id="tabs" hidden style="margin-top:12px"><button class="btn" data-tab="mon" aria-pressed="true">📡 QR · 접속 현황</button><button class="btn" data-tab="key" aria-pressed="false">📚 정답 · 출처</button></div>
+</section>
+
+<section id="mon" hidden>
+  <div class="board top">
+    <div id="qr"></div>
+    <div>
+      <h2>학생은 QR로 들어와요</h2>
+      <p>이번 수업 코드: <b id="code"></b></p>
+      <div class="stat" id="stat"></div>
+      <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="copy" class="btn" type="button">주소 복사</button><button id="new" class="btn" type="button">새 수업 코드 만들기</button></p>
+      <p id="m-msg" style="margin-top:8px;color:#ffd166"></p>
+      <small>코드를 새로 만들면 QR이 바뀌고 현황표가 비워져요. 반마다 새 코드를 쓰세요.</small>
+    </div>
+  </div>
+  <div class="paper" style="margin-top:18px;overflow:auto">
+    <table><thead><tr><th>번호</th><th>이름</th><th>테마</th><th>진행</th><th>상태</th><th>힌트</th><th>기록</th></tr></thead><tbody id="rows"></tbody></table>
+    <p id="empty"><small>아직 들어온 학생이 없어요.</small></p>
+    <p style="margin-top:8px"><small>🟢 접속 중 · 🟡 다른 화면을 보는 중(탭·앱 전환, 화면 꺼짐) · 🔴 접속 끊김(창 닫음·인터넷 끊김) · 🏁 탈출 완료. 끊김은 최대 1분쯤 늦게 표시될 수 있어요.</small></p>
+  </div>
+</section>
+
+<section id="key" class="paper" hidden></section>
+</main>
+
+<script src="../common.js"></script>
+<script src="../qrcode.js"></script>
+<script src="teacher-data.js"></script>
+<script type="module">
+import {THEMES} from "./themes.js";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const mmss = ms => `${String(Math.floor(ms / 60e3)).padStart(2, "0")}:${String(Math.floor(ms / 1e3) % 60).padStart(2, "0")}`;
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+// 비밀번호로 정답·출처를 푼다. 틀리면 풀리지 않는다 (서버 없이도 선생님만 볼 수 있게)
+async function unlock(pw) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: un64(TEACHER_DATA.salt), iterations: 200000, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: un64(TEACHER_DATA.iv)}, key, un64(TEACHER_DATA.ct))));
+}
+$("gate").onsubmit = async e => {
+  e.preventDefault();
+  let data; try { data = await unlock($("pw").value); } catch { return void ($("g-msg").textContent = "비밀번호가 달라요."); }
+  $("gate").hidden = true; $("tabs").hidden = false; $("mon").hidden = false;
+  showKey(data); monitor();
+};
+for (const b of $("tabs").children) b.onclick = () => { for (const o of $("tabs").children) { o.setAttribute("aria-pressed", o === b); $(o.dataset.tab).hidden = o !== b; } };
+
+function showKey(data) {
+  $("key").innerHTML = `<h2>📚 정답 · 출처 (선생님 전용)</h2><p>${esc(data.note)}</p>` + Object.entries(THEMES).map(([k, t]) =>
+    `<h3>${t.emoji} ${esc(t.title)} <small>${esc(t.unit)}</small></h3><table><thead><tr><th>퍼즐</th><th>정답</th><th>내용 출처</th><th>이미지 출처</th></tr></thead><tbody>` +
+    t.stations.map((st, i) => { const n = data[k][i]; return `<tr><th>${i + 1}. ${esc(st.name)}</th><td>${esc(n.ans)}</td><td>${esc(n.src)}</td><td>${esc(n.img)}</td></tr>`; }).join("") + "</tbody></table>").join("");
+}
+
+// 수업 코드(영소문자·숫자 6자)는 이 기기에 기억해 둔다
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+let stop = () => {};
+async function monitor() {
+  let code = ""; try { code = localStorage.getItem("escape-code") || ""; } catch {}
+  if (!/^[a-z0-9]{6}$/.test(code)) { code = newCode(); try { localStorage.setItem("escape-code", code); } catch {} }
+  const url = new URL("./?room=" + code, location.href).href;
+  const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({cellSize: 6, margin: 0, scalable: true});
+  $("code").textContent = code;
+  $("copy").onclick = () => navigator.clipboard.writeText(url).then(() => $("m-msg").textContent = "주소를 복사했어요.", () => $("m-msg").textContent = url);
+  $("new").onclick = () => { try { localStorage.setItem("escape-code", newCode()); } catch {} stop(); monitor(); };
+  render({});
+  try {
+    const {db, au, auth, d} = await fb();
+    if (!auth.currentUser) await au.signInAnonymously(auth);
+    stop = db.onValue(db.ref(d, "escape/" + code), s => { $("m-msg").textContent = ""; render(s.val() || {}); }, () => $("m-msg").textContent = "접속 현황을 읽지 못했어요. Firebase 규칙에 escape 항목이 있는지 확인해 주세요.");
+  } catch { $("m-msg").textContent = "Firebase에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."; }
+}
+function render(all) {
+  const list = Object.values(all).filter(v => v && typeof v.name === "string").sort((a, b) => (a.no || 0) - (b.no || 0));
+  const kind = v => v.done ? "fin" : !v.on ? "off" : v.away ? "away" : "on";
+  const cnt = {on: 0, away: 0, off: 0, fin: 0}; list.forEach(v => cnt[kind(v)]++);
+  $("stat").innerHTML = `<b>전체 ${list.length}명</b><b>🟢 접속 ${cnt.on}</b><b>🟡 다른 화면 ${cnt.away}</b><b>🔴 끊김 ${cnt.off}</b><b>🏁 탈출 ${cnt.fin}</b>`;
+  $("empty").hidden = list.length > 0;
+  $("rows").innerHTML = list.map(v => {
+    const k = kind(v), t = THEMES[v.theme], n = t ? t.stations.length : 6, step = Math.min(+v.step || 0, n);
+    const at = ts => ts ? new Date(ts).toLocaleTimeString("ko-KR", {hour: "2-digit", minute: "2-digit"}) : "";
+    const state = {fin: "🏁 탈출 완료" + (v.on ? "" : " (나감)"), off: `🔴 끊김 ${at(v.left)}`, away: "🟡 다른 화면 보는 중", on: "🟢 접속 중"}[k];
+    return `<tr class="${k}"><td>${esc(+v.no || "")}</td><td>${esc(v.name.slice(0, 12))}</td><td>${t ? t.emoji + " " + esc(t.title) : "<small>고르는 중</small>"}</td>` +
+      `<td><span class="dots">${"●".repeat(step)}${"○".repeat(n - step)}</span>${t && step < n ? " " + esc(t.stations[step].name) : ""}</td><td>${state}</td><td>${esc(+v.hints || 0)}</td><td>${v.done ? mmss(+v.done) : ""}</td></tr>`;
+  }).join("");
+}
+</script>
+</body>
+</html>

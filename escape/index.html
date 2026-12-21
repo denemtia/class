@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>기술 방탈출</title>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--board:#2f5d48;--chalk:#f3f2e6;--wood:#a9744a;--paper:#fffbe6;--ink:#333}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#efe6d3;font-family:Gaegu,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:20px;color:var(--chalk);overflow:hidden;touch-action:manipulation}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+[hidden]{display:none!important}
+.board{background:radial-gradient(40% 30% at 20% 30%,#ffffff10,transparent),var(--board);border:12px solid var(--wood);border-image:linear-gradient(#b98356,#8d5c36) 1;box-shadow:0 20px 60px #0006;padding:clamp(16px,3vw,32px)}
+.page{height:100%;overflow:auto;display:grid;place-items:center;padding:clamp(10px,3vw,32px)}
+.page>.board{width:min(760px,100%)}
+h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}h2{font-size:26px;margin-bottom:8px}
+.sub{opacity:.8;margin-bottom:18px}
+.btn{background:var(--paper);color:var(--ink);font-weight:700;padding:10px 22px;box-shadow:2px 4px 8px #0005;font-size:22px}
+.btn.ghost{background:none;color:var(--chalk);border:2px dashed #fff8;box-shadow:none}
+.btn:active{translate:1px 2px}
+#join-form{display:grid;gap:12px;grid-template-columns:110px 1fr;align-items:end}
+#join-form label{display:grid;gap:4px;font-size:18px}
+#join-form input{background:#0003;border:0;border-bottom:3px solid var(--chalk);padding:8px;font-size:24px;width:100%;outline:0}
+#join-form .btn{grid-column:1/-1}#j-msg{grid-column:1/-1;color:#ffd166;min-height:1.2em}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:16px 0}
+.tcard{background:var(--paper);color:var(--ink);padding:18px 12px;display:grid;gap:6px;justify-items:center;box-shadow:2px 4px 8px #0005;rotate:-.6deg}
+.tcard:nth-child(2){rotate:.7deg}.tcard span{font-size:54px}.tcard b{font-size:24px}.tcard small{color:#b0452f}.tcard em{font-size:16px;color:#666;font-style:normal}
+
+/* 게임 화면 */
+#game{position:fixed;inset:0;background:#111}
+#room{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:8px 12px;background:linear-gradient(#000a,#0000);pointer-events:none;flex-wrap:wrap}
+#hud>*{pointer-events:auto}#hud-title{font-weight:700;font-size:22px}#dots{letter-spacing:3px;color:#ffe66d}
+#clock{margin-left:auto;font-size:24px;font-weight:700}#clock.soon{color:#ffd166}#clock.late{color:#ff8a80}
+#net{font-size:15px;opacity:.8}
+.mini{background:#0008;border:1px solid #fff5;border-radius:8px;padding:4px 10px;font-size:18px}
+#turn button{position:absolute;top:50%;translate:0 -50%;font-size:40px;background:#0007;border-radius:50%;width:60px;height:60px}
+#turn-l{left:10px}#turn-r{right:10px}
+#chips{position:absolute;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;overflow-x:auto;background:linear-gradient(#0000,#000b)}
+#chips button{flex:none;background:#0009;border:1px solid #fff4;border-radius:999px;padding:6px 14px;font-size:18px;opacity:.6}
+#chips .now{opacity:1;border-color:#ffe66d;color:#ffe66d;font-weight:700}#chips .done{opacity:.9;color:#9be7b0}
+
+/* 이야기·퍼즐 창 */
+.veil{position:fixed;inset:0;background:#1a120acc;display:grid;place-items:center;padding:clamp(6px,2vw,24px);z-index:5}
+#story .board{width:min(640px,100%);font-size:24px;line-height:1.5;position:relative}
+#st-text{min-height:4.5em;margin-bottom:16px}#st-text i{color:#ffe66d}
+#st-close{position:absolute;top:4px;right:10px;font-size:26px}
+#ov .board{width:min(980px,100%);max-height:calc(100dvh - 12px);display:flex;flex-direction:column;padding:14px clamp(12px,2vw,24px)}
+#ov-main{overflow:auto;flex:1;min-height:0}
+#ov-title{font-size:26px;font-weight:700;margin-bottom:8px}
+#ov-clue,.notes{background:var(--paper);color:var(--ink);padding:12px 16px;margin-bottom:12px;line-height:1.45;box-shadow:2px 3px 6px #0004;overflow:auto}
+#ov-clue ul,#ov-clue ol,.notes ul{padding-left:1.3em;margin:6px 0}
+#ov-clue figure{float:right;margin:0 0 8px 12px;width:min(42%,260px);text-align:center}#ov-clue figure img{width:100%;display:block;border:1px solid #0002}
+#ov-clue figcaption{font-size:15px;color:#666}
+#ov-clue table{border-collapse:collapse;margin-top:8px;font-size:18px}#ov-clue th,#ov-clue td{border:1px solid #0003;padding:2px 10px;text-align:left}
+#ov-clue small{color:#666}.notes{margin:10px 0 0}#story .notes{font-size:20px}
+#ov-foot{display:flex;gap:10px;align-items:center;padding-top:10px;flex-wrap:wrap}
+#ov-msg{flex:1;min-width:200px;min-height:1.3em;font-size:19px}#ov-msg.no{color:#ffb4a8;animation:shake .35s}#ov-msg.ok{color:#ffe66d}
+@keyframes shake{25%{translate:-6px}75%{translate:6px}}
+
+/* 퍼즐 부품 */
+.tray2{display:flex;flex-wrap:wrap;gap:8px;min-height:54px;padding:8px;border:2px dashed #fff5;margin-bottom:10px;align-items:center}
+.chip{background:var(--paper);color:var(--ink);padding:6px 12px;box-shadow:1px 2px 4px #0005;text-align:left;font-size:19px}
+.chip.pic{padding:4px;display:grid;gap:2px;width:132px;text-align:center}.chip img{width:100%;height:92px;object-fit:cover;display:block}
+.chip.sel,.card2.sel,.opt.sel{outline:4px solid #ffe66d;background:#fff3a8;color:var(--ink)}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.bins.many{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.bin{border:3px solid var(--chalk);min-height:110px;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;background:#0002}
+.bin>b{width:100%;text-align:center}
+.olist{display:grid;gap:6px}.orow{display:flex;gap:8px;align-items:center}.orow>b{width:1.4em;text-align:center;font-size:24px}
+.orow .chip{flex:1;cursor:default}.orow .chip.pic{display:flex;align-items:center;gap:10px;width:auto;text-align:left}.orow .chip img{width:92px;height:62px}
+.mv{background:#0004;border:1px solid #fff6;border-radius:8px;width:46px;height:46px;font-size:22px}.mv:disabled{opacity:.25}
+.lock{display:flex;gap:14px;justify-content:center;padding:10px}.dial{display:grid;gap:6px;justify-items:center}
+.dial b{background:var(--paper);color:var(--ink);width:68px;height:76px;display:grid;place-items:center;font-size:44px;border-radius:8px;box-shadow:inset 0 0 0 3px #0003}
+.dial button{background:#0004;border:1px solid #fff6;border-radius:8px;width:68px;height:44px;font-size:22px}
+.q{margin-bottom:12px}.q p{margin-bottom:6px;font-size:22px}.opts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.opt{background:#0004;border:2px solid #fff7;border-radius:10px;padding:8px 16px;font-size:20px}.opt:disabled{opacity:.4}
+.labx{display:flex;gap:20px;justify-content:center;margin-bottom:14px;flex-wrap:wrap}.piece{width:230px;display:grid;gap:8px;justify-items:center;text-align:center}
+.blk{width:120px;height:70px;background:#8ecae6;color:#123;display:grid;place-items:center;font-size:30px;font-weight:700;transition:1.2s}
+.blk.hot{background:#f4a261}.blk.hot.soft{border-radius:50% 46% 62% 38%/60% 40% 70% 45%;rotate:-6deg;scale:1.1 .8}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.two>div{display:grid;gap:8px;justify-items:center}
+@media(max-width:640px){.two{grid-template-columns:1fr}}
+.vox{width:min(100%,300px);aspect-ratio:1;background:#0003;border:2px dashed #fff5;touch-action:none;cursor:grab}
+.vg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#333;padding:2px;width:var(--g,112px);aspect-ratio:1}
+.vg>*{background:#fff;display:block;padding:0}.vg>.on{background:#e8904a}
+.tri{display:grid;grid-template-columns:auto auto;gap:10px;justify-content:center;--g:128px}.tri small{display:block;text-align:center}
+.tri .tt{grid-area:1/1}.tri .tf{grid-area:2/1}.tri .tr{grid-area:2/2}
+.two .tri:not(:has(button)){--g:84px}
+.card2{background:var(--paper);color:var(--ink);padding:6px;display:grid;gap:4px;justify-items:center;--g:72px;box-shadow:1px 2px 4px #0005;font-size:15px}
+.cross{display:grid;grid-template:repeat(3,112px)/repeat(3,112px);gap:6px;justify-content:center}
+.slot{border:3px dashed #fff8;display:grid;place-items:center;color:#fff9;padding:0}.slot .card2{--g:64px;padding:3px}
+.su{grid-area:1/2}.sl{grid-area:2/1}.sc{grid-area:2/2;border-style:solid;border-color:#ffe66d}.sr{grid-area:2/3}.sd{grid-area:3/2}
+.pad{display:grid;grid-template-columns:repeat(4,56px);gap:4px}.pad button{height:56px;background:#fff;color:#333;font-size:26px;font-weight:700}.pad .on{background:#e8904a}
+#end-list{padding-left:1.2em;margin:12px 0 18px;line-height:1.5}#end-time{font-size:24px;margin:6px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section id="join" class="page" hidden><div class="board">
+  <h1>🔐 기술 방탈출</h1><p class="sub">기술 시간에 배운 내용으로 20분 안에 탈출하세요!</p>
+  <form id="join-form">
+    <label>번호<input id="j-no" type="number" min="1" max="99" inputmode="numeric" autocomplete="off"></label>
+    <label>이름<input id="j-name" maxlength="12" autocomplete="off"></label>
+    <p id="j-msg"></p><button class="btn">들어가기</button>
+  </form>
+</div></section>
+
+<section id="pick" class="page" hidden><div class="board">
+  <h1>어느 방에 들어갈까요?</h1><p class="sub"><span id="who"></span> · 테마를 고르면 20분 타이머가 시작돼요.</p>
+  <div id="cards"></div>
+  <label class="row"><input id="calm" type="checkbox" style="width:22px;height:22px"> 공포 테마를 덜 무섭게 (깜빡임·유령 끄기)</label>
+</div></section>
+
+<section id="game" hidden>
+  <canvas id="room"></canvas>
+  <div id="hud"><span id="hud-title"></span><span id="dots"></span><span id="net"></span><span id="clock"></span>
+    <button id="note" class="mini" type="button">📒 수첩</button><button id="quit" class="mini" type="button">나가기</button></div>
+  <div id="turn"><button id="turn-l" type="button" aria-label="왼쪽 벽 보기">◀</button><button id="turn-r" type="button" aria-label="오른쪽 벽 보기">▶</button></div>
+  <div id="chips"></div>
+</section>
+
+<section id="end" class="page" hidden><div class="board">
+  <h1 id="end-title"></h1><p id="end-time"></p><h2>오늘 쓴 개념</h2><ul id="end-list"></ul>
+  <button id="again" class="btn" type="button">다른 테마 하기</button>
+</div></section>
+
+<div id="ov" class="veil" hidden><div class="board">
+  <div id="ov-main"><div id="ov-title"></div><div id="ov-clue"></div><div id="ov-box"></div></div>
+  <div id="ov-foot"><p id="ov-msg"></p><button id="ov-hint" class="btn ghost" type="button">💡 힌트</button><button id="ov-close" class="btn ghost" type="button">닫기</button><button id="ov-ok" class="btn" type="button">확인</button></div>
+</div></div>
+
+<div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
+
+<script src="../common.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
