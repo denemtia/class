@@ -205,13 +205,14 @@ const W = {
     let gate = 1, cur = -1, t0 = 0, waitAt = 0, raf = 0, busy = false;
     const st = el("div", "rstage");
     st.innerHTML = `<div class="rbelt"><i class="rroll"></i></div><div class="rgate" style="--g:0"><b></b></div>` +
+      `<svg class="rpaths" viewBox="0 0 100 250" preserveAspectRatio="none">${[42, 125, 208].map((y, b) => `<path class="rp p${b}" d="M52 125 C59 125 59 ${y} 66 ${y}"/>`).join("")}</svg>` +
       s.bins.map((n, b) => `<div class="rlane l${b}" data-lane="${b}"><span>${s.lanes?.[b] || ""}</span><b>${n}</b><em>0</em><div class="rgo"></div></div>`).join("");
     const bag = el("div", "rbag"); st.append(bag);
     const gates = el("div", "rgates");
     s.bins.forEach((n, b) => { const k = el("button", "", `${["▲", "▶", "▼"][b] || ""} ${n.replace(" 벨트", "")}`); k.type = "button"; k.dataset.gate = b; k.onclick = () => setGate(b, true); gates.append(k); });
     box.append(el("p", "guide", challenge ? "가방이 분기 게이트에 닿기 전에 갈 길을 골라 게이트를 돌리세요. 게이트 앞에서 잠깐 멈췄다가 그대로 보내집니다." : "가방이 분기 게이트 앞에 서면, 갈 길을 골라 게이트를 돌리세요."), st, gates);
     const lanes = [...st.querySelectorAll(".rlane")];
-    const setGate = (b, push) => { gate = b; st.querySelector(".rgate").style.setProperty("--g", b - 1); gates.querySelectorAll("button").forEach(x => x.classList.toggle("on", +x.dataset.gate === b)); sfx("tap"); if (push && waitAt) release(); };
+    const setGate = (b, push) => { gate = b; st.querySelector(".rgate").style.setProperty("--g", b - 1); st.querySelectorAll(".rp").forEach((x, i) => x.classList.toggle("on", i === b)); lanes.forEach((x, i) => x.classList.toggle("on", i === b)); gates.querySelectorAll("button").forEach(x => x.classList.toggle("on", +x.dataset.gate === b)); sfx("tap"); if (push && waitAt) release(); };
     const next = () => { if (!queue.length) { bag.hidden = true; return; } cur = queue.shift(); bag.hidden = false; bag.className = "rbag"; bag.dataset.i = cur; bag.innerHTML = `<small>꼬리표</small>${s.items[cur].t.replace("🧳 ", "")}`; t0 = performance.now(); waitAt = 0; };
     const release = () => {
       waitAt = 0; busy = true; const ok = gate === s.ans[cur], name = s.items[cur].t.replace("🧳 ", "");
