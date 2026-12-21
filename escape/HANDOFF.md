@@ -6,6 +6,9 @@
 - 없음. (화면 개선 요청은 Codex가 PR #2~#4로 처리, 도전 모드 테스트 반영 요청은 Claude가 처리했다.)
 
 ## 기록
+### 2026-12-22 · Claude · claude/no-genre-tags
+- 사용자 요청: 방 고르기 카드의 장르 표시(SF 모험·공포(순한 맛)·연애(풋풋한 짝사랑))를 지웠다. themes.js의 `tag` 필드 삭제.
+
 ### 2026-12-22 · Claude · claude/sound-and-judgement
 - 소리 추가(사용자 ElevenLabs 계정, 플로우 "교실 방탈출 효과음"): `escape/audio/`
   - `sfx/` ok·bad·take·unlock·win (tap은 쓰지 않음). 단계 성공=ok, 장소 해결=unlock, 오답 안내=bad, 가방에 넣기=take, 엔딩=win.
