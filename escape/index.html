@@ -732,6 +732,32 @@ body[data-scene=ghost]{--accent:#ffda87;--tint:#102f30}
  #ov .measure span{font-size:10px}
  #ov[data-device=sw] .tray2{margin-bottom:0}
 }
+
+/* 수하물 분류기(route): 벨트 → 분기 게이트 → 세 갈래 수송 길 */
+.rstage{position:relative;height:250px;border-radius:12px;background:linear-gradient(#2a1b2f,#1b1220);border:2px solid #b2a8aa55;overflow:hidden;margin:6px 0 10px}
+.rbelt{position:absolute;left:0;width:52%;top:105px;height:40px;background:#232029;border-block:3px solid #8d8494;overflow:hidden}
+.rroll{position:absolute;inset:0 -40px 0 0;background:repeating-linear-gradient(90deg,#3a3542 0 18px,#2a2631 18px 22px);animation:rroll 1s linear infinite}
+@keyframes rroll{to{transform:translateX(22px)}}
+.rgate{position:absolute;left:52%;top:125px;width:0;height:0}
+.rgate b{position:absolute;left:-6px;top:-6px;width:72px;height:12px;border-radius:6px;background:#ffe16b;box-shadow:0 0 12px #ffe16b88;transform-origin:6px 6px;transform:rotate(calc(var(--g)*32deg));transition:transform .25s}
+.rgate::before{content:"";position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:#59505f;border:3px solid #ffe16b}
+.rlane{position:absolute;left:66%;right:8px;height:64px;border-radius:10px;background:#0004;border:2px dashed #fff3;display:grid;grid-template-columns:1fr auto;align-items:center;padding:4px 10px;overflow:hidden}
+.rlane.l0{top:10px}.rlane.l1{top:93px}.rlane.l2{top:176px}
+.rlane span{grid-column:1/-1;font-size:13px;opacity:.75}.rlane b{font-size:15px}.rlane em{font-style:normal;font-size:20px;color:#ffe16b;font-weight:700}
+.rgo{position:absolute;inset:0;pointer-events:none}
+.veh{position:absolute;left:8px;top:50%;font-size:30px;font-style:normal;translate:0 -50%;animation:2.6s ease-in forwards}
+.l0 .veh{animation-name:drive}.l1 .veh{animation-name:fly}.l2 .veh{animation-name:sail}
+@keyframes drive{to{left:110%}}
+@keyframes fly{30%{left:30%;top:50%}to{left:110%;top:-40%;rotate:-20deg}}
+@keyframes sail{25%{top:42%}50%{top:58%}75%{top:42%}to{left:110%;top:55%}}
+.rbag{position:absolute;top:96px;left:calc(var(--x,0)*42% + 6px);min-width:92px;padding:4px 8px;border-radius:8px;background:#fff6dc;color:#3a2430;font-weight:700;font-size:16px;text-align:center;box-shadow:0 3px 0 #0006;transition:left .1s linear}
+.rbag small{display:block;font-size:11px;font-weight:400;opacity:.7}
+.rbag.to0,.rbag.to1,.rbag.to2{transition:left .6s ease-in,top .6s ease-in,opacity .6s;left:70%;opacity:0}
+.rbag.to0{top:20px}.rbag.to1{top:103px}.rbag.to2{top:186px}
+.rgates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rgates button{min-height:54px;border-radius:10px;border:2px solid #fff4;background:#0003;color:inherit;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.rgates button.on{border-color:#ffe16b;background:#ffe16b26}
+@media (max-width:560px){.rlane span{display:none}.rstage{height:230px}.rbag{font-size:14px;min-width:76px}.rlane b{font-size:13px}.rgates button{font-size:14px}}
 </style>
 </head>
 <body>
