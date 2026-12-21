@@ -113,6 +113,93 @@ h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}h2{font-size:26px;margin-bot
 #end-list{padding-left:1.2em;margin:12px 0 18px;line-height:1.5}#end-time{font-size:24px;margin:6px 0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* 기술 실습 노트 */
+:root{--board:#153f39;--ink:#20353a;--paper:#fff8e4}
+body{background:linear-gradient(112deg,#f9e9ca99,#836a4944),repeating-linear-gradient(0deg,#b9976d 0 2px,#dac19a 3px 74px,#ac865e 75px 77px);word-break:keep-all;overflow-wrap:anywhere}
+.board{min-width:0;border:10px solid transparent;border-radius:14px;background:radial-gradient(ellipse at 32% 0,#32685a,#123632 90%) padding-box,repeating-linear-gradient(4deg,#87502f,#cc9054 3px,#e6b879 6px,#a1643c 9px) border-box;box-shadow:inset 0 2px 14px #001f20bb,0 0 0 2px #744428,0 14px 32px #32180561}
+.page>.board{position:relative;outline:1px dashed #e5ffe346;outline-offset:-20px;padding:clamp(24px,4vw,44px)}
+.page>.board:after{content:"";position:absolute;bottom:1px;right:10%;width:56px;height:7px;border-radius:3px;background:#fffbe4;box-shadow:-63px 0 #fbd176,0 3px 4px #0007}
+h1{color:#fff9df;line-height:1.14;text-shadow:1px 2px #09231f}
+.sub{color:#daf3e8;opacity:1}
+#join .board{width:min(550px,100%)}
+#join h1:before,#end h1:before{content:"TECH   /   ESCAPE     •     20 MIN";display:block;color:#ffda87;letter-spacing:3px;font:bold 12px monospace;margin:6px 0 22px}
+#join-form{grid-template-columns:28% minmax(0,1fr);gap:18px 12px}
+#join-form label,#join-form input,.two>div,.veil>.board,.page>.board{min-width:0}
+#join-form input{border-radius:8px 8px 2px 2px;border-color:#81b7a6;background:#08252299}
+button:focus-visible,#join-form input:focus{outline:3px solid #8af3df;outline-offset:2px}
+.btn{background:linear-gradient(#ffe497,#ffcb66);border-radius:10px;box-shadow:0 4px #ae6b35,0 7px 12px #0003;min-height:44px}
+.btn.ghost{border:1px solid #badcce88;background:#08272377}
+button:active{filter:brightness(.87)}
+#cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tcard{position:relative;align-content:start;border-radius:9px;padding:7px 7px 16px;rotate:0!important;transition:transform .18s;min-width:0}
+.tcard canvas{width:100%;border-radius:5px;display:block}
+.tcard span{position:absolute;top:12px;left:12px;font-size:19px;background:#142732bf;border-radius:50%;padding:4px}
+.tcard b{font-size:22px;line-height:1.12;margin-top:6px}
+.tcard small{font-weight:700;color:#9f4031}
+@media(hover:hover){.tcard:hover{transform:translateY(-5px)}button:hover{filter:brightness(1.09)}}
+#hud,#chips{background:#091824ed;box-shadow:0 0 18px #0005}
+#clock{color:#ffe089;font-variant-numeric:tabular-nums}
+.mini,#chips button{min-height:42px}
+#chips{flex-wrap:wrap;justify-content:center;gap:5px;padding:7px}
+#chips button{opacity:.9;padding:5px 9px;font-size:17px}
+#chips .now{background:#ffdc79;color:#302713;box-shadow:0 0 12px #ffcb5566}
+#chips .done{background:#17473f;color:#a4f2cb}
+#turn button{background:#0c2031cc;border:1px solid #fff7;font-size:24px;width:46px;height:52px;border-radius:14px}
+.veil{background:#061820d9;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#ov .board,#story .board{max-height:100%;max-width:100%}
+#story .board{overflow:auto}
+#ov-main{padding:4px;overscroll-behavior:contain}
+#ov-title{color:#ffdf91}
+#ov-clue,.notes{border-radius:5px;border-left:5px solid #efb458;background:repeating-linear-gradient(transparent 0 28px,#60776715 28px 29px),var(--paper)}
+#ov-foot{flex:none;border-top:1px solid #ffffff38;margin-top:8px;padding-bottom:4px}
+#ov-msg{overflow:auto;max-height:16dvh}
+#ov-msg.ok{animation:reward .42s ease-out;color:#a6ffca}
+@keyframes reward{from{transform:translateY(6px);opacity:.4}55%{text-shadow:0 0 12px #6ffda5}}
+.chip,.card2,.tcard2,.bin,.slot,.rslot,.sw{border-radius:9px}
+.bin,.slot,.rslot{border:2px dashed #a3d1be99;background:#08272180;min-width:0}
+.bin>b{color:#ffdc94}
+.lock{gap:6px;padding:10px 2px;max-width:100%}
+.dial{min-width:0;flex:0 1 76px;padding:4px;border-radius:12px;background:#0a1c23;box-shadow:0 3px #071318}
+.dial b,.dial button{width:100%;min-width:0}
+.dial b{background:linear-gradient(#bbac8a,#fffae8 33%,#fff8dc 65%,#baaa87);font-size:clamp(25px,7vw,40px)}
+.dial button{background:#30474a;color:#ffdc8f}
+.vox{display:block;max-width:100%;height:auto;background:radial-gradient(#31536b,#0d2434);border:1px solid #8fc5c9;border-radius:14px}
+.vg{background:#547381;gap:1px;grid-template-rows:repeat(4,1fr);box-shadow:0 2px 4px #001b2480}
+.vg>*,.pad button{background:#f4fbfa}
+.vg>.on,.pad .on{background:#ffbc65;box-shadow:inset 0 0 0 2px #bb7024}
+.tri small{color:#ffe49a;font-weight:700}
+.pad button{border-radius:6px;box-shadow:0 3px #97afa9}
+#end-time{color:#ffda81;font-size:32px}
+#end-list{border-left:3px solid #ffda81;background:#051d203d;padding:12px 12px 12px 32px}
+@media(max-width:680px){
+ #cards{grid-template-columns:1fr;gap:10px}
+ .tcard{grid-template-columns:29% 1fr;align-items:center;padding:7px;gap:2px 7px}
+ .tcard canvas{grid-row:1/4;height:100%;object-fit:cover}
+ .tcard span{display:none}.tcard b{font-size:19px}.tcard small,.tcard em{font-size:15px}
+ #hud{gap:4px;padding:5px}#hud-title,#clock{font-size:17px}#dots{letter-spacing:0;font-size:14px}
+ .mini{padding:3px 6px;font-size:16px}
+ #turn button{top:66%;width:40px;height:44px}
+ #chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px}
+ #chips button{padding:2px;font-size:14px;border-radius:8px;line-height:1.08;min-height:40px}
+ #ov .board{border-width:6px;padding:8px}
+ #ov-foot{gap:6px;justify-content:flex-end}
+ #ov-msg{flex-basis:100%;font-size:17px}
+ #ov-foot button{padding:6px 11px;font-size:19px;flex:1;white-space:nowrap}
+ #ov-clue{font-size:18px;padding:9px}
+ .cross{--cell:min(26vw,110px);grid-template:repeat(3,var(--cell))/repeat(3,var(--cell))}
+ .slot .card2{--g:15vw;font-size:12px}
+ .tri{--g:min(34vw,128px)}
+ .bins.many{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .chip.pic,.chip{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+
+#pick .row{display:flex;align-items:center;gap:8px;font-size:17px}
+#calm{flex:none;accent-color:#ffce65}
+@media(max-width:680px){#pick h1{font-size:23px}#pick .sub{font-size:16px}#pick .row{font-size:15px}#pick .board{padding:20px}#pick .tcard canvas{object-fit:fill}#hud-title{flex-basis:65%}#clock{order:0}}
 </style>
 </head>
 <body>
