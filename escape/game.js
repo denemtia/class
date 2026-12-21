@@ -641,7 +641,6 @@ function controls(st,k,s) {
     if(st.id==="drone")adjust("수평 비행 · 무게 8, 항력 3. 높이와 속도를 모두 일정하게 유지하세요.",[["양력",0,12,4,""],["추력",0,12,6,""]],(a,b)=>a===8&&b===3,"위아래 힘과 앞뒤 힘이 각각 같아야 해요.");
     if(st.id==="labx")adjust("기체 저장 · 같은 조건에서 수소와 산소의 부피 비는 2 대 1. 합계 12 L를 나눠 담으세요.",[["수소",1,11,6," L"],["산소",1,11,6," L"]],(a,b)=>a===2*b&&a+b===12,"합계를 세 몫으로 나눠 보세요.");
     if(st.id==="map")adjust("야간 송전 · 병원은 마을의 두 배, 합계는 90 kW입니다.",[["병원",10,90,40," kW"],["마을",10,90,50," kW"]],(a,b)=>a===2*b&&a+b===90,"전체를 2 대 1로 나눠 보세요.");
-    if(st.id==="village"&&k===1)adjust("통 한 바퀴는 2 m. 18 m 길을 왕복할 때의 회전 수를 맞추세요.",[["회전 수",1,24,5,"회"]],n=>n===18,"왕복 거리를 한 바퀴의 거리로 나눠 보세요.");
     if(st.id==="belt")adjust("벨트 한 줄에 4초마다 가방 한 개. 1분에 45개를 처리할 최소 가동 줄 수는?",[["가동 줄",1,5,1,"줄"]],n=>n===3,"한 줄이 60초 동안 옮길 수 있는 수부터 구해 보세요.");
     if(st.id==="bench"&&!k)adjust("판 길이 32 cm. 양쪽 홈에 2 cm씩 들어갈 때 밖에서 보이는 폭으로 조임쇠를 맞추세요.",[["조임쇠",20,36,24," cm"]],n=>n===28,"판 양쪽의 홈 길이를 모두 빼세요.");
     if(st.id==="power")adjust("비상 배터리 48 Wh · 3개 회로가 각각 4 W를 사용해요. 최대 가동 시간을 맞추세요.",[["차단 예약",1,12,2,"시간"]],n=>n===4,"배터리 용량을 세 회로의 합계 전력으로 나눠 보세요.");
@@ -677,8 +676,8 @@ function controls(st,k,s) {
     const total=s.model.flat().reduce((a,b)=>a+b,0);
     adjust("모형을 돌려 보며 보이지 않는 아래층까지 블록 개수를 세어 계수기를 맞추세요.",[["블록",1,48,1,"개"]],n=>n===total,"기둥마다 높이를 세어 모두 더해 보세요.");
   }
+  if(challenge&&st.id==="village"&&k===1)adjust("물통을 다 만들기 전에 계산해 보자. 이 집은 하루에 물 40 L가 필요하다. 지금처럼 10 L 물통을 들고 다니면 하루에 몇 번, 40 L가 들어가는 굴리는 물통이면 몇 번 펌프에 다녀와야 할까?",[["들고 다닐 때",1,8,1,"번"],["굴릴 때",1,8,3,"번"]],(a,b)=>a===4&&b===1,"하루에 필요한 물의 양을 한 번에 옮기는 양으로 나눠 보세요.");
   if(challenge&&st.id==="bench"&&k===1)adjust("자물쇠의 기준선은 12시. 시계 방향으로 4분의 3바퀴 돌리세요.",[["열쇠 각도",0,360,0,"°"]],a=>a===270,"한 바퀴는 360도예요.");
-  if(challenge&&st.id==="village"&&k===0)adjust("수레는 한 번에 물 12 L를 나릅니다. 50 L 이상을 옮길 최소 횟수를 정하세요.",[["왕복",1,10,1,"회"]],n=>n===5,"4회로 옮길 수 있는 양과 필요한 양을 비교하세요.");
 
 
   cleanup.push(()=>{clear();scope.abort();guide.remove();facts.before(clue);facts.remove();extra.remove();delete shell.dataset.type;delete shell.dataset.device;box.style.removeProperty("--span")});
@@ -688,7 +687,10 @@ function controls(st,k,s) {
 
 function openStation(i) {
   const st = T.stations[i];
-  if (S.sol[st.id]) return story([`<b>${st.name}</b> — 이미 해결했다.<br>${st.reward}`], null, "닫기");
+  if (S.sol[st.id]) {   // 이미 푼 곳: 보상을 다시 읽어 주지 않고, 지금 할 일로 안내한다
+    const nx = T.stations[objective()], go = nx && !S.sol[nx.id] && nx !== st;
+    return story([`✔ <b>${st.name}</b>은(는) 이미 해결한 곳이다.` + (go ? `<br>지금 할 일: <b>${nx.name}</b>${missions[nx.id] ? " — " + missions[nx.id] : ""}` : "")], go ? () => visit(objective()) : null, go ? `${nx.name}(으)로 가기 →` : "닫기", true);
+  }
   if (!usable(st)) return story([`🔒 <b>${st.name}</b><br>${st.needs.msg}`], null, "닫기");
   S.at = st.name; net.put();
   let hint = 0, check, interlock;
