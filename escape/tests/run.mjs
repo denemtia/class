@@ -26,11 +26,20 @@ async function challengeFill(st, k, s) {
   if (n !== (ans === undefined ? 0 : 1)) throw `${st.id}:${k} 판단 문제 ${n}개, 테스트가 아는 정답 ${ans === undefined ? 0 : 1}개`;
   if (n) { const wrong = (ans + 1) % 4; await p.locator(`.judge [data-pick="${wrong}"]`).click(); await p.click("#ov-ok"); if (!(await msg())) throw `${st.id}: 판단 오답에 안내 없음`;
     await p.locator(`.judge [data-pick="${ans}"]`).click(); }
-  if (st.final) for (let i = 0; i < 3; i++) for (let m = 0; m < 4 && !(await p.locator(".gear").nth(i).evaluate(e => e.classList.contains("aligned"))); m++) await p.locator(".gear").nth(i).click();
 }
 async function fill(s) {
   if (s.type === "rig") for (let i = 0; i < s.slots.length; i++) { if (await box.locator(`[data-slot="${i}"] [data-item="${s.slots[i].want}"]`).count()) continue; await box.locator(`.tray2 [data-item="${s.slots[i].want}"]`).click(); await box.locator(`[data-slot="${i}"]`).click(); }
   if (s.type === "exhibit") for (let k = 0; k < s.slots.length; k++) { await box.locator(`.floor [data-ex="${s.slots[k].want}"]`).click(); await box.locator(`.ped[data-slot="${k}"] > b`).click(); }
+  if (s.type === "mirror") { const n = s.mirrors.length;
+    for (let mask = 0; mask < 1 << n && !(await box.locator(".mgrid.lit").count()); mask++) for (let k = 0; k < n; k++) {
+      const want = mask >> k & 1 ? "b" : "a"; if (await box.locator(`[data-m="${k}"]`).getAttribute("data-o") !== want) await box.locator(`[data-m="${k}"]`).click(); }
+    if (!(await box.locator(".mgrid.lit").count())) throw "반사경 풀이를 못 찾음"; }
+  if (s.type === "slidebox") { const D = {left: [-60, 0], right: [60, 0], up: [0, -60], down: [0, 60]};
+    const order = s.panels.map((q, i) => [q.order, i]).sort((a, b) => a[0] - b[0]);
+    const drag = async (i, dir) => { const r = await box.locator(`[data-pn="${i}"]`).boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + D[dir][0], y + D[dir][1], {steps: 5}); await p.mouse.up(); };
+    const last = order[order.length - 1][1]; await drag(last, s.panels[last].dir); if (!/막고/.test(await msg())) throw "비밀 상자 순서 안내 없음";
+    for (const [, i] of order) await drag(i, s.panels[i].dir); }
+  if (s.type === "signal") for (const i of s.seq) await box.locator(`[data-lamp="${i}"]`).click();
   if (s.type === "route") { const bag = box.locator(".rbag"); let wrongTried = false;
     for (let n = 0; n < 40 && await bag.isVisible(); n++) { const i = +(await bag.getAttribute("data-i")), g = wrongTried ? s.ans[i] : (s.ans[i] + 1) % 3;
       await p.waitForFunction(() => getComputedStyle(document.querySelector(".rbag")).getPropertyValue("--x") >= 1);

@@ -786,6 +786,35 @@ body[data-scene=ghost]{--accent:#ffda87;--tint:#102f30}
 .gcard b{position:absolute;left:0;right:0;bottom:-12px;text-align:center;font-size:12px;color:#fff;pointer-events:none}
 @media (max-width:560px){.peds{gap:3px;min-height:130px}.ped{min-height:130px}.ped>b{font-size:11px}.exh{width:76px;font-size:11px}.exh img{height:42px}.paper{font-size:19px}}
 .fgo text{font-size:15px;font-weight:700;fill:#5b3a6b}.fgo path{stroke:#5b3a6b88;stroke-width:3;stroke-linecap:round;fill:none}.fcam{fill:#7fe3ff;stroke:#1c2433;stroke-width:3}
+
+/* 등대 반사경(mirror) */
+.mgrid{position:relative;display:grid;grid-template-columns:repeat(var(--c),1fr);grid-template-rows:repeat(var(--r),1fr);aspect-ratio:var(--c)/var(--r);width:min(100%,520px);margin:6px auto 10px;border-radius:10px;overflow:visible;background:linear-gradient(#0d2a44,#08304a);border:3px solid #6fb7ff44}
+.mcell{border:1px solid #ffffff0d;background:none;padding:0;position:relative}
+.mcell.rock{background:radial-gradient(circle,#6c6f75 45%,transparent 47%)}
+.mcell.mir{cursor:pointer;border:1px solid #ffffff22;border-radius:8px;background:#ffffff0a}
+.mcell.mir svg{width:100%;height:100%;display:block}.mcell.mir line{stroke:#dff3ff;stroke-width:1.1;stroke-linecap:round;filter:drop-shadow(0 0 .6px #9fd8ff)}
+.mbeam{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mbeam polyline{fill:none;stroke:#ffe16b;stroke-width:.9;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #ffe16b)}
+.msrc,.mship{position:absolute;font-style:normal;font-size:28px;pointer-events:none}.msrc{left:-22px}.mship{right:-30px}
+.mgrid.lit .mship{animation:shipglow 1s infinite alternate}@keyframes shipglow{to{filter:drop-shadow(0 0 10px #ffe16b)}}
+/* 목공 비밀 상자(slidebox) */
+.sbox{display:grid;grid-template:1fr 1fr/1fr 1fr;width:min(100%,360px);aspect-ratio:1;margin:8px auto 12px;border:12px solid #5a3b22;border-radius:10px;background:#2b1b10;overflow:hidden;box-shadow:inset 0 0 20px #000a,0 8px 18px #0008;touch-action:none}
+.sunder{display:grid;place-items:center;font:700 22px Gaegu,cursive;color:#f2d8a8;background:#3a2516}
+.spanel{position:relative;z-index:1;display:grid;place-items:center;margin:2px;border-radius:4px;cursor:grab;transition:translate .5s cubic-bezier(.3,1.3,.5,1);color:#fff;font:700 34px Gaegu,cursive;text-shadow:0 2px 0 #0007;touch-action:none}
+.spanel.g-h{background:repeating-linear-gradient(0deg,#b07a45 0 6px,#a06c3a 6px 9px,#bb8650 9px 15px)}
+.spanel.g-v{background:repeating-linear-gradient(90deg,#b07a45 0 6px,#a06c3a 6px 9px,#bb8650 9px 15px)}
+.spanel::after{content:"";position:absolute;background:#3a2516;border-radius:6px}
+.spanel.n-left::after{left:6px;top:35%;width:8px;height:30%}.spanel.n-right::after{right:6px;top:35%;width:8px;height:30%}
+.spanel.n-up::after{top:6px;left:35%;height:8px;width:30%}.spanel.n-down::after{bottom:6px;left:35%;height:8px;width:30%}
+.spanel.jig{animation:jig .3s}@keyframes jig{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+/* 출발 신호(signal) */
+.slamps{display:flex;justify-content:center;gap:12px;padding:16px;margin:6px auto 10px;width:max-content;max-width:100%;background:#1b1d22;border-radius:40px;border:4px solid #444a55}
+.slamp{display:grid;justify-items:center;gap:4px;border:0;background:none;color:#ddd;font:inherit;font-size:13px;cursor:pointer}
+.slamp i{width:58px;height:58px;border-radius:50%;opacity:.28;transition:opacity .1s,box-shadow .1s}
+.slamp.c0 i{background:#ff4b4b}.slamp.c1 i{background:#ffd23f}.slamp.c2 i{background:#38e07b}.slamp.c3 i{background:#f4f7ff}
+.slamp.on i{opacity:1;box-shadow:0 0 22px currentColor}.slamp.c0.on{color:#ff4b4b}.slamp.c1.on{color:#ffd23f}.slamp.c2.on{color:#38e07b}.slamp.c3.on{color:#fff}
+.slamps.ok{border-color:#38e07b}
+@media (max-width:560px){.slamp i{width:46px;height:46px}.slamps{gap:6px;padding:10px}}
 </style>
 </head>
 <body>
