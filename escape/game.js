@@ -571,19 +571,37 @@ const W = {
     return () => { if (!has) return "열쇠 구멍이 비어 있다. 열쇠부터 구해 오자."; if (!open) return "아직 걸쇠가 걸려 있다. " + (s.why || ""); S.inv = S.inv.filter(x => x !== s.need); return true; };
   },
   // 배관·전선 잇기: 단자를 누르고 이어질 단자를 누르면(또는 끌면) 선이 생긴다. 선을 누르면 끊어진다.
-  connect(s, box) {
-    const missing = Object.values(s.parts).filter(p => p.need && !S.inv.includes(p.need));
+  connect(s, box, penalize) {
+    const fit = {};   // 자리에 실제로 끼운 부품
     const board = el("div", "cboard"), lines = document.createElementNS("http://www.w3.org/2000/svg", "svg"), links = new Set();
+    const bagRow = el("div", "tray2 ctray"); let hold = null;
     lines.classList.add("clines"); board.append(lines);
     const key = (a, b) => [a, b].sort().join("|");
-    for (const [id, p] of Object.entries(s.parts)) {
-      const gone = p.need && !S.inv.includes(p.need);
-      const card = el("div", "cpart" + (gone ? " gone" : ""), `<i>${p.e}</i><b>${p.n}</b>${gone ? "<small>비어 있음 — 창고에서 가져오자</small>" : ""}`);
-      card.style.left = p.x + "%"; card.style.top = p.y + "%";
-      for (const [pid, label] of Object.entries(p.ports)) { const b = el("button", "cport", `<span>${label}</span>`); b.type = "button"; b.dataset.port = id + "." + pid; b.disabled = gone; card.append(b); }
-      board.append(card);
+    const cards = {};
+    function build() {
+      for (const [id, p] of Object.entries(s.parts)) {
+        const gone = p.need && !fit[id];
+        const card = cards[id] || el("div", "cpart"); cards[id] = card; card.className = "cpart" + (gone ? " gone" : "");
+        card.innerHTML = `<i>${p.e}</i><b>${p.n}</b>` + (gone ? `<button type="button" class="csock" data-sock="${id}">빈 자리 — 가방에서 골라 끼우기</button>` : "");
+        card.style.left = p.x + "%"; card.style.top = p.y + "%";
+        for (const [pid, label] of Object.entries(p.ports)) { const b = el("button", "cport", `<span>${label}</span>`); b.type = "button"; b.dataset.port = id + "." + pid; b.disabled = gone; card.append(b); }
+        if (!card.isConnected) board.append(card);
+      }
+      bagRow.innerHTML = "";
+      const inv = S.inv.filter(x => !Object.keys(fit).some(k => fit[k] === x));
+      if (!inv.length) bagRow.append(el("small", "", "가방이 비어 있다. 부품 창고에서 필요한 것을 챙겨 오자."));
+      inv.forEach(x => { const c = itemChip(x); c.classList.toggle("sel", hold === x); c.onclick = () => { hold = hold === x ? null : x; build(); }; bagRow.append(c); });
     }
-    box.append(board);
+    board.addEventListener("click", e => {
+      const sock = e.target.closest(".csock"); if (!sock) return; e.stopPropagation();
+      if (!hold) { say("가방에서 끼울 물건을 먼저 누르세요."); return; }
+      const id = sock.dataset.sock, p = s.parts[id], it = T.items[hold];
+      if (p.need === hold) { fit[id] = hold; hold = null; sfx("ok"); build(); requestAnimationFrame(draw); return; }
+      sfx("bad"); penalize && penalize();
+      say((s.junk && s.junk[hold]) || `${josa(it.n, "은", "는")} ${p.n} 자리에 맞지 않는다.`); hold = null; build();
+    }, true);
+    box.append(el("p", "guide", "🎒 가방"), bagRow, board);
+    build();
     let pick = null, tmp = null, dragEnd = 0;
     const pos = id => { const b = board.querySelector(`[data-port="${id}"]`).getBoundingClientRect(), r = board.getBoundingClientRect(); return [b.left - r.left + b.width / 2, b.top - r.top + b.height / 2]; };
     const draw = () => {
@@ -614,7 +632,8 @@ const W = {
     const ro2 = new ResizeObserver(draw); ro2.observe(board); cleanup.push(() => ro2.disconnect());
     requestAnimationFrame(draw);
     return () => {
-      if (missing.length) return `${missing.map(p => p.n).join(", ")} 자리가 비어 있다. 부품 창고에서 가져오자.`;
+      const empty = Object.entries(s.parts).filter(([id, p]) => p.need && !fit[id]);
+      if (empty.length) return `${empty.map(([, p]) => p.n).join(", ")} 자리가 비어 있다. 가방에서 알맞은 부품을 골라 끼우자.`;
       const want = new Set(s.links.map(([a, b]) => key(a, b)));
       const extra = [...links].filter(k => !want.has(k));
       if (extra.length) { const why = extra.map(k => s.bad && s.bad[k]).find(Boolean); extra.forEach(k => links.delete(k)); draw(); return (why || s.why || "맞지 않는 연결이 있다.") + (extra.length > 1 ? ` (틀린 연결 ${extra.length}개를 뺐다)` : " (틀린 연결을 뺐다)"); }

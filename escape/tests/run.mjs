@@ -65,6 +65,9 @@ async function fill(s) {
     for (const [k, sl] of [["f", "c"], ["t", "d"], ["r", "r"]]) { await box.locator(`.tray2 [data-card="${k}"]`).click(); await box.locator(`[data-slot="${sl}"]`).click(); }
     await p.click("#ov-ok"); if (!/제1각법/.test(await msg())) throw "alt msg missing"; await box.locator(`[data-slot="d"] [data-card="t"]`).click(); await box.locator(`[data-slot="u"]`).click(); }
   if (s.type === "turn") for (let n = 0; n < s.target / 30; n++) await box.locator('[data-rot="30"]').click();
+  if (s.type === "connect") { const socks = Object.entries(s.parts).filter(([, q]) => q.need);
+    { const [id0] = socks[0], other = socks[1][1].need; await box.locator(`.ctray [data-item="${other}"]`).click(); await box.locator(`[data-sock="${id0}"]`).click(); if (!/맞지 않는다/.test(await msg())) throw "잘못 끼운 부품 안내 없음"; }
+    for (const [id, q] of socks) { await box.locator(`.ctray [data-item="${q.need}"]`).click(); await box.locator(`[data-sock="${id}"]`).click(); } }
   if (s.type === "connect") for (const [a, c] of s.links) { await box.locator(`[data-port="${a}"]`).click(); await box.locator(`[data-port="${c}"]`).click(); }
   if (s.type === "grid") { const cells = s.map.join(""); for (const [id, kind] of Object.entries(s.need)) { await box.locator(`.tray2 [data-item="${id}"]`).click(); await box.locator(`[data-slot="${cells.indexOf(kind)}"]`).click(); } }
   if (s.type === "forces") { for (let i = 0; i < s.slots.length; i++) { await box.locator(`.tray2 [data-item="${s.slots[i].want}"]`).click(); await box.locator(`[data-slot="${i}"]`).click(); }
