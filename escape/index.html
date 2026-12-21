@@ -175,6 +175,7 @@ h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}h2{font-size:26px;margin-bot
  #ov[data-type=dial] #ov-box:has(.ask) .ask{grid-column:1;grid-row:2/4;margin:0;align-self:center}
  #ov[data-type=dial] #ov-box:has(.ask) .pull{grid-column:2;grid-row:2;align-self:end}
  #ov[data-type=dial] #ov-box:has(.ask) .lock{grid-column:2;grid-row:3}
+ #ov[data-type=dial] #ov-box .gwrap{grid-column:1/-1}
  #ov[data-type=dial]:has(.ask) .board{width:min(960px,100%)}
 }
 /* 열쇠 돌리기 */
@@ -758,6 +759,33 @@ body[data-scene=ghost]{--accent:#ffda87;--tint:#102f30}
 .rgates button{min-height:54px;border-radius:10px;border:2px solid #fff4;background:#0003;color:inherit;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .rgates button.on{border-color:#ffe16b;background:#ffe16b26}
 @media (max-width:560px){.rlane span{display:none}.rstage{height:230px}.rbag{font-size:14px;min-width:76px}.rlane b{font-size:13px}.rgates button{font-size:14px}}
+
+/* 전시실(exhibit): 자외선 손전등 + 쓰러진 전시물 일으키기 */
+.hall{position:relative;border-radius:12px;padding:10px;background:radial-gradient(circle at 50% 0,#2a2433,#120e16);border:2px solid #b2a8aa44;touch-action:none;overflow:hidden}
+.peds{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-items:end;min-height:150px}
+.ped{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:150px;border:0;background:linear-gradient(transparent 62%,#6b5b4b 62%,#4a3d31);border-radius:6px;color:#f4e6cf;font:inherit;cursor:pointer;padding:0 0 4px}
+.ped>b{font-size:13px}
+.floor{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;min-height:90px;padding:6px;border-top:3px dashed #ffffff22}
+.exh{position:relative;width:96px;border:0;background:#fff6e4;border-radius:8px;padding:4px;color:#3a2430;font:inherit;font-size:12px;cursor:pointer;transform:rotate(-78deg) translateY(10px);transition:transform .45s cubic-bezier(.3,1.6,.5,1),box-shadow .2s;margin:18px 6px}
+.exh img{width:100%;height:54px;object-fit:contain;display:block}.exh span{display:block;line-height:1.15}
+.exh.sel{box-shadow:0 0 0 3px #ffe16b;transform:rotate(-60deg) translateY(-4px)}
+.exh.up{transform:none;width:88%;margin:0 0 4px;font-size:11px}
+.ink{position:absolute;left:0;right:0;bottom:-20px;font-style:normal;font-weight:700;font-size:13px;color:#d9a6ff;text-shadow:0 0 6px #b06bff;opacity:0;pointer-events:none}
+.uv{position:absolute;left:10px;top:10px;width:84px;height:84px;border-radius:50%;background:radial-gradient(#b06bff55,#b06bff22 60%,transparent 72%);cursor:grab;z-index:3;touch-action:none}
+.uv i::before{content:"🔦";position:absolute;right:-8px;bottom:-6px;font-size:28px;font-style:normal;rotate:-135deg}
+/* 편지 + 구멍 뚫린 카드(grille) */
+.grille{user-select:none;-webkit-user-select:none;position:relative;width:min(100%,330px);margin:4px auto 16px;touch-action:none}
+.paper,.gcard{display:grid;grid-template-columns:repeat(var(--c),1fr);gap:0;border-radius:6px}
+.paper{background:#fffaf0 repeating-linear-gradient(#fffaf0 0 38px,#f3c9d2 38px 40px);padding:10px;color:#4a2c3a;font-size:22px;font-family:Gaegu,cursive}
+.paper span{text-align:center;line-height:40px}
+.gcard{position:absolute;left:0;top:0;width:100%;padding:0;border:10px solid #d9567a;background:transparent;box-shadow:0 6px 14px #0007;cursor:grab;z-index:2}
+.gcard i{height:40px;margin:0;background:#d9567a}
+.gcard i.hole{background:radial-gradient(circle,transparent 17px,#d9567a 18px);box-shadow:none}
+.gcard.on i.hole{background:radial-gradient(circle,#fff3b0 17px,#ffe16b 18px 20px,#d9567a 21px)}
+.gcard.on i.hole::after{content:attr(data-ch);display:grid;place-items:center;height:100%;font:700 22px Gaegu,cursive;color:#4a2c3a;font-style:normal}
+.gcard b{position:absolute;left:0;right:0;bottom:-12px;text-align:center;font-size:12px;color:#fff;pointer-events:none}
+@media (max-width:560px){.peds{gap:3px;min-height:130px}.ped{min-height:130px}.ped>b{font-size:11px}.exh{width:76px;font-size:11px}.exh img{height:42px}.paper{font-size:19px}}
+.fgo text{font-size:15px;font-weight:700;fill:#5b3a6b}.fgo path{stroke:#5b3a6b88;stroke-width:3;stroke-linecap:round;fill:none}.fcam{fill:#7fe3ff;stroke:#1c2433;stroke-width:3}
 </style>
 </head>
 <body>
