@@ -582,7 +582,8 @@ const W = {
       for (const [id, p] of Object.entries(s.parts)) {
         const gone = p.need && !fit[id];
         const card = cards[id] || el("div", "cpart"); cards[id] = card; card.className = "cpart" + (gone ? " gone" : "");
-        card.innerHTML = `<i>${p.e}</i><b>${p.n}</b>` + (gone ? `<button type="button" class="csock" data-sock="${id}">빈 자리 — 가방에서 골라 끼우기</button>` : "");
+        const tag = "ABCDEFG"[Object.keys(s.parts).filter(k => s.parts[k].need).indexOf(id)];
+        card.innerHTML = gone ? `<i>❔</i><b>빈 자리 ${tag}</b><button type="button" class="csock" data-sock="${id}">단자를 보고 알맞은 부품 끼우기</button>` : `<i>${p.e}</i><b>${p.n}</b>`;
         card.style.left = p.x + "%"; card.style.top = p.y + "%";
         for (const [pid, label] of Object.entries(p.ports)) { const b = el("button", "cport", `<span>${label}</span>`); b.type = "button"; b.dataset.port = id + "." + pid; b.disabled = gone; card.append(b); }
         if (!card.isConnected) board.append(card);
@@ -598,7 +599,7 @@ const W = {
       const id = sock.dataset.sock, p = s.parts[id], it = T.items[hold];
       if (p.need === hold) { fit[id] = hold; hold = null; sfx("ok"); build(); requestAnimationFrame(draw); return; }
       sfx("bad"); penalize && penalize();
-      say((s.junk && s.junk[hold]) || `${josa(it.n, "은", "는")} ${p.n} 자리에 맞지 않는다.`); hold = null; build();
+      say((s.junk && s.junk[hold]) || `${josa(it.n, "을", "를")} 끼워 봤지만 단자가 맞지 않는다. 이 자리에 달린 입구와 출구를 다시 살펴보자.`); hold = null; build();
     }, true);
     box.append(el("p", "guide", "🎒 가방"), bagRow, board);
     build();
@@ -633,7 +634,7 @@ const W = {
     requestAnimationFrame(draw);
     return () => {
       const empty = Object.entries(s.parts).filter(([id, p]) => p.need && !fit[id]);
-      if (empty.length) return `${empty.map(([, p]) => p.n).join(", ")} 자리가 비어 있다. 가방에서 알맞은 부품을 골라 끼우자.`;
+      if (empty.length) return `아직 빈 자리가 ${empty.length}곳 있다. 단자를 보고 가방에서 알맞은 부품을 골라 끼우자.`;
       const want = new Set(s.links.map(([a, b]) => key(a, b)));
       const extra = [...links].filter(k => !want.has(k));
       if (extra.length) { const why = extra.map(k => s.bad && s.bad[k]).find(Boolean); extra.forEach(k => links.delete(k)); draw(); return (why || s.why || "맞지 않는 연결이 있다.") + (extra.length > 1 ? ` (틀린 연결 ${extra.length}개를 뺐다)` : " (틀린 연결을 뺐다)"); }
