@@ -109,6 +109,10 @@ function third(v, paint) {
 }
 const viewer = box => { const cv = el("canvas", "vox"); box.append(cv); const v = new VoxelView(cv); cleanup.push(() => v.dispose()); return v; };
 
+// 받침에 맞춰 조사를 붙인다: josa("안내 데스크", "은", "는") → "안내 데스크는", ro("스크린도어") → "스크린도어로"
+const jong = w => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0; };
+const josa = (w, a, b) => w + (jong(w) ? a : b);
+const ro = w => w + (jong(w) && jong(w) !== 8 ? "으로" : "로");
 // ───────── 가방(인벤토리)과 진행 상태 ─────────
 const goals = () => T.stations.filter(s => !s.source);
 const solvedN = () => goals().filter(s => S.sol[s.id]).length;
@@ -135,7 +139,7 @@ const W = {
           if (held) S.inv = S.inv.filter(x => x !== id);
           else if (s.hold && s.items.filter(x => S.inv.includes(x)).length >= s.hold) return say(`한 번에 ${s.hold}개만 들 수 있어요. 들고 있는 것을 먼저 돌려놓으세요.`);
           else S.inv.push(id);
-          save(); say(held ? "" : `${it.n}을(를) 가방에 넣었다.`, true); draw();
+          save(); say(held ? "" : `${josa(it.n, "을", "를")} 가방에 넣었다.`, true); draw();
         };
         c.append(b); list.append(c);
       });
@@ -333,7 +337,7 @@ const W = {
     function pour(i) {
       if (made || pouring) return;
       const p = P[i]; sel = -1;
-      if (p.T < (i ? 60 : SOFT)) { bounce(i); return say(`조각 ${p.n}은(는) 아직 딱딱해서 틀에 눌리지 않는다. 먼저 히팅건으로 가열해 보자.`); }
+      if (p.T < (i ? 60 : SOFT)) { bounce(i); return say(`조각 ${p.n}는 아직 딱딱해서 틀에 눌리지 않는다. 먼저 히팅건으로 가열해 보자.`); }
       if (i) { bounce(i); return say("조각 B는 뜨겁게 달았는데도 전혀 물러지지 않아 틀에 눌리지 않는다. 한번 굳으면 다시 녹지 않는 <b>열경화성 플라스틱</b>이다. 냄비 손잡이가 열에 녹지 않는 까닭이다."); }
       if (p.T > RUN) {
         mold.classList.add("spill"); setTimeout(() => mold.classList.remove("spill"), 900);
@@ -357,6 +361,160 @@ const W = {
     }
     paint();
     return () => made || (pouring ? "아직 굳는 중이다. 조금만 기다리자." : "아직 열쇠가 만들어지지 않았다. 히팅건으로 조각을 데워 말랑할 때 열쇠 틀에 넣어 보자.");
+  },
+  // 열쇠 돌리기: 열쇠를 손가락으로 잡고 돌린다. 목표 각도에서 손을 떼면 열리고, 너무 돌리면 헛돌아 처음으로 돌아간다.
+  turn(s, box) {
+    const has = S.inv.includes(s.need), STEP = 30, SLACK = 15, OVER = 45;
+    let ang = 0, open = false, drag = null;
+    const wrap = el("div", "tturn"), ticks = Array.from({length: 12}, (_, i) => { const a = i * 30 * Math.PI / 180, x = 100 + 78 * Math.sin(a), y = 100 - 78 * Math.cos(a); return `<text x="${x}" y="${y + 6}">${i || 12}</text>`; }).join("");
+    wrap.innerHTML = `<div class="tlock"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" class="tface"/>${ticks}
+      <circle cx="100" cy="100" r="34" class="tplug"/><g class="tkey"${has ? "" : ' style="display:none"'}><rect x="94" y="30" width="12" height="70" rx="5"/><circle cx="100" cy="26" r="16"/><circle cx="100" cy="26" r="6" class="thole"/></g>
+      <rect x="96" y="${has ? 112 : 86}" width="8" height="${has ? 22 : 28}" rx="3" class="tslot"/></svg></div>
+      <p class="tinfo">${has ? "열쇠를 손가락으로 잡고 돌려 보세요." : "열쇠 구멍이 비어 있다."}</p>`;
+    const rot = el("div", "opts tbtns");
+    [[-STEP, "⟲ 한 칸 되돌리기"], [STEP, "⟳ 한 칸 돌리기"]].forEach(([d, t]) => { const b = el("button", "opt hsmall", t); b.type = "button"; b.dataset.rot = d; b.onclick = () => { if (!has || open) return; set(ang + d); settle(); }; rot.append(b); });
+    wrap.append(rot); box.append(wrap);
+    const svg = wrap.querySelector("svg"), key = wrap.querySelector(".tkey"), plug = wrap.querySelector(".tplug"), info = wrap.querySelector(".tinfo");
+    const set = a => { ang = Math.max(0, a); key.style.transform = plug.style.transform = `rotate(${ang}deg)`; if (ang > s.target + OVER) jam(); };
+    const jam = () => { ang = 0; drag = null; wrap.classList.add("jam"); setTimeout(() => wrap.classList.remove("jam"), 500); key.style.transform = plug.style.transform = "rotate(0deg)"; say("끼익… 너무 많이 돌려서 열쇠가 헛돈다. 처음 자리(12시)로 돌아왔다. " + (s.why || "")); };
+    const settle = () => { if (Math.abs(ang - s.target) <= SLACK) { set(s.target); open = true; wrap.classList.add("open"); info.textContent = "찰칵! 걸쇠가 풀렸다."; say("찰칵! 걸쇠가 풀렸다. 이제 뚜껑을 열자.", true); } };
+    const center = () => { const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const angleAt = e => { const [cx, cy] = center(); return Math.atan2(e.clientX - cx, cy - e.clientY) * 180 / Math.PI; };
+    svg.addEventListener("pointerdown", e => { if (!has || open) return; e.preventDefault(); svg.setPointerCapture(e.pointerId); drag = angleAt(e); });
+    svg.addEventListener("pointermove", e => { if (drag == null) return; const a = angleAt(e); let d = a - drag; if (d > 180) d -= 360; if (d < -180) d += 360; drag = a; set(ang + d); });
+    const up = () => { if (drag == null) return; drag = null; settle(); };
+    svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+    return () => { if (!has) return "열쇠 구멍이 비어 있다. 열쇠부터 구해 오자."; if (!open) return "아직 걸쇠가 걸려 있다. " + (s.why || ""); S.inv = S.inv.filter(x => x !== s.need); return true; };
+  },
+  // 배관·전선 잇기: 단자를 누르고 이어질 단자를 누르면(또는 끌면) 선이 생긴다. 선을 누르면 끊어진다.
+  connect(s, box) {
+    const missing = Object.values(s.parts).filter(p => p.need && !S.inv.includes(p.need));
+    const board = el("div", "cboard"), lines = document.createElementNS("http://www.w3.org/2000/svg", "svg"), links = new Set();
+    lines.classList.add("clines"); board.append(lines);
+    const key = (a, b) => [a, b].sort().join("|");
+    for (const [id, p] of Object.entries(s.parts)) {
+      const gone = p.need && !S.inv.includes(p.need);
+      const card = el("div", "cpart" + (gone ? " gone" : ""), `<i>${p.e}</i><b>${p.n}</b>${gone ? "<small>비어 있음 — 창고에서 가져오자</small>" : ""}`);
+      card.style.left = p.x + "%"; card.style.top = p.y + "%";
+      for (const [pid, label] of Object.entries(p.ports)) { const b = el("button", "cport", `<span>${label}</span>`); b.type = "button"; b.dataset.port = id + "." + pid; b.disabled = gone; card.append(b); }
+      board.append(card);
+    }
+    box.append(board);
+    let pick = null, tmp = null, dragEnd = 0;
+    const pos = id => { const b = board.querySelector(`[data-port="${id}"]`).getBoundingClientRect(), r = board.getBoundingClientRect(); return [b.left - r.left + b.width / 2, b.top - r.top + b.height / 2]; };
+    const draw = () => {
+      const r = board.getBoundingClientRect(); lines.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`); lines.innerHTML = "";
+      for (const k of links) { const [a, b] = k.split("|"), [x1, y1] = pos(a), [x2, y2] = pos(b), mx = (x1 + x2) / 2;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`); path.dataset.link = k; path.classList.add("clink"); lines.append(path); }
+      if (tmp) { const [x1, y1] = pos(tmp.from); const l = document.createElementNS("http://www.w3.org/2000/svg", "line"); Object.entries({x1, y1, x2: tmp.x - r.left, y2: tmp.y - r.top}).forEach(([k, v]) => l.setAttribute(k, v)); l.classList.add("ctmp"); lines.append(l); }
+      board.querySelectorAll(".cport").forEach(b => { b.classList.toggle("sel", b.dataset.port === pick); b.classList.toggle("on", [...links].some(k => k.split("|").includes(b.dataset.port))); });
+    };
+    const join = (a, b) => { if (a.split(".")[0] === b.split(".")[0]) return; const k = key(a, b); links.has(k) ? links.delete(k) : links.add(k); board.classList.remove("live"); };
+    board.addEventListener("click", e => {
+      if (performance.now() - dragEnd < 350) return;   // 끌어서 이은 직후의 클릭은 무시
+      const port = e.target.closest(".cport"), path = e.target.closest(".clink");
+      if (path) { links.delete(path.dataset.link); draw(); return; }
+      if (!port || port.disabled) return;
+      const id = port.dataset.port; if (!pick) pick = id; else if (pick === id) pick = null; else { join(pick, id); pick = null; }
+      draw();
+    });
+    board.addEventListener("pointerdown", e => { const port = e.target.closest(".cport"); if (!port || port.disabled) return; tmp = {from: port.dataset.port, x: e.clientX, y: e.clientY, moved: false}; });
+    board.addEventListener("pointermove", e => { if (!tmp) return; if (Math.hypot(e.clientX - tmp.x, e.clientY - tmp.y) > 10) tmp.moved = true; tmp.x = e.clientX; tmp.y = e.clientY; if (tmp.moved) { e.preventDefault(); draw(); } });
+    board.addEventListener("pointerup", e => {
+      if (!tmp) return; const t = tmp; tmp = null;
+      if (!t.moved) { draw(); return; }
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(".cport");
+      if (over && !over.disabled && over.dataset.port !== t.from) { join(t.from, over.dataset.port); pick = null; }
+      draw(); dragEnd = performance.now();
+    });
+    const ro2 = new ResizeObserver(draw); ro2.observe(board); cleanup.push(() => ro2.disconnect());
+    requestAnimationFrame(draw);
+    return () => {
+      if (missing.length) return `${missing.map(p => p.n).join(", ")} 자리가 비어 있다. 부품 창고에서 가져오자.`;
+      const want = new Set(s.links.map(([a, b]) => key(a, b)));
+      const extra = [...links].filter(k => !want.has(k));
+      if (extra.length) { const why = extra.map(k => s.bad && s.bad[k]).find(Boolean); extra.forEach(k => links.delete(k)); draw(); return (why || s.why || "맞지 않는 연결이 있다.") + (extra.length > 1 ? ` (틀린 연결 ${extra.length}개를 뺐다)` : " (틀린 연결을 뺐다)"); }
+      const left = [...want].filter(k => !links.has(k)).length;
+      if (left) return `아직 이어지지 않은 곳이 ${left}군데 있다. 기체와 전기가 어디서 나와 어디로 가야 하는지 따라가 보자.`;
+      board.classList.add("live"); S.inv = S.inv.filter(x => !Object.values(s.parts).some(p => p.need === x));
+      return true;
+    };
+  },
+  // 섬 지도: 이름 없는 지도 칸을 눌러 지형을 살펴보고, 발전기를 알맞은 칸에 세운다.
+  grid(s, box) {
+    const cells = s.map.join("").split(""), W = s.map[0].length, at = {}; let sel = null;
+    const pal = el("div", "tray2"), info = el("p", "ginfo", "칸을 눌러 어떤 곳인지 살펴보세요."), map = el("div", "gmap");
+    map.style.gridTemplateColumns = `repeat(${W}, 1fr)`; box.append(pal, info, map);
+    const draw = () => {
+      pal.innerHTML = ""; map.innerHTML = "";
+      s.tray.filter(id => !Object.values(at).includes(id)).forEach(id => { const c = itemChip(id); if (id === sel) c.classList.add("sel"); c.onclick = () => { sel = sel === id ? null : id; draw(); }; pal.append(c); });
+      cells.forEach((k, i) => {
+        const t = s.land[k], b = el("button", "gcell slot k-" + k, `<i>${t.e}</i>`); b.type = "button"; b.dataset.slot = i; b.title = t.n;
+        if (at[i]) { const c = itemChip(at[i]); c.onclick = e => { e.stopPropagation(); delete at[i]; draw(); }; b.append(c); b.classList.add("full"); }
+        b.onclick = () => { info.innerHTML = `<b>${t.n}</b> — ${t.d}`; if (!sel || at[i]) return; at[i] = sel; sel = null; draw(); };
+        map.append(b);
+      });
+    };
+    draw();
+    return () => {
+      const placed = Object.entries(at);
+      const bad = placed.find(([i, id]) => !s.need[id] || cells[i] !== s.need[id]);
+      if (bad) { const [i, id] = bad; delete at[i]; draw(); return (s.fail && s.fail[id]) || s.why[id] || "그 자리에는 맞지 않는다."; }
+      const left = Object.keys(s.need).filter(id => !placed.some(([, x]) => x === id));
+      if (left.length) return `아직 세우지 않은 발전기가 ${left.length}기 있다. 지도를 눌러 알맞은 곳을 찾아보자.`;
+      return true;
+    };
+  },
+  // 드론 힘 화살표: 화살표 끝 칸에 힘 이름표를 붙인다. 도전 모드는 양력·추력 화살표 길이를 직접 맞춰 균형을 잡는다.
+  forces(s, box) {
+    const U = 9, F = {up: s.load, down: s.load, left: s.wind, right: s.wind}, adj = {up: challenge ? 4 : s.load, right: challenge ? 6 : s.wind};
+    const at = s.slots.map(() => null); let sel = null;
+    const pal = el("div", "tray2"), stage = el("div", "fstage"); box.append(pal, stage);
+    stage.innerHTML = `<svg viewBox="-150 -150 300 300" aria-hidden="true"><defs><marker id="fhead" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+      <g class="fdrone"><rect x="-34" y="-10" width="68" height="20" rx="8"/><line x1="-46" y1="-14" x2="-22" y2="-14"/><line x1="22" y1="-14" x2="46" y2="-14"/><rect x="-14" y="10" width="28" height="22" rx="3" class="fbox"/><text x="0" y="26">🎁</text></g>
+      ${["up", "down", "left", "right"].map(d => `<line class="farrow a-${d}" marker-end="url(#fhead)"/><text class="fnum n-${d}"></text>`).join("")}
+      ${challenge ? '<circle class="fgrip g-up" r="13"/><circle class="fgrip g-right" r="13"/>' : ""}</svg>`;
+    const slotEls = s.slots.map((sl, i) => { const b = el("button", "slot fslot f-" + sl.dir, "<em>?</em>"); b.type = "button"; b.dataset.slot = i; b.onclick = () => { if (!sel) return; at[i] = sel; sel = null; draw(); }; stage.append(b); return b; });
+    const ctl = el("div", "opts fadj");
+    if (challenge) [["up", "양력"], ["right", "추력"]].forEach(([d, n]) => { for (const v of [-1, 1]) { const b = el("button", "opt hsmall", `${n} ${v > 0 ? "＋" : "－"}`); b.type = "button"; b.dataset.adj = d + (v > 0 ? "+" : "-"); b.onclick = () => { adj[d] = Math.max(0, Math.min(12, adj[d] + v)); paint(); }; ctl.append(b); } });
+    stage.after(ctl);
+    const svg = stage.querySelector("svg");
+    const len = d => (d === "up" || d === "right" ? adj[d] : F[d]) * U;
+    function paint() {
+      const dir = {up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0]};
+      for (const [d, [vx, vy]] of Object.entries(dir)) {
+        const st = vy ? 34 : 50, l = len(d), a = svg.querySelector(".a-" + d), t = svg.querySelector(".n-" + d);
+        a.setAttribute("x1", vx * st); a.setAttribute("y1", vy * st); a.setAttribute("x2", vx * (st + l)); a.setAttribute("y2", vy * (st + l));
+        t.setAttribute("x", vx * (st + l / 2) + (vy ? 18 : 0)); t.setAttribute("y", vy * (st + l / 2) + (vx ? -8 : 4)); t.textContent = (d === "up" || d === "right") ? adj[d] : F[d];
+        a.classList.toggle("adj", challenge && (d === "up" || d === "right"));
+        const g = svg.querySelector(".g-" + d); if (g) { g.setAttribute("cx", vx * (st + l)); g.setAttribute("cy", vy * (st + l)); }
+      }
+      const dy = Math.max(-1, Math.min(1, (F.down - adj.up) / 4)), dx = Math.max(-1, Math.min(1, (adj.right - F.left) / 4));
+      svg.querySelector(".fdrone").style.transform = `translate(${dx * 10}px, ${dy * 12}px) rotate(${dx * 8}deg)`;
+      stage.classList.toggle("drift", challenge && (dx !== 0 || dy !== 0));
+    }
+    // 화살표 끝을 끌어 길이 조절 (도전 모드)
+    let pull = null;
+    svg.addEventListener("pointerdown", e => { const a = e.target.closest(".farrow.adj,.fgrip"); if (!a) return; e.preventDefault(); svg.setPointerCapture(e.pointerId); pull = a.matches(".a-up,.g-up") ? "up" : "right"; });
+    svg.addEventListener("pointermove", e => { if (!pull) return; const r = svg.getBoundingClientRect(), sc = 300 / r.width, x = (e.clientX - r.left) * sc - 150, y = (e.clientY - r.top) * sc - 150;
+      adj[pull] = Math.max(0, Math.min(12, Math.round(((pull === "up" ? -y - 34 : x - 50)) / U))); paint(); });
+    const end = () => pull = null; svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
+    function draw() {
+      pal.innerHTML = "";
+      s.tray.filter(id => !at.includes(id)).forEach(id => { const c = itemChip(id); if (id === sel) c.classList.add("sel"); c.onclick = () => { sel = sel === id ? null : id; draw(); }; pal.append(c); });
+      slotEls.forEach((b, i) => { b.innerHTML = ""; if (at[i]) { const c = itemChip(at[i]); c.onclick = e => { e.stopPropagation(); at[i] = null; draw(); }; b.append(c); } else b.append(el("em", "", "?")); b.classList.toggle("full", !!at[i]); });
+    }
+    draw(); paint();
+    return () => {
+      if (at.includes(null)) return "아직 이름표가 붙지 않은 화살표가 있다. 화살표가 가리키는 방향을 보고 이름표를 붙이자.";
+      const wrong = at.map((id, i) => id !== s.slots[i].want ? id : null).filter(Boolean);
+      if (wrong.length) { const told = wrong.find(id => s.fail && s.fail[id]); at.forEach((id, i) => { if (id !== s.slots[i].want) at[i] = null; }); draw(); return told ? s.fail[told] : s.why; }
+      if (challenge && (adj.up !== F.down || adj.right !== F.left)) {
+        const v = adj.up > F.down ? "위로 솟구친다" : adj.up < F.down ? "아래로 처진다" : "", h = adj.right > F.left ? "점점 빨라진다" : adj.right < F.left ? "점점 느려진다" : "";
+        return `드론이 ${[v, h].filter(Boolean).join(", 그리고 ")}. 위아래 힘끼리, 앞뒤 힘끼리 크기가 같아야 같은 높이에서 같은 빠르기로 난다.`;
+      }
+      stage.classList.add("fly"); return true;
+    };
   },
   // 손전등으로 비춘 모양을 보고 세 도면을 칠한다
   draw(s, box) {
@@ -435,7 +593,7 @@ function controls(st,k,s) {
   $("ov-more").open=false;
   const guide=el("div","guide");
   box.before(guide);
-  const tips={rig:"부품을 끌어 장착하세요. 눌러서 선택한 뒤 자리를 눌러도 돼요.",take:"가방에 담거나 꺼낼 물건을 고르세요.",dial:"바퀴를 위아래로 밀어 돌리세요.",sort:"수하물을 해당 벨트로 끌어 놓으세요.",draw:"칸을 누르거나 선을 그리듯 쓸어 칠하세요.",place:"세 방향을 촬영하고 사진을 도면 판에 끌어 놓으세요.",build:"바닥을 눌러 쌓고 아래로 밀어 한 층씩 빼세요.",switches:"레버를 위로 밀어 켜고 아래로 내려 끄세요.",heat:"히팅건을 끌어 조각에 대고 데우세요. 온도계를 보며 말랑할 때 조각을 열쇠 틀로 끌어 놓으세요."};
+  const tips={rig:"부품을 끌어 장착하세요. 눌러서 선택한 뒤 자리를 눌러도 돼요.",take:"가방에 담거나 꺼낼 물건을 고르세요.",dial:"바퀴를 위아래로 밀어 돌리세요.",sort:"수하물을 해당 벨트로 끌어 놓으세요.",draw:"칸을 누르거나 선을 그리듯 쓸어 칠하세요.",place:"세 방향을 촬영하고 사진을 도면 판에 끌어 놓으세요.",build:"바닥을 눌러 쌓고 아래로 밀어 한 층씩 빼세요.",switches:"레버를 위로 밀어 켜고 아래로 내려 끄세요.",turn:"열쇠를 손가락으로 잡고 시계 방향으로 돌리세요. 맞는 자리에서 손을 떼면 걸쇠가 풀려요.",connect:"단자를 누르고 이어질 단자를 누르세요(끌어서 이어도 돼요). 이어진 선을 누르면 끊어져요.",grid:"지도 칸을 눌러 어떤 곳인지 살펴보고, 발전기를 알맞은 칸으로 끌어 놓으세요.",forces:"이름표를 화살표 끝 물음표 칸으로 끌어 놓으세요."+(challenge?" 양력·추력 화살표는 끝을 끌어 길이를 바꿀 수 있어요.":""),heat:"히팅건을 끌어 조각에 대고 데우세요. 온도계를 보며 말랑할 때 조각을 열쇠 틀로 끌어 놓으세요."};
   guide.textContent=tips[s.type];
   const facts=el("details","facts");
   const summary=el("summary","","단서 펼치기");
@@ -638,7 +796,6 @@ function controls(st,k,s) {
   }
   if(challenge){
     if(st.id==="garage")adjust("터널 출구의 수소 충전소가 20분 뒤에 문을 닫는다. 터널 길이는 18 km. 흰 차의 정속 주행 속도를 몇 km/h로 맞춰야 딱 맞게 빠져나갈까?",[["속도",30,90,42," km/h"]],a=>a===54,"20분은 한 시간의 3분의 1이다. 1시간 동안 가는 거리로 바꿔 보자.");
-    if(st.id==="drone")adjust("선물 상자를 실은 드론의 무게(중력)는 8, 맞바람이 미는 힘(항력)은 3이다. 떨어지지도 솟구치지도 않고, 같은 빠르기로 선로를 건너가려면 양력과 추력을 얼마로 맞춰야 할까?",[["양력",0,12,4,""],["추력",0,12,6,""]],(a,b)=>a===8&&b===3,"위로 드는 힘(양력)은 아래로 끄는 힘(중력)과, 앞으로 미는 힘(추력)은 뒤로 막는 힘(항력)과 같아야 한다.");
     if(st.id==="labx")adjust("물(H₂O)을 전기 분해하면 수소가 산소보다 두 배 많이 나온다(부피 2 대 1). 이번에 나온 기체가 모두 12 L라면, 수소 통과 산소 통에 각각 몇 L씩 담길까?",[["수소",1,11,6," L"],["산소",1,11,6," L"]],(a,b)=>a===2*b&&a+b===12,"수소 2몫 + 산소 1몫 = 3몫이다. 12 L를 3몫으로 나눠 보자.");
     if(st.id==="map")adjust("밤이 되자 발전기 5기에서 모두 90 kW가 나온다. 등대가 있는 연구소는 마을보다 전기를 두 배 써야 구조 신호를 보낼 수 있다. 연구소와 마을에 각각 몇 kW를 보낼까?",[["연구소",10,90,40," kW"],["마을",10,90,50," kW"]],(a,b)=>a===2*b&&a+b===90,"연구소 2몫 + 마을 1몫 = 3몫. 90 kW를 3몫으로 나눠 보자.");
     if(st.id==="belt")adjust("쌓인 가방 45개를 1분 안에 다 내보내야 하람이 가방까지 나온다. 벨트 한 줄은 4초마다 가방을 한 개씩 내보낸다. 벨트를 최소 몇 줄 돌려야 할까?",[["가동 줄",1,5,1,"줄"]],n=>n===3,"벨트 한 줄이 60초 동안 몇 개를 내보내는지부터 구해 보자.");
@@ -677,7 +834,6 @@ function controls(st,k,s) {
     adjust("이 모양을 나무 블록으로 다시 만들려면 블록이 몇 개 필요할까? 모형을 돌려 보며 가려진 아래층까지 세어 재료 계수기를 맞추자.",[["블록",1,48,1,"개"]],n=>n===total,"위에서 본 칸마다 몇 층인지 세어 모두 더해 보자.");
   }
   if(challenge&&st.id==="village"&&k===1)adjust("물통을 다 만들기 전에 계산해 보자. 이 집은 하루에 물 40 L가 필요하다. 지금처럼 10 L 물통을 들고 다니면 하루에 몇 번, 40 L가 들어가는 굴리는 물통이면 몇 번 펌프에 다녀와야 할까?",[["들고 다닐 때",1,8,1,"번"],["굴릴 때",1,8,3,"번"]],(a,b)=>a===4&&b===1,"하루에 필요한 물의 양을 한 번에 옮기는 양으로 나눠 보세요.");
-  if(challenge&&st.id==="bench"&&k===1)adjust("정리함 뚜껑에 선배 글씨: “열쇠는 12시에서 시작해 시계 방향으로 4분의 3바퀴.” 열쇠를 몇 도 돌려야 할까?",[["열쇠 각도",0,360,0,"°"]],a=>a===270,"한 바퀴는 360도다. 그 4분의 3은?");
 
 
   cleanup.push(()=>{clear();scope.abort();guide.remove();facts.before(clue);facts.remove();extra.remove();delete shell.dataset.type;delete shell.dataset.device;box.style.removeProperty("--span")});
@@ -689,7 +845,7 @@ function openStation(i) {
   const st = T.stations[i];
   if (S.sol[st.id]) {   // 이미 푼 곳: 보상을 다시 읽어 주지 않고, 지금 할 일로 안내한다
     const nx = T.stations[objective()], go = nx && !S.sol[nx.id] && nx !== st;
-    return story([`✔ <b>${st.name}</b>은(는) 이미 해결한 곳이다.` + (go ? `<br>지금 할 일: <b>${nx.name}</b>${missions[nx.id] ? " — " + missions[nx.id] : ""}` : "")], go ? () => visit(objective()) : null, go ? `${nx.name}(으)로 가기 →` : "닫기", true);
+    return story([`✔ <b>${josa(st.name, "은", "는")}</b> 이미 다녀온 곳이다.` + (go ? `<br>다음 목적지는 <b>${nx.name}</b>.${missions[nx.id] ? "<br><small>" + missions[nx.id] + "</small>" : ""}` : "")], go ? () => visit(objective()) : null, go ? `${ro(nx.name)} 가기 →` : "닫기", true);
   }
   if (!usable(st)) return story([`🔒 <b>${st.name}</b><br>${st.needs.msg}`], null, "닫기");
   S.at = st.name; net.put();

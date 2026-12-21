@@ -19,7 +19,7 @@ const story = async () => { while (await p.locator("#story").isVisible()) await 
 const open = async i => { await p.click(`#chips [data-st="${i}"]`); };
 // 도전 모드 장치: 계산 문제 눈금(정답은 game.js의 adjust와 같다)과 마지막 장소의 맞물린 톱니
 const CH = !/#practice/.test(BASE);
-const SLIDE = {"sw:0": [9], "bench:0": [28], "bench:1": [270], "garage:0": [54], "drone:0": [8, 3], "labx:0": [8, 4], "map:0": [60, 30], "belt:0": [3], "power:0": [4], "printer:0": [24], "village:1": [4, 1]};
+const SLIDE = {"sw:0": [9], "bench:0": [28], "garage:0": [54], "labx:0": [8, 4], "map:0": [60, 30], "belt:0": [3], "power:0": [4], "printer:0": [24], "village:1": [4, 1]};
 async function challengeFill(st, k, s) {
   if (!CH) return;
   let vals = SLIDE[st.id + ":" + k] || [];
@@ -49,6 +49,11 @@ async function fill(s) {
   if (s.type === "place") { for (const k of "ftr") await box.locator(`[data-snap="${k}"]`).click();
     for (const [k, sl] of [["f", "c"], ["t", "d"], ["r", "r"]]) { await box.locator(`.tray2 [data-card="${k}"]`).click(); await box.locator(`[data-slot="${sl}"]`).click(); }
     await p.click("#ov-ok"); if (!/제1각법/.test(await msg())) throw "alt msg missing"; await box.locator(`[data-slot="d"] [data-card="t"]`).click(); await box.locator(`[data-slot="u"]`).click(); }
+  if (s.type === "turn") for (let n = 0; n < s.target / 30; n++) await box.locator('[data-rot="30"]').click();
+  if (s.type === "connect") for (const [a, c] of s.links) { await box.locator(`[data-port="${a}"]`).click(); await box.locator(`[data-port="${c}"]`).click(); }
+  if (s.type === "grid") { const cells = s.map.join(""); for (const [id, kind] of Object.entries(s.need)) { await box.locator(`.tray2 [data-item="${id}"]`).click(); await box.locator(`[data-slot="${cells.indexOf(kind)}"]`).click(); } }
+  if (s.type === "forces") { for (let i = 0; i < s.slots.length; i++) { await box.locator(`.tray2 [data-item="${s.slots[i].want}"]`).click(); await box.locator(`[data-slot="${i}"]`).click(); }
+    if (CH) { for (let n = 4; n < s.load; n++) await box.locator('[data-adj="up+"]').click(); for (let n = 6; n > s.wind; n--) await box.locator('[data-adj="right-"]').click(); } }
   if (s.type === "build") for (let z = 0; z < 4; z++) for (let x = 0; x < 4; x++) for (let n = 0; n < s.model[z][x]; n++) await box.locator(`[data-c="${z},${x}"]`).click();
 }
 for (const [key, T] of Object.entries(THEMES)) {
@@ -68,11 +73,13 @@ for (const [key, T] of Object.entries(THEMES)) {
     let deferred = false;
     for (let k = at[st.id] || 0; k < st.steps.length; k++) {
       const s = st.steps[k];
-      if (s.type === "rig" && s.slots.some(sl => !(s.tray || []).includes(sl.want) && !sources.some(x => x.steps[0].items.includes(sl.want)) && !have.has(sl.want))) { at[st.id] = k; todo.push(st); deferred = true; break; }
+      // 이 단계에 필요한 물건: 장치 칸(rig), 배관 장치(connect), 열쇠(turn)
+      const wants = s.type === "rig" ? s.slots.map(sl => sl.want) : s.type === "connect" ? Object.values(s.parts).map(x => x.need).filter(Boolean) : s.type === "turn" ? [s.need] : [];
+      if (wants.some(w => !(s.tray || []).includes(w) && !sources.some(x => x.steps[0].items.includes(w)) && !have.has(w))) { at[st.id] = k; todo.push(st); deferred = true; break; }
       // 가방에 없는 물건은 source에서 꺼내 온다 (먼저 틀린 것을 가져가 실패 장면을 확인)
-      if (s.type === "rig") for (const sl of s.slots) { const src = sources.find(x => x.steps[0].items.includes(sl.want)); if (!src || (s.tray || []).includes(sl.want)) continue;
+      for (const sl of wants.map(want => ({want}))) { const src = sources.find(x => x.steps[0].items.includes(sl.want)); if (!src || (s.tray || []).includes(sl.want)) continue;
         const wrong = Object.keys(s.fail || {}).find(id => src.steps[0].items.includes(id));
-        if (wrong && s.slots.length === 1) { await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); await p.click("#ov-close"); await open(i); await challengeFill(st, k, s); await box.locator(`.tray2 [data-item="${wrong}"]`).click(); await box.locator('[data-slot="0"]').click(); await p.click("#ov-ok"); const m = await msg(); if (!m.includes(s.fail[wrong].replace(/<[^>]+>/g, "").slice(0, 12))) throw `${key}/${st.id}: fail scene missing: ${m}`; await p.click("#ov-close"); await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); }
+        if (wrong && s.type === "rig" && s.slots.length === 1) { await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); await p.click("#ov-close"); await open(i); await challengeFill(st, k, s); await box.locator(`.tray2 [data-item="${wrong}"]`).click(); await box.locator('[data-slot="0"]').click(); await p.click("#ov-ok"); const m = await msg(); if (!m.includes(s.fail[wrong].replace(/<[^>]+>/g, "").slice(0, 12))) throw `${key}/${st.id}: fail scene missing: ${m}`; await p.click("#ov-close"); await open(ix(src.id)); await box.locator(`[data-take="${wrong}"]`).click(); }
         else await open(ix(src.id));
         await box.locator(`[data-take="${sl.want}"]`).click(); await p.click("#ov-close"); }
       await open(i);
