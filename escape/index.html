@@ -317,6 +317,89 @@ body[data-scene=power] #ov-title{color:#79f5ef}
  #ov:has(.bins) #ov-clue{font-size:16px;line-height:1.25;padding:6px}
  #ov:has(.bins) #ov-title{font-size:19px}
 }
+
+/* Scene frame and visual novel */
+#turn{min-width:0;min-height:0;align-self:stretch;justify-self:stretch}
+#room{object-fit:fill;max-width:none;max-height:none}
+#story.cinema{background:#030915ec}
+#story.cinema .board{isolation:isolate;position:relative;width:min(1120px,100%);height:min(90dvh,720px);max-height:100%;display:grid;grid-template-columns:32% minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;overflow:hidden;padding:0;border:1px solid #94b4c775;background:#071523;color:#fff}
+#story.cinema .film{position:absolute;inset:0;z-index:-1;overflow:hidden}
+#story.cinema .film canvas{width:100%;height:100%;object-fit:cover;animation:none}
+.film:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#06101ff5 0%,#06101fdd 28%,#06101f00 65%);pointer-events:none}
+#story .film b{z-index:2;color:var(--tone);border-color:var(--tone);font-size:clamp(12px,1.6vw,16px)}
+.actor{position:absolute;left:0;bottom:0;width:34%;max-height:94%;aspect-ratio:1/1.78;background:url(./img/cast.webp) no-repeat;background-size:300% auto;background-position:0 80%;z-index:1;mask-image:linear-gradient(to right,#000 94%,transparent),linear-gradient(to top,transparent,#000 12%);mask-composite:intersect;pointer-events:none}
+.actor.hearts{background-position:50% 80%}
+.actor.power{background-position:100% 68%}
+#story.cinema #st-text{grid-area:2/2;min-height:0;margin:0 clamp(12px,3vw,36px) 0 0;padding:16px 22px;max-height:44dvh;overflow:auto;background:#081629ef;border:1px solid #efffff42;border-top:3px solid var(--tone);border-radius:4px 16px 16px 16px;font-size:clamp(19px,2.4vw,27px);line-height:1.46;box-shadow:0 6px 26px #0003}
+#story.cinema #st-text:before{display:block;content:attr(data-speaker);color:var(--tone);font-weight:bold;font-size:.85em;margin-bottom:5px}
+#story.cinema #st-next{grid-area:3/2;justify-self:end;margin:12px 28px 20px 0;background:var(--tone);min-width:112px}
+#story.cinema #st-text i{color:var(--tone)}
+/* Live workbench */
+#ov .board{width:min(1180px,100%)}
+#benchLayout{min-height:0;display:grid;grid-template-columns:clamp(170px,22vw,260px) minmax(0,1fr);gap:18px;overflow:hidden}
+#instrument{align-self:start;border:1px solid #a2d6d962;border-radius:12px;overflow:hidden;background:#081622;margin:5px 0}
+.machine{position:relative;aspect-ratio:1;overflow:hidden;isolation:isolate}
+.plate,.effect{position:absolute;inset:0;pointer-events:none}
+.plate{scale:1.07;filter:brightness(.86);transition:filter .28s}
+.plate canvas{width:100%;height:100%;object-fit:cover}
+.powered .plate{filter:brightness(1.08)}
+.joined:after{content:"";position:absolute;left:45%;top:54%;width:15%;height:6%;background:linear-gradient(#b6602b,#ffe6a0,#b95d29);border-radius:6px;box-shadow:0 0 10px #ffda8e}
+.reading{padding:12px 5px;text-align:center;font-size:18px;color:#aefae4;font-weight:bold}
+.effect{opacity:0}
+.effect:has(.bubble){opacity:1}
+.bubble{display:block;position:absolute;top:57%;width:7px;aspect-ratio:1;border-radius:50%;border:1px solid #fff;box-shadow:0 0 6px #9dffff;opacity:0}
+.effect.beam{height:3px;box-shadow:0 0 13px cyan;background:#eaffff}
+.effect.ring{inset:12%;border:4px dashed #ffd581;border-radius:50%;filter:drop-shadow(0 0 4px #ffaa26)}
+.effect.heatGlow{background:radial-gradient(circle at 55% 60%,#ffe57e,#ff530066 25%,transparent 54%)}
+.effect.spark{background:radial-gradient(circle at 51% 55%,white,#5deaff9c 9%,transparent 38%)}
+.effect.rotor{inset:12%;background:repeating-conic-gradient(#e2ffffd9 0deg 9deg,transparent 9deg 120deg);border-radius:50%}
+@media(max-width:960px){#benchLayout{gap:9px;grid-template-columns:150px minmax(0,1fr)}#ov .two{grid-template-columns:1fr}}
+@media(max-width:680px){
+ #story.cinema .board{height:min(90dvh,670px);grid-template-columns:30% minmax(0,1fr)}
+ #story.cinema #st-text{padding:10px;margin-right:7px;font-size:17px;max-height:47dvh}
+ #story.cinema #st-next{margin:10px 10px 13px 0;font-size:18px}
+ .actor{width:33%;bottom:6%;aspect-ratio:1/1.9}
+ #story.cinema .film canvas{height:62%;object-position:center}
+ #benchLayout{display:flex;flex-direction:column;gap:3px}
+ #instrument{display:flex;align-self:stretch;align-items:center;flex:none;margin:0}
+ .machine{width:clamp(56px,12dvh,88px);flex:none}
+ .reading{flex:1;font-size:16px}
+ #ov-main{flex:1 1 auto}
+ #ov .board{padding:6px}
+ #ov-foot{gap:4px;margin-top:3px;padding-top:4px}
+ #ov-msg:empty{display:none}
+}
+@media(max-height:480px){#story.cinema #st-text{padding:8px;font-size:16px}#story.cinema #st-next{margin:5px 10px 9px auto}#ov .board{padding:4px}#ov-msg:empty{display:none}#ov-foot{margin-top:2px;padding-top:2px}}
+
+@media(min-width:961px) and (max-width:1150px){
+ #benchLayout{grid-template-columns:175px minmax(0,1fr);gap:12px}
+ #ov .cross{grid-template:repeat(3,98px)/repeat(3,98px)}
+ #ov .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+#ov-main{min-width:0}
+#ov .two>div{grid-template-columns:minmax(0,1fr)}
+#ov .cross .slot{min-height:0}
+#ov-box .sw i{transition:transform .2s,background .2s}
+#story.cinema .actor{background-position-y:58%}
+@media(max-width:680px){#story.cinema .actor{background-position-y:70%}}
+
+
+#game[data-wall]:has(#room:not([hidden])):before{content:"";grid-area:3/1;align-self:stretch;justify-self:stretch;background:linear-gradient(#051121af,#051121bd),url(./img/ghost.webp) 0 50%/205% auto;filter:blur(12px);opacity:.65;pointer-events:none}
+#game[data-wall="1"]:before{background-position:100% 50%!important}
+#game[data-wall="2"]:before{background-position:0 100%!important}
+#game[data-wall="3"]:before{background-position:100% 100%!important}
+#room{position:relative}
+#turn-l{left:max(4px,var(--inset,8px))}
+#turn-r{right:max(4px,var(--inset,8px))}
+.effect.parts{opacity:1}
+.parts i{display:block;position:absolute;opacity:0}
+.nozzle{background:linear-gradient(90deg,#523c31,#fff5ba,#794d25);clip-path:polygon(0 0,100% 0,65% 100%,35% 100%)}
+.filament,.propeller{background:#c1ffff;box-shadow:0 0 8px #65e9fc;border-radius:100%}
+.ping{border:2px solid #baffec;border-radius:50%;box-shadow:0 0 10px #00ffbc}
+.rollers{background:repeating-linear-gradient(105deg,#693b30 0 3%,#f8d59f 3% 5%)}
+.drop{background:#64dffd;border-radius:70% 30% 60% 40%;rotate:18deg}
+.insert{border:2px solid #d3ae67;background:repeating-linear-gradient(#fff0c1 0 13%,#b49762 14%)}
+@media(prefers-reduced-motion:reduce){.actor,.plate{transition:none!important}}
 </style>
 </head>
 <body>
@@ -349,13 +432,13 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 </div></section>
 
 <div id="ov" class="veil" hidden><div class="board">
-  <div id="ov-main"><div id="ov-title"></div><div id="ov-clue"></div><div id="ov-box"></div><details id="ov-more"><summary>📒 수첩 · 🎒 가방 보기</summary><div id="ov-note"></div></details></div>
+  <div id="benchLayout"><aside id="instrument"></aside><div id="ov-main"><div id="ov-title"></div><div id="ov-clue"></div><div id="ov-box"></div><details id="ov-more"><summary>📒 수첩 · 🎒 가방 보기</summary><div id="ov-note"></div></details></div></div>
   <div id="ov-foot"><p id="ov-msg"></p><button id="ov-hint" class="btn ghost" type="button">💡 힌트</button><button id="ov-close" class="btn ghost" type="button">닫기</button><button id="ov-ok" class="btn" type="button">확인</button></div>
 </div></div>
 
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=illustrated2"></script>
+<script type="module" src="game.js?v=dialogue3"></script>
 </body>
 </html>
