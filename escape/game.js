@@ -416,8 +416,9 @@ async function netStart() {
     const me = db.ref(d, `escape/${room}/${uid}`), quiet = p => p.catch(() => { $("net").textContent = "⚠ 연결 안 됨"; });
     net.put = () => {
       if (!S.name) return;
-      quiet(db.onDisconnect(me).update({on: false, left: db.serverTimestamp()}));   // 창을 닫거나 인터넷이 끊기면 서버가 대신 기록
-      quiet(db.update(me, {no: S.no, name: S.name, theme: S.theme || "", step: S.step || 0, hints: S.hints || 0, done: S.done || 0, on: true, away: document.hidden, seen: db.serverTimestamp()}));
+      // 내 기록을 먼저 쓰고(규칙이 이름·번호를 확인함), 그다음 "창을 닫거나 인터넷이 끊기면 서버가 대신 기록"을 걸어 둔다
+      quiet(db.update(me, {no: S.no, name: S.name, theme: S.theme || "", step: S.step || 0, hints: S.hints || 0, done: S.done || 0, on: true, away: document.hidden, seen: db.serverTimestamp()})
+        .then(() => db.onDisconnect(me).update({on: false, left: db.serverTimestamp()})).then(() => { $("net").textContent = "📡 연결됨"; }));
     };
     db.onValue(db.ref(d, ".info/connected"), s => { $("net").textContent = s.val() ? "📡 연결됨" : "⚠ 연결 끊김"; s.val() && net.put(); });
     addEventListener("visibilitychange", () => net.put());   // 다른 앱·탭으로 가면 away
