@@ -95,6 +95,21 @@ h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}h2{font-size:26px;margin-bot
 .slot{border:3px dashed #fff8;display:grid;place-items:center;color:#fff9;padding:0}.slot .card2{--g:64px;padding:3px}
 .su{grid-area:1/2}.sl{grid-area:2/1}.sc{grid-area:2/2;border-style:solid;border-color:#ffe66d}.sr{grid-area:2/3}.sd{grid-area:3/2}
 .pad{display:grid;grid-template-columns:repeat(4,56px);gap:4px}.pad button{height:56px;background:#fff;color:#333;font-size:26px;font-weight:700}.pad .on{background:#e8904a}
+.chip i{font-style:normal}
+.takes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tcard2{background:var(--paper);color:var(--ink);padding:8px;display:grid;gap:4px;justify-items:center;text-align:center;box-shadow:1px 2px 4px #0005}
+.tcard2 img{width:100%;height:110px;object-fit:cover}.tcard2>i{font-size:54px;font-style:normal}.tcard2 p{font-size:17px;color:#555;min-height:2.6em}
+.tcard2 .opt{background:#2f5d48;color:#fff;border-color:#2f5d48;font-size:18px}.tcard2.held{outline:4px solid #ffe66d;background:#fff3a8}
+.rslots{display:grid;gap:8px}
+.rslot{border:3px solid var(--chalk);background:#0002;padding:8px 12px;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;min-height:64px}
+.rslot>b{flex:1}.rslot em{font-style:normal;opacity:.6;border:2px dashed #fff6;padding:6px 14px}.rslot.full{border-color:#ffe66d}
+.tray2 small.full{width:100%;color:#ffe66d}
+.sws{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sw{background:#1c2227;border:2px solid #fff4;border-radius:8px;padding:10px 6px;display:grid;gap:6px;justify-items:center;font-size:19px}
+.sw i{width:30px;height:54px;border-radius:6px;background:linear-gradient(#333 50%,#c44 50%);border:2px solid #000;transition:.15s}
+.sw.on{border-color:#ffe66d}.sw.on i{background:linear-gradient(#6c6 50%,#333 50%);box-shadow:0 0 12px #6c6}
+.blk.keyed{background:#f4a261;border-radius:40% 40% 8px 8px;font-size:40px}
+#ov-more{margin-top:12px}#ov-more summary{cursor:pointer;opacity:.85}
 #end-list{padding-left:1.2em;margin:12px 0 18px;line-height:1.5}#end-time{font-size:24px;margin:6px 0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -119,7 +134,7 @@ h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}h2{font-size:26px;margin-bot
 <section id="game" hidden>
   <canvas id="room"></canvas>
   <div id="hud"><span id="hud-title"></span><span id="dots"></span><span id="net"></span><span id="clock"></span>
-    <button id="note" class="mini" type="button">📒 수첩</button><button id="quit" class="mini" type="button">나가기</button></div>
+    <button id="bag" class="mini" type="button">🎒 가방</button><button id="note" class="mini" type="button">📒 수첩</button><button id="quit" class="mini" type="button">나가기</button></div>
   <div id="turn"><button id="turn-l" type="button" aria-label="왼쪽 벽 보기">◀</button><button id="turn-r" type="button" aria-label="오른쪽 벽 보기">▶</button></div>
   <div id="chips"></div>
 </section>
@@ -130,7 +145,7 @@ h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}h2{font-size:26px;margin-bot
 </div></section>
 
 <div id="ov" class="veil" hidden><div class="board">
-  <div id="ov-main"><div id="ov-title"></div><div id="ov-clue"></div><div id="ov-box"></div></div>
+  <div id="ov-main"><div id="ov-title"></div><div id="ov-clue"></div><div id="ov-box"></div><details id="ov-more"><summary>📒 수첩 · 🎒 가방 보기</summary><div id="ov-note"></div></details></div>
   <div id="ov-foot"><p id="ov-msg"></p><button id="ov-hint" class="btn ghost" type="button">💡 힌트</button><button id="ov-close" class="btn ghost" type="button">닫기</button><button id="ov-ok" class="btn" type="button">확인</button></div>
 </div></div>
 

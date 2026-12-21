@@ -86,8 +86,8 @@ for (const b of $("tabs").children) b.onclick = () => { for (const o of $("tabs"
 
 function showKey(data) {
   $("key").innerHTML = `<h2>📚 정답 · 출처 (선생님 전용)</h2><p>${esc(data.note)}</p>` + Object.entries(THEMES).map(([k, t]) =>
-    `<h3>${t.emoji} ${esc(t.title)} <small>${esc(t.unit)}</small></h3><table><thead><tr><th>퍼즐</th><th>정답</th><th>내용 출처</th><th>이미지 출처</th></tr></thead><tbody>` +
-    t.stations.map((st, i) => { const n = data[k][i]; return `<tr><th>${i + 1}. ${esc(st.name)}</th><td>${esc(n.ans)}</td><td>${esc(n.src)}</td><td>${esc(n.img)}</td></tr>`; }).join("") + "</tbody></table>").join("");
+    `<h3>${t.emoji} ${esc(t.title)} <small>${esc(t.unit)}</small></h3><table><thead><tr><th>장소</th><th>푸는 방법</th><th>내용 출처</th><th>이미지 출처</th></tr></thead><tbody>` +
+    t.stations.map((st, i) => { const n = data[k][st.id]; return `<tr><th>${i + 1}. ${esc(st.name)}</th><td>${esc(n.ans)}</td><td>${esc(n.src)}</td><td>${esc(n.img)}</td></tr>`; }).join("") + "</tbody></table>").join("");
 }
 
 // 수업 코드(영소문자·숫자 6자)는 이 기기에 기억해 둔다
@@ -115,11 +115,11 @@ function render(all) {
   $("stat").innerHTML = `<b>전체 ${list.length}명</b><b>🟢 접속 ${cnt.on}</b><b>🟡 다른 화면 ${cnt.away}</b><b>🔴 끊김 ${cnt.off}</b><b>🏁 탈출 ${cnt.fin}</b>`;
   $("empty").hidden = list.length > 0;
   $("rows").innerHTML = list.map(v => {
-    const k = kind(v), t = THEMES[v.theme], n = t ? t.stations.length : 6, step = Math.min(+v.step || 0, n);
+    const k = kind(v), t = THEMES[v.theme], n = t ? t.stations.filter(s => !s.source).length : 6, step = Math.min(+v.step || 0, n);
     const at = ts => ts ? new Date(ts).toLocaleTimeString("ko-KR", {hour: "2-digit", minute: "2-digit"}) : "";
     const state = {fin: "🏁 탈출 완료" + (v.on ? "" : " (나감)"), off: `🔴 끊김 ${at(v.left)}`, away: "🟡 다른 화면 보는 중", on: "🟢 접속 중"}[k];
     return `<tr class="${k}"><td>${esc(+v.no || "")}</td><td>${esc(v.name.slice(0, 12))}</td><td>${t ? t.emoji + " " + esc(t.title) : "<small>고르는 중</small>"}</td>` +
-      `<td><span class="dots">${"●".repeat(step)}${"○".repeat(n - step)}</span>${t && step < n ? " " + esc(t.stations[step].name) : ""}</td><td>${state}</td><td>${esc(+v.hints || 0)}</td><td>${v.done ? mmss(+v.done) : ""}</td></tr>`;
+      `<td><span class="dots">${"●".repeat(step)}${"○".repeat(n - step)}</span>${t && step < n && typeof v.at === "string" ? " " + esc(v.at.slice(0, 20)) : ""}</td><td>${state}</td><td>${esc(+v.hints || 0)}</td><td>${v.done ? mmss(+v.done) : ""}</td></tr>`;
   }).join("");
 }
 </script>

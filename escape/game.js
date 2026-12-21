@@ -4,7 +4,7 @@ import {THEMES} from "./themes.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const LIMIT = 20 * 60e3, PEN = 30e3, KEY = "escape-v1";
+const LIMIT = 20 * 60e3, PEN = 30e3, KEY = "escape-v2";
 const room = typeof ROOM === "string" ? ROOM : "";   // 주소의 ?room=코드 (common.js)
 
 // 진행 상황: 이 기기에만 저장. 다른 반(코드)으로 들어오면 새로 시작
@@ -109,12 +109,69 @@ function third(v, paint) {
 }
 const viewer = box => { const cv = el("canvas", "vox"); box.append(cv); const v = new VoxelView(cv); cleanup.push(() => v.dispose()); return v; };
 
-// ───────── 퍼즐 종류. 각 함수는 화면을 만들고 "확인" 때 부를 함수를 돌려준다 (true 또는 안내 문장) ─────────
+// ───────── 가방(인벤토리)과 진행 상태 ─────────
+const goals = () => T.stations.filter(s => !s.source);
+const solvedN = () => goals().filter(s => S.sol[s.id]).length;
+const usable = st => !st.needs || ((st.needs.flags || []).every(f => S.sol[f]) && (st.needs.items || []).every(i => S.inv.includes(i)));
+const give = ids => (ids || []).forEach(id => S.inv.includes(id) || S.inv.push(id));
+// 물건 카드: 그림이나 이모지 + 이름
+const itemChip = id => { const it = T.items[id], b = el("button", "chip" + (it.img ? " pic" : ""), (it.img ? `<img src="${it.img}" alt="">` : `<i>${it.e || "📦"}</i> `) + `<span>${it.n}</span>`); b.type = "button"; b.dataset.item = id; return b; };
+const bagHtml = () => `<div class="notes"><b>🎒 가방</b>${S.inv.length ? `<ul>${S.inv.map(id => `<li>${T.items[id].e || "🪵"} <b>${T.items[id].n}</b>${T.items[id].d ? " — " + T.items[id].d : ""}</li>`).join("")}</ul>` : "<p>비어 있어요.</p>"}</div>`;
+
+// ───────── 장면 종류. 각 함수는 화면을 만들고 "작동" 때 부를 함수를 돌려준다 (true 또는 실패 장면 문장) ─────────
 let cleanup = [];
 const chip = (it, i) => { const b = el("button", "chip" + (it.img ? " pic" : ""), (it.img ? `<img src="${it.img}" alt="">` : "") + (it.t ? `<span>${it.t}</span>` : "")); b.type = "button"; b.dataset.i = i; return b; };
 const W = {
-  // 카드를 누르고 → 놓을 칸을 누른다. 틀린 카드는 확인 때 되돌아온다
-  classify(s, box) {
+  // 물건을 살펴보고 가방에 넣거나 돌려놓는다. 확인 버튼 없이 닫으면 된다
+  take(s, box) {
+    const list = el("div", "takes"); box.append(list);
+    const draw = () => {
+      list.innerHTML = "";
+      s.items.forEach(id => {
+        const it = T.items[id], held = S.inv.includes(id);
+        const c = el("div", "tcard2" + (held ? " held" : ""), (it.img ? `<img src="${it.img}" alt="">` : `<i>${it.e}</i>`) + `<b>${it.n}</b><p>${it.d || ""}</p>`);
+        const b = el("button", "opt", held ? "↩ 돌려놓기" : "🎒 가방에 넣기"); b.type = "button"; b.dataset.take = id;
+        b.onclick = () => {
+          if (held) S.inv = S.inv.filter(x => x !== id);
+          else if (s.hold && s.items.filter(x => S.inv.includes(x)).length >= s.hold) return say(`한 번에 ${s.hold}개만 들 수 있어요. 들고 있는 것을 먼저 돌려놓으세요.`);
+          else S.inv.push(id);
+          save(); say(held ? "" : `${it.n}을(를) 가방에 넣었다.`, true); draw();
+        };
+        c.append(b); list.append(c);
+      });
+    };
+    draw();
+    return () => true;
+  },
+  // 자리마다 물건을 놓고 작동시킨다. 물건은 그 자리의 것(tray)과 가방 속의 것을 쓸 수 있다
+  rig(s, box) {
+    const at = s.slots.map(() => null); let sel = null;
+    const pal = el("div", "tray2"), slots = el("div", "rslots"); box.append(pal, slots);
+    const draw = () => {
+      pal.innerHTML = ""; slots.innerHTML = "";
+      const pool = [...(s.tray || []), ...S.inv].filter(id => !at.includes(id));
+      pool.forEach(id => { const c = itemChip(id); if (id === sel) c.classList.add("sel"); c.title = T.items[id].d || ""; c.onclick = () => { sel = sel === id ? null : id; draw(); }; pal.append(c); });
+      if (!pool.length) pal.append(el("small", "", at.some(Boolean) ? "모두 놓았어요." : "쓸 수 있는 물건이 없어요. 방 안에서 찾아 가방에 넣어 오세요."));
+      const info = sel && T.items[sel].d; if (info) pal.append(el("small", "full", `🔍 ${T.items[sel].n}: ${info}`));
+      s.slots.forEach((sl, i) => {
+        const d = el("button", "rslot" + (at[i] ? " full" : ""), `<b>${sl.label}</b>`); d.type = "button"; d.dataset.slot = i;
+        if (at[i]) { const c = itemChip(at[i]); c.onclick = e => { e.stopPropagation(); at[i] = null; draw(); }; d.append(c); } else d.append(el("em", "", sel ? "여기에 놓기" : "비어 있음"));
+        d.onclick = () => { if (!sel) return; at[i] = sel; sel = null; draw(); };
+        slots.append(d);
+      });
+    };
+    draw();
+    return () => {
+      if (at.includes(null)) return "아직 비어 있는 자리가 있어요. 물건을 누르고, 놓을 자리를 누르세요.";
+      const bad = at.map((id, i) => id !== s.slots[i].want ? id : null).filter(Boolean);
+      if (!bad.length) { S.inv = S.inv.filter(id => !at.includes(id)); return true; }
+      const told = bad.find(id => s.fail && s.fail[id]);
+      at.forEach((id, i) => { if (id !== s.slots[i].want) at[i] = null; }); sel = null; draw();
+      return told ? s.fail[told] : s.why || "작동하지 않는다.";
+    };
+  },
+  // 물건들을 여러 칸에 나눠 싣는다. 틀린 것은 되돌아온다
+  sort(s, box) {
     const at = s.items.map(() => -1); let sel = -1;
     const tray = el("div", "tray2"), bins = el("div", "bins" + (s.bins.length > 3 ? " many" : ""));
     box.append(tray, bins);
@@ -126,35 +183,30 @@ const W = {
         c.onclick = () => { if (at[i] >= 0) { at[i] = -1; sel = i; } else sel = sel === i ? -1 : i; draw(); };
         (at[i] < 0 ? tray : slots[at[i]]).append(c);
       });
-      if (!tray.children.length) tray.append(el("small", "", "모두 놓았어요. 확인을 눌러 보세요. (카드를 누르면 다시 꺼낼 수 있어요)"));
+      if (!tray.children.length) tray.append(el("small", "", "모두 실었어요. (다시 누르면 내릴 수 있어요)"));
     };
     draw();
     return () => {
-      if (at.includes(-1)) return "아직 놓지 않은 카드가 있어요. 카드를 누르고, 놓을 칸을 누르세요.";
+      if (at.includes(-1)) return "아직 싣지 않은 것이 있어요. 하나를 누르고, 실을 칸을 누르세요.";
       const bad = at.filter((b, i) => b !== s.ans[i]).length;
       if (!bad) return true;
       at.forEach((b, i) => { if (b !== s.ans[i]) at[i] = -1; }); sel = -1; draw();
-      return `${bad}장이 제자리가 아니라서 다시 꺼내 놨어요. ${s.why || ""}`;
+      return `${s.why || ""} (${bad}개)`;
     };
   },
-  // ▲▼로 순서를 바꾼다. items는 정답 순서로 적혀 있고, 화면에는 섞어서 보여 준다
-  order(s, box) {
-    let arr = s.items.map((_, i) => i);
-    do arr.sort(() => Math.random() - 0.5); while (arr.every((v, i) => v === i));
-    const list = el("div", "olist"); box.append(list);
-    const draw = () => {
-      list.innerHTML = "";
-      arr.forEach((v, p) => {
-        const row = el("div", "orow"); row.dataset.i = v;
-        const mv = (d, t) => { const b = el("button", "mv", t); b.type = "button"; b.dataset.mv = d; b.disabled = p + d < 0 || p + d >= arr.length; b.onclick = () => { [arr[p], arr[p + d]] = [arr[p + d], arr[p]]; draw(); }; return b; };
-        row.append(el("b", "", p + 1), chip(s.items[v], v), mv(-1, "▲"), mv(1, "▼")); list.append(row);
-      });
+  // 차단기를 골라 올린다
+  switches(s, box) {
+    const on = s.items.map(() => false), d = el("div", "sws"); box.append(d);
+    const btns = s.items.map((t, i) => { const b = el("button", "sw", `<i></i><span>${t}</span>`); b.type = "button"; b.dataset.sw = i; b.onclick = () => { on[i] = !on[i]; b.classList.toggle("on", on[i]); }; d.append(b); return b; });
+    return () => {
+      const up = on.map((v, i) => v ? i : -1).filter(i => i >= 0);
+      if (up.length === s.ans.length && up.every(i => s.ans.includes(i))) return true;
+      const n = up.length; on.fill(false); btns.forEach(b => b.classList.remove("on"));
+      return n !== s.ans.length ? `${s.why} 차단기는 꼭 ${s.ans.length}개만 올려야 한다.` : `${s.why} 올린 것 중에 재생 에너지 라인이 섞여 있었다.`;
     };
-    draw();
-    return () => { const ok = arr.filter((v, i) => v === i).length; return ok === arr.length || `${ok}개만 제자리예요. ${s.why || ""}`; };
   },
-  // 다이얼 자물쇠: 숫자·방향·글자
-  lock(s, box) {
+  // 다이얼 자물쇠: 숫자·방향·글자. 단서는 다른 곳(수첩)에 있다
+  dial(s, box) {
     const set = s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["↑", "→", "↓", "←"] : s.set;
     const v = s.ans.map(() => 0), d = el("div", "lock"); box.append(d);
     s.ans.forEach((_, i) => {
@@ -162,39 +214,33 @@ const W = {
       const turn = (n, t) => { const b = el("button", "", t); b.type = "button"; b.dataset.turn = n; b.onclick = () => { v[i] = (v[i] + n + set.length) % set.length; val.textContent = set[v[i]]; }; return b; };
       col.append(turn(1, "▲"), val, turn(-1, "▼")); d.append(col);
     });
-    return () => v.every((x, i) => set[x] === s.ans[i]) || `철컥… 열리지 않아요. ${s.why || ""}`;
+    return () => v.every((x, i) => set[x] === s.ans[i]) || `철컥… ${s.why || "열리지 않는다."}`;
   },
-  // 문제마다 하나씩 고른다 (O/X 포함)
-  choice(s, box) {
-    const pick = s.qs.map(() => -1);
-    s.qs.forEach((q, i) => {
-      const d = el("div", "q", `<p>${s.qs.length > 1 ? i + 1 + ". " : ""}${q.q}</p>`), row = el("div", "opts");
-      q.opts.forEach((o, k) => { const b = el("button", "opt", o); b.type = "button"; b.dataset.q = i; b.dataset.o = k; b.onclick = () => { pick[i] = k; [...row.children].forEach((c, j) => c.classList.toggle("sel", j === k)); }; row.append(b); });
-      d.append(row); box.append(d);
-    });
-    return () => {
-      if (pick.includes(-1)) return "아직 고르지 않은 문제가 있어요.";
-      const i = pick.findIndex((p, k) => p !== s.qs[k].a);
-      return i < 0 || (s.qs.length > 1 ? `${i + 1}번을 다시 생각해 보세요. ` : "") + s.qs[i].why;
-    };
-  },
-  // 두 조각을 가열해 본 뒤 질문에 답한다
+  // 조각을 가열하고, 말랑해진 조각을 열쇠 틀에 눌러 열쇠를 만든다
   heat(s, box) {
-    const lab = el("div", "labx"), done = [false, false]; box.append(lab);
-    [["A", "soft", "말랑말랑해졌다! 손으로 눌러 모양을 바꿀 수 있다."], ["B", "", "뜨거워지기만 하고 그대로다. 전혀 물러지지 않는다."]].forEach(([n, cls, say], i) => {
-      const d = el("div", "piece", `<div class="blk">${n}</div><p>조각 ${n}</p>`), b = el("button", "opt", "🔥 가열하기"); b.type = "button"; b.dataset.h = i;
-      b.onclick = () => { done[i] = true; d.querySelector(".blk").className = "blk hot " + cls; d.querySelector("p").textContent = say; b.disabled = true; };
-      d.append(b); lab.append(d);
+    const lab = el("div", "labx"), hot = [false, false]; let made = false; box.append(lab);
+    [["A", "soft"], ["B", ""]].forEach(([n, cls], i) => {
+      const d = el("div", "piece", `<div class="blk">${n}</div><p>조각 ${n}: 딱딱하다.</p>`), blk = d.querySelector(".blk"), p = d.querySelector("p");
+      const h = el("button", "opt", "🔥 가열하기"), pr = el("button", "opt", "🗝️ 틀에 누르기"); h.type = pr.type = "button"; h.dataset.h = i; pr.dataset.press = i;
+      h.onclick = () => { hot[i] = true; blk.className = "blk hot " + cls; p.textContent = i ? "조각 B: 뜨거워지기만 하고 그대로다. 전혀 물러지지 않는다." : "조각 A: 말랑말랑해졌다!"; };
+      pr.onclick = () => {
+        if (!hot[i]) return say(`조각 ${n}은(는) 딱딱해서 틀에 눌리지 않는다. 먼저 가열해 보자.`);
+        if (i) return say("조각 B는 아무리 가열해도 물러지지 않아 틀에 눌리지 않는다. 한번 굳으면 다시 녹지 않는 <b>열경화성 플라스틱</b>이다. 냄비 손잡이가 열에 녹지 않는 까닭이다.");
+        made = true; blk.className = "blk keyed"; blk.textContent = "🔑"; p.textContent = "조각 A가 틀 모양대로 눌렸다!"; say("열쇠 모양이 됐다! 식으면 꺼내자.", true);
+      };
+      d.append(h, pr); lab.append(d);
     });
-    const qa = el("div"); box.append(qa); const check = W.choice(s, qa);
-    return () => done.every(Boolean) ? check() : "먼저 두 조각을 모두 가열해 보세요.";
+    return () => made || "아직 열쇠가 만들어지지 않았다. 조각을 가열해서 열쇠 틀에 눌러 보자.";
   },
-  // 입체를 돌려 보며 세 도면을 칠한다
+  // 손전등으로 비춘 모양을 보고 세 도면을 칠한다
   draw(s, box) {
     const wrap = el("div", "two"), left = el("div"), mine = {f: blank(), t: blank(), r: blank()};
     box.append(wrap); wrap.append(left, third(mine, true));
-    viewer(left).set(s.model); left.append(el("small", "", "손가락으로 끌어서 돌려 보세요"));
-    return () => { const bad = sameViews(mine, views(s.model)); return !bad.length || `${bad.join(", ")}가 작품과 달라요. 그 방향에서 똑바로 본 모양을 다시 떠올려 보세요.`; };
+    const vv = viewer(left); vv.set(s.model);
+    const snaps = el("div", "opts");
+    [["f", "🔦 앞에서"], ["t", "🔦 위에서"], ["r", "🔦 오른쪽에서"], ["iso", "돌려 보기"]].forEach(([k, t]) => { const b = el("button", "opt", t); b.type = "button"; b.dataset.snap = k; b.onclick = () => vv.look(k); snaps.append(b); });
+    left.append(snaps);
+    return () => { const bad = sameViews(mine, views(s.model)); return !bad.length || `${bad.join(", ")}가 그림자와 다르다. 그 방향에서 똑바로 비춘 모양을 다시 보자.`; };
   },
   // 세 방향에서 찍은 사진을 제3각법 자리에 놓는다
   place(s, box, pen) {
@@ -220,7 +266,7 @@ const W = {
     };
     draw();
     return () => {
-      if (Object.values(at).length < 3) return "사진 세 장을 모두 도면 판에 놓아 주세요. 사진을 누르고, 놓을 칸을 누르세요.";
+      if (Object.values(at).length < 3) return "사진 세 장을 모두 도면 판에 놓아야 한다. 사진을 누르고, 놓을 칸을 누르자.";
       if (at.c === "f" && at.u === "t" && at.r === "r") return true;
       if (at.c === "f" && at.d === "t" && s.alt) { pen(); return s.alt + " (+30초)"; }
       return s.why;
@@ -237,48 +283,51 @@ const W = {
     const draw = () => { vv.set(h); mine.innerHTML = ""; mine.append(third(views(h))); };
     h.forEach((row, z) => row.forEach((_, x) => { const b = el("button", "", "0"); b.type = "button"; b.dataset.c = `${z},${x}`; b.onclick = () => { h[z][x] = (h[z][x] + 1) % 4; b.textContent = h[z][x]; b.classList.toggle("on", h[z][x] > 0); draw(); }; pad.append(b); }));
     draw();
-    return () => { const bad = sameViews(views(h), goal); return !bad.length || `${bad.join(", ")}가 도면과 달라요. 내 블록의 투상도와 도면을 나란히 비교해 보세요.`; };
+    return () => { const bad = sameViews(views(h), goal); return !bad.length || `프린터가 삐— 소리를 낸다. ${bad.join(", ")}가 도면과 다르다. 내 블록의 투상도와 도면을 나란히 비교해 보자.`; };
   },
 };
 
-// ───────── 이야기 창 · 퍼즐 창 ─────────
+// ───────── 이야기 창 · 장면 창 ─────────
 function story(lines, then, last = "계속", cancel = false) {
   let i = 0; $("st-close").hidden = !cancel;
   const show = () => { $("st-text").innerHTML = lines[i]; $("st-next").textContent = i < lines.length - 1 ? "다음 ▶" : last; };
   $("st-next").onclick = () => { if (++i < lines.length) show(); else { $("story").hidden = true; then && then(); } };
   show(); $("story").hidden = false;
 }
-const notebook = () => { const got = T.stations.slice(0, S.step).map(s => `<li>${s.reward}</li>`).join(""); return `<div class="notes"><b>📒 수첩</b>${got ? `<ul>${got}</ul>` : "<p>아직 얻은 단서가 없어요.</p>"}</div>`; };
+const notebook = () => `<div class="notes"><b>📒 수첩</b>${S.notes.length ? `<ul>${S.notes.map(n => `<li>${n}</li>`).join("")}</ul>` : "<p>아직 적힌 것이 없어요.</p>"}</div>`;
 const say = (t, ok) => { const m = $("ov-msg"); m.innerHTML = t; m.className = ok ? "ok" : "no"; if (!ok && t) { m.style.animation = "none"; m.offsetWidth; m.style.animation = ""; } };
 const closeOv = () => { cleanup.forEach(f => f()); cleanup = []; $("ov").hidden = true; $("ov-box").innerHTML = ""; };
 
 function openStation(i) {
   const st = T.stations[i];
-  if (i < S.step) return story([`<b>${st.name}</b> — 이미 해결했어요.<br>${st.reward}`], null, "닫기");
-  if (i > S.step) return story([`🔒 <b>${st.name}</b>은(는) 아직 잠겨 있어요.<br>먼저 <b>${T.stations[S.step].name}</b>부터 해결하세요.`], null, "닫기");
-  let k = 0, hint = 0, check;
+  if (S.sol[st.id]) return story([`<b>${st.name}</b> — 이미 해결했다.<br>${st.reward}`], null, "닫기");
+  if (!usable(st)) return story([`🔒 <b>${st.name}</b><br>${st.needs.msg}`], null, "닫기");
+  S.at = st.name; net.put();
+  let hint = 0, check;
   const show = () => {
     cleanup.forEach(f => f()); cleanup = [];
-    const s = st.steps[k];
-    $("ov-title").textContent = `${st.name} — ${s.title}` + (st.steps.length > 1 ? ` (${k + 1}/${st.steps.length})` : "");
-    $("ov-clue").innerHTML = (s.clue || "") + (st.final ? notebook() : ""); $("ov-clue").hidden = !$("ov-clue").innerHTML;
+    const k = S.prog[st.id] || 0, s = st.steps[k];
+    $("ov-title").textContent = `${st.name} — ${s.title}`;
+    $("ov-clue").innerHTML = s.clue || ""; $("ov-note").innerHTML = notebook() + bagHtml();
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
+    $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
     check = W[s.type](s, $("ov-box"), () => { S.pen = (S.pen || 0) + PEN; save(); });
   };
   say(""); show();
   $("ov-ok").onclick = () => {
-    const r = check();
+    const k = S.prog[st.id] || 0, s = st.steps[k], r = check();
     if (r !== true) return say(r);
-    if (++k < st.steps.length) { show(); say("정답! 다음 문제예요.", true); return; }
-    closeOv(); S.step = i + 1; save(); labels();
-    story([`✨ ${st.reward}`], () => st.final ? finish() : face(T.stations[S.step].wall));
+    closeOv();
+    if (k + 1 < st.steps.length) { S.prog[st.id] = k + 1; save(); labels(); return story([`✨ ${s.ok || "됐다!"}`], () => openStation(i)); }
+    S.sol[st.id] = true; S.inv = S.inv.filter(id => !(st.needs?.items || []).includes(id)); give(st.gives); if (st.note) S.notes.push(st.note); save(); labels();
+    story([`✨ ${st.reward}`, ...(st.gives ? [`🎒 가방에 들어왔다: <b>${st.gives.map(id => T.items[id].n).join(", ")}</b>`] : []), ...(st.note ? [`📒 수첩에 적었다.<br>${st.note}`] : [])], () => st.final && finish());
   };
   $("ov-hint").onclick = () => {
     if (hint >= st.hints.length) return say(`힌트를 모두 봤어요. 마지막 힌트: ${st.hints.at(-1)}`, true);
     S.hints = (S.hints || 0) + 1; S.pen = (S.pen || 0) + PEN; save();
     say(`💡 힌트 ${hint + 1}/${st.hints.length} (+30초): ${st.hints[hint++]}`, true);
   };
-  $("ov-close").onclick = closeOv;
+  $("ov-close").onclick = () => { closeOv(); labels(); };
 }
 
 function finish() {
@@ -324,13 +373,14 @@ function buildRoom() {
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({transparent: true})); tag.scale.set(2, 0.5, 1); tag.position.set(0, st.prop === "door" ? 2.75 : 2.45, 0.4); g.add(tag);
     g.userData = {i, tag}; g.traverse(o => o.userData.i = i); scene.add(g); return g;
   });
-  labels = () => { groups.forEach((g, i) => { const m = g.userData.tag.material; m.map?.dispose(); m.map = textTexture(`${i < S.step ? "✔" : i > S.step ? "🔒" : "▶"} ${T.stations[i].name}`, 512, 128, 54, i === S.step ? "#ffe66d" : "#fff", i < S.step ? "#1d6b3acc" : "#000a"); m.needsUpdate = true; }); chips(); };
+  const state = i => { const st = T.stations[i]; return S.sol[st.id] ? "done" : !usable(st) ? "lock" : st.source ? "src" : "now"; };
+  labels = () => { groups.forEach((g, i) => { const m = g.userData.tag.material, k = state(i); m.map?.dispose(); m.map = textTexture(`${{done: "✔", lock: "🔒", src: "🎒", now: "▶"}[k]} ${T.stations[i].name}`, 512, 128, 54, k === "now" ? "#ffe66d" : "#fff", k === "done" ? "#1d6b3acc" : "#000a"); m.needsUpdate = true; }); chips(); };
   // 분위기 효과
   const fx = new THREE.Group(); scene.add(fx);
   if (L.fx === "ghost" && !S.calm) { const m = new THREE.MeshBasicMaterial({color: 0xdfefff, transparent: true, opacity: 0.35}); const body = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.1, 12), m), head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), m); head.position.y = 0.6; fx.add(body, head); }
   if (L.fx === "hearts") for (let i = 0; i < 26; i++) { const h = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshBasicMaterial({color: i % 2 ? 0xff8fab : 0xffc2d1})); h.position.set(Math.random() * 8 - 4, Math.random() * 3, Math.random() * 8 - 4); fx.add(h); }
   // 시선: 끌면 돌고, 놓으면 가까운 벽을 바라본다
-  let yaw = T.stations[Math.min(S.step || 0, T.stations.length - 1)].wall * HALF, goal = yaw, down = null, moved = 0;
+  let yaw = 0, goal = 0, down = null, moved = 0;
   face = w => { goal = yaw + Math.atan2(Math.sin(w * HALF - yaw), Math.cos(w * HALF - yaw)); };
   $("turn-l").onclick = () => goal = Math.round(goal / HALF - 1) * HALF; $("turn-r").onclick = () => goal = Math.round(goal / HALF + 1) * HALF;
   const ray = new THREE.Raycaster();
@@ -352,10 +402,12 @@ function buildRoom() {
     const w = cv.clientWidth, h = cv.clientHeight, t = (now - t0) / 1e3;
     if (cv.width !== Math.round(w * renderer.getPixelRatio()) || cv.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 95 : 72; cam.updateProjectionMatrix(); }
     yaw += (goal - yaw) * 0.12; cam.rotation.y = -yaw;
-    const cur = groups[S.step]; if (cur) cur.userData.tag.position.y = (T.stations[S.step].prop === "door" ? 2.75 : 2.45) + Math.sin(t * 3) * 0.06;
-    if (L.fx === "ghost" && !S.calm) { lamp.intensity = 90 * L.dim * (Math.sin(t * 13) > 0.96 || Math.sin(t * 2.3) > 0.985 ? 0.25 : 1); fx.position.set(Math.sin(t * 0.25) * 3.4, 1.3 + Math.sin(t * 1.1) * 0.15, Math.cos(t * 0.25) * 3.4); }
+    groups.forEach((g, i) => { const st = T.stations[i]; g.userData.tag.position.y = (st.prop === "door" ? 2.75 : 2.45) + (state(i) === "now" ? Math.sin(t * 3 + i) * 0.06 : 0); });
+    const lit = !L.dark || S.sol[L.dark] ? 1 : 0.08;   // 불을 켜기 전에는 거의 깜깜하다
+    amb.intensity = 2.8 * L.dim * lit;
+    if (L.fx === "ghost") { lamp.intensity = 90 * L.dim * lit * (!S.calm && (Math.sin(t * 13) > 0.96 || Math.sin(t * 2.3) > 0.985) ? 0.25 : 1); fx.position.set(Math.sin(t * 0.25) * 3.4, 1.3 + Math.sin(t * 1.1) * 0.15, Math.cos(t * 0.25) * 3.4); }
     if (L.fx === "hearts") fx.children.forEach((h, i) => { h.position.y = (h.position.y + 0.004 + (i % 5) * 0.001) % 3.2; });
-    if (L.fx === "power") { const p = Math.min(S.step || 0, 5) / 5; lamp.color.set(0xff5544).lerp(new THREE.Color(L.light), p); lamp.intensity = 70 * (0.35 + p * 0.9) * (p < 1 ? 0.85 + Math.sin(t * 4) * 0.15 : 1); amb.intensity = 1.1 + p * 1.6; }
+    if (L.fx === "power") { const p = solvedN() / goals().length; lamp.color.set(0xff5544).lerp(new THREE.Color(L.light), p); lamp.intensity = 70 * (0.35 + p * 0.9) * (p < 1 ? 0.85 + Math.sin(t * 4) * 0.15 : 1); amb.intensity = 1.1 + p * 1.6; }
     renderer.render(scene, cam);
   };
   requestAnimationFrame(frame);
@@ -366,14 +418,15 @@ function buildRoom() {
 // 3D 방 아래의 목록 버튼 (3D를 누르기 어려울 때도 쓸 수 있게)
 function chips() {
   $("chips").innerHTML = "";
-  T.stations.forEach((st, i) => { const b = el("button", i < S.step ? "done" : i === S.step ? "now" : "", `${i < S.step ? "✔" : i > S.step ? "🔒" : "▶"} ${st.name}`); b.type = "button"; b.dataset.st = i; b.onclick = () => { face(st.wall); openStation(i); }; $("chips").append(b); });
+  T.stations.forEach((st, i) => { const k = S.sol[st.id] ? "done" : !usable(st) ? "" : "now"; const b = el("button", k, `${S.sol[st.id] ? "✔" : !usable(st) ? "🔒" : st.source ? "🎒" : "▶"} ${st.name}`); b.type = "button"; b.dataset.st = i; b.onclick = () => { face(st.wall); openStation(i); }; $("chips").append(b); });
+  $("bag").textContent = `🎒 가방 ${S.inv.length}`;
 }
 
 // ───────── 화면 전환 ─────────
 function screen(name) { for (const s of ["join", "pick", "game", "end"]) $(s).hidden = s !== name; }
 function play() {
   T = THEMES[S.theme]; screen("game");
-  if (S.step >= T.stations.length) return finish();   // 마지막 문을 열고 엔딩 전에 창을 닫았던 경우
+  if (T.stations.some(st => st.final && S.sol[st.id])) return finish();   // 마지막 문을 열고 엔딩 전에 창을 닫았던 경우
   $("hud-title").textContent = `${T.emoji} ${T.title}`;
   buildRoom(); if (!R3) chips();
 }
@@ -383,7 +436,7 @@ function pick() {
   $("cards").innerHTML = "";
   for (const [key, t] of Object.entries(THEMES)) {
     const b = el("button", "tcard", `<span>${t.emoji}</span><b>${t.title}</b><small>${t.tag}</small><em>${t.unit}</em>`); b.type = "button"; b.dataset.theme = key;
-    b.onclick = () => { Object.assign(S, {theme: key, step: 0, t0: 0, pen: 0, hints: 0, done: 0, calm: $("calm").checked}); T = THEMES[key]; save(); story(T.intro, () => { S.t0 = Date.now(); save(); play(); }, "시작!"); };
+    b.onclick = () => { Object.assign(S, {theme: key, sol: {}, prog: {}, inv: [], notes: [], at: "", t0: 0, pen: 0, hints: 0, done: 0, calm: $("calm").checked}); T = THEMES[key]; save(); story(T.intro, () => { S.t0 = Date.now(); save(); play(); }, "시작!"); };
     $("cards").append(b);
   }
 }
@@ -397,11 +450,12 @@ $("again").onclick = () => { S = {room, no: S.no, name: S.name}; save(); pick();
 $("quit").onclick = () => story(["테마 고르기 화면으로 나갈까요?<br>지금 테마의 진행 상황은 사라져요."], () => { S = {room, no: S.no, name: S.name}; save(); pick(); }, "나가기", true);
 $("st-close").onclick = () => $("story").hidden = true;
 $("note").onclick = () => story([notebook()], null, "닫기");
+$("bag").onclick = () => story([bagHtml()], null, "닫기");
 setInterval(() => {
   if (!T || !S.t0) return;
   const left = LIMIT - elapsed(), c = $("clock");
   c.textContent = left >= 0 ? `⏱ ${mmss(left)}` : `⏱ +${mmss(-left)} 초과`; c.classList.toggle("late", left < 0); c.classList.toggle("soon", left >= 0 && left < 3 * 60e3);
-  $("dots").textContent = T.stations.map((_, i) => i < S.step ? "●" : "○").join("");
+  $("dots").textContent = goals().map(g => S.sol[g.id] ? "●" : "○").join("");
 }, 500);
 
 // ───────── 접속 알림: 선생님 화면에 "지금 접속 중인지·어디까지 했는지"만 보낸다 ─────────
@@ -417,7 +471,7 @@ async function netStart() {
     net.put = () => {
       if (!S.name) return;
       // 내 기록을 먼저 쓰고(규칙이 이름·번호를 확인함), 그다음 "창을 닫거나 인터넷이 끊기면 서버가 대신 기록"을 걸어 둔다
-      quiet(db.update(me, {no: S.no, name: S.name, theme: S.theme || "", step: S.step || 0, hints: S.hints || 0, done: S.done || 0, on: true, away: document.hidden, seen: db.serverTimestamp()})
+      quiet(db.update(me, {no: S.no, name: S.name, theme: S.theme || "", step: S.theme && S.sol ? Object.keys(S.sol).length : 0, at: (S.at || "").slice(0, 20), hints: S.hints || 0, done: S.done || 0, on: true, away: document.hidden, seen: db.serverTimestamp()})
         .then(() => db.onDisconnect(me).update({on: false, left: db.serverTimestamp()})).then(() => { $("net").textContent = "📡 연결됨"; }));
     };
     db.onValue(db.ref(d, ".info/connected"), s => { $("net").textContent = s.val() ? "📡 연결됨" : "⚠ 연결 끊김"; s.val() && net.put(); });
