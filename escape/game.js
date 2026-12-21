@@ -208,6 +208,9 @@ const W = {
   // 다이얼 자물쇠: 숫자·방향·글자. 단서는 다른 곳(수첩)에 있다
   dial(s, box) {
     const set = s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["↑", "→", "↓", "←"] : s.set;
+    // 단서는 자물쇠 바로 옆에: 벽의 패널(사진·연도·설명)과 붙어 있는 쪽지
+    if (s.plaques) { const row = el("div", "plaques"); s.plaques.forEach(p => row.append(el("figure", "plq", (p.img ? `<img src="img/${p.img}.jpg" alt="">` : `<i>${p.e || "🧪"}</i>`) + (p.y ? `<b>${p.y}</b>` : "") + `<figcaption>${p.n}${p.d ? `<small>${p.d}</small>` : ""}</figcaption>`))); box.append(row); }
+    if (s.ask) box.append(el("div", "ask", s.ask));
     const v = s.ans.map(() => 0), d = el("div", "lock"); box.append(d);
     s.ans.forEach((_, i) => {
       const col = el("div", "dial"), val = el("b", "", set[0]); col.dataset.d = i;
@@ -437,7 +440,7 @@ function controls(st,k,s) {
   clue.before(facts);facts.append(summary,clue);facts.open=!["dial","draw","place","build"].includes(s.type)&&st.id!=="sw";
   if(st.id==="sw")guide.textContent="길게 늘어나고 전기가 통하는 막대를 전선 사이에 끼우세요."+(challenge?" 두 손가락으로 벌리거나 눈금을 움직이세요.":"");
   if(s.type==="dial"){
-    guide.textContent+=(challenge?" 오른쪽 이웃도 함께 한 칸 돌아갑니다.":"")+" 수첩과 단서를 확인하세요.";
+    guide.textContent=(q(".ask")?"쪽지를 읽고 위의 단서에서 답을 찾은 뒤, ":"")+"바퀴를 위아래로 밀어 맞추세요."+(challenge?" 바퀴를 돌리면 오른쪽 바퀴도 함께 한 칸 돌아가니 왼쪽부터 맞추세요.":"");
     const lock=q(".lock");
     lock.classList.add(st.id==="safe"?"vault":"padlock");
     const scale=s.set==="digit"?[..."0123456789"]:s.set;
