@@ -216,21 +216,142 @@ const W = {
     });
     return () => v.every((x, i) => set[x] === s.ans[i]) || `철컥… ${s.why || "열리지 않는다."}`;
   },
-  // 조각을 가열하고, 말랑해진 조각을 열쇠 틀에 눌러 열쇠를 만든다
+  // 실습대: 히팅건을 끌어 조각에 대면 온도가 오르고, 떼면 식는다.
+  // A(생수병, 열가소성)는 80℃부터 처지며 말랑해지고, B(냄비 손잡이, 열경화성)는 달아올라도 모양이 그대로다.
+  // 말랑한 A를 열쇠 틀에 끌어 넣으면 홈을 따라 채워지고, 식으면 열쇠가 된다.
+  // 도전 모드: 170℃를 넘기면 묽어져 틀 밖으로 넘친다(온도를 보며 넣어야 한다).
   heat(s, box) {
-    const lab = el("div", "labx"), hot = [false, false]; let made = false; box.append(lab);
-    [["A", "soft"], ["B", ""]].forEach(([n, cls], i) => {
-      const d = el("div", "piece", `<div class="blk">${n}</div><p>조각 ${n}: 딱딱하다.</p>`), blk = d.querySelector(".blk"), p = d.querySelector("p");
-      const h = el("button", "opt", "🔥 가열하기"), pr = el("button", "opt", "🗝️ 틀에 누르기"); h.type = pr.type = "button"; h.dataset.h = i; pr.dataset.press = i;
-      h.onclick = () => { hot[i] = true; blk.className = "blk hot " + cls; p.textContent = i ? "조각 B: 뜨거워지기만 하고 그대로다. 전혀 물러지지 않는다." : "조각 A: 말랑말랑해졌다!"; };
-      pr.onclick = () => {
-        if (!hot[i]) return say(`조각 ${n}은(는) 딱딱해서 틀에 눌리지 않는다. 먼저 가열해 보자.`);
-        if (i) return say("조각 B는 아무리 가열해도 물러지지 않아 틀에 눌리지 않는다. 한번 굳으면 다시 녹지 않는 <b>열경화성 플라스틱</b>이다. 냄비 손잡이가 열에 녹지 않는 까닭이다.");
-        made = true; blk.className = "blk keyed"; blk.textContent = "🔑"; p.textContent = "조각 A가 틀 모양대로 눌렸다!"; say("열쇠 모양이 됐다! 식으면 꺼내자.", true);
-      };
-      d.append(h, pr); lab.append(d);
+    const ROOM = 20, SOFT = 80, RUN = challenge ? 170 : 999, CHAR = 260, RATE = 55, COOL = 0.05, TAP = 70;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const P = [{n: "A", name: "생수병 조각", T: ROOM}, {n: "B", name: "냄비 손잡이 조각", T: ROOM}];
+    let made = false, pouring = false, gunOn = false, gunAt = -1, sel = -1, charSaid = false, raf = 0, last = performance.now();
+    const lab = el("div", "hlab"), pieces = el("div", "hpieces"), bench = el("div", "hbench");
+    // 열쇠 틀: 홈(어두운 부분) 위에 녹은 플라스틱(채움)이 왼쪽부터 흘러 들어간다
+    const KEYSHAPE = '<circle cx="40" cy="45" r="27"/><rect x="62" y="38" width="122" height="15" rx="3"/><rect x="136" y="50" width="10" height="13"/><rect x="152" y="50" width="10" height="19"/><rect x="168" y="50" width="12" height="11"/>';
+    const mold = el("button", "hmold", `<svg viewBox="0 0 200 90" aria-hidden="true"><defs><clipPath id="hkey">${KEYSHAPE}</clipPath></defs>
+      <rect x="1" y="1" width="198" height="88" rx="10" class="plate"/><g class="cavity">${KEYSHAPE}</g>
+      <g clip-path="url(#hkey)"><rect class="fill" x="0" y="0" width="200" height="90"/></g>
+      <circle cx="40" cy="45" r="9" class="hole"/></svg><span class="htag">⚿ 열쇠 틀 — 말랑해진 조각을 여기로 끌어 놓기</span><output class="mtemp"></output>`);
+    mold.type = "button"; mold.dataset.mold = "";
+    const gun = el("button", "hgun", `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M34 16h58a12 12 0 0 1 12 12v12a12 12 0 0 1-12 12H72l-7 24H47l5-24H34z" fill="#e8742c" stroke="#5a2a0c" stroke-width="3"/>
+      <rect x="3" y="23" width="33" height="20" rx="4" fill="#8d9aa1" stroke="#2e3a40" stroke-width="3"/><rect x="58" y="22" width="30" height="5" rx="2" fill="#ffd8a8"/><circle cx="88" cy="35" r="6" fill="#ffd166" stroke="#5a2a0c" stroke-width="2"/></svg>
+      <i class="hair"><b></b><b></b><b></b></i><small>히팅건<br>끌어서 대기</small>`);
+    gun.type = "button"; gun.setAttribute("aria-label", "히팅건 — 끌어서 조각에 대고 있으면 뜨거워진다");
+    const view = P.map((p, i) => {
+      const d = el("div", "hp" + (i ? " thermoset" : " thermoplastic"));
+      d.dataset.piece = i;
+      d.innerHTML = `<div class="hbody"><i class="drip"></i><i class="smoke"></i><b>${p.n}</b></div>
+        <div class="hgauge"><i></i><em style="bottom:${(SOFT - ROOM) / 2.6}%"></em>${challenge ? `<em class="max" style="bottom:${(RUN - ROOM) / 2.6}%"></em>` : ""}</div>
+        <output>20℃</output><b class="hname">조각 ${p.n} · ${p.name}</b><p class="hstate">딱딱하다.</p>`;
+      const tap = el("button", "opt hsmall", "🔥 탭 가열"), press = el("button", "opt hsmall", "⬇ 틀에 넣기");
+      tap.type = press.type = "button"; tap.dataset.h = i; press.dataset.press = i;
+      tap.onclick = () => { if (pouring || made) return; p.T = Math.min(p.T + TAP, 320); puff(i); paint(); };
+      press.onclick = () => pour(i);
+      const row = el("div", "hbtns"); row.append(tap, press); d.append(row); pieces.append(d);
+      return {d, body: d.querySelector(".hbody"), out: d.querySelector("output"), bar: d.querySelector(".hgauge i"), st: d.querySelector(".hstate")};
     });
-    return () => made || "아직 열쇠가 만들어지지 않았다. 조각을 가열해서 열쇠 틀에 눌러 보자.";
+    bench.append(pieces, mold, gun); lab.append(bench); box.append(lab);
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    function paint() {
+      P.forEach((p, i) => {
+        const v = view[i], h = clamp((p.T - ROOM) / 200, 0, 1), soft = i ? 0 : clamp((p.T - SOFT) / 90, 0, 1);
+        v.d.style.setProperty("--h", h.toFixed(3)); v.d.style.setProperty("--s", soft.toFixed(3));
+        v.out.textContent = Math.round(p.T) + "℃"; v.bar.style.height = clamp((p.T - ROOM) / 2.6, 0, 100) + "%";
+        v.body.classList.toggle("hot", p.T >= 60);
+        v.d.classList.toggle("soft", !i && p.T >= SOFT && p.T <= RUN);
+        v.d.classList.toggle("runny", !i && p.T > RUN);
+        v.d.classList.toggle("char", !!i && p.T > CHAR);
+        v.st.textContent = i
+          ? (p.T > CHAR ? "녹지 않고 시커멓게 타기 시작했다!" : p.T >= 60 ? "뜨겁게 달았지만 모양은 그대로다." : "딱딱하다.")
+          : (p.T > RUN ? "너무 뜨거워 묽게 흘러내린다! 조금 식히자." : p.T >= SOFT ? "말랑말랑해졌다! 지금 틀에 넣자." : p.T >= 55 ? "따뜻해졌지만 아직 딱딱하다." : "딱딱하다.");
+        if (!i && (pouring || made)) { v.st.textContent = made ? "열쇠가 되었다." : "틀 안으로 흘러 들어갔다."; v.out.textContent = "—"; }
+        v.d.classList.toggle("sel", sel === i);
+        v.d.classList.toggle("heating", gunOn && gunAt === i);
+      });
+      if (!charSaid && P[1].T > CHAR) { charSaid = true; say("조각 B가 녹지 않고 <b>타 버렸다</b>. 한번 굳으면 다시 녹지 않는 <b>열경화성 플라스틱</b>은 열을 받으면 녹는 대신 탄다.", true); }
+    }
+    const puff = i => { if (reduce) return; view[i].body.animate([{filter: "brightness(1.6)"}, {filter: "none"}], {duration: 400}); };
+    // 매 프레임: 히팅건이 대고 있는 조각은 데우고, 나머지는 실온으로 식는다
+    function tick(now) {
+      if (!lab.isConnected) return;
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      gunAt = -1;
+      if (gunOn) {
+        // 뜨거운 바람이 닿는 곳(노즐 앞)에서 가장 가까운 조각 하나만 데운다
+        const g = gun.getBoundingClientRect(), hx = g.left - 26, hy = g.top + g.width * 0.27;
+        let best = 40;
+        view.forEach((v, i) => { const r = v.body.getBoundingClientRect(), dx = Math.max(r.left - hx, 0, hx - r.right), dy = Math.max(r.top - hy, 0, hy - r.bottom), d = Math.hypot(dx, dy); if (d < best) { best = d; gunAt = i; } });
+      }
+      P.forEach((p, i) => { if (pouring && i === 0) return; if (i === gunAt) p.T = Math.min(p.T + RATE * dt, 320); else p.T = ROOM + (p.T - ROOM) * Math.exp(-COOL * dt); });
+      gun.classList.toggle("on", gunOn); gun.classList.toggle("aim", gunAt >= 0);
+      paint(); raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick); cleanup.push(() => cancelAnimationFrame(raf));
+    // 히팅건 끌기
+    let grab = null;
+    gun.addEventListener("pointerdown", e => {
+      if (made || pouring) return;
+      e.preventDefault(); gun.setPointerCapture(e.pointerId);
+      const g = gun.getBoundingClientRect(); grab = {dx: e.clientX - g.left, dy: e.clientY - g.top}; gunOn = true; gun.classList.add("held");
+    });
+    gun.addEventListener("pointermove", e => {
+      if (!grab) return;
+      const b = bench.getBoundingClientRect();
+      gun.style.left = clamp(e.clientX - b.left - grab.dx, -20, b.width - gun.offsetWidth + 20) + "px";
+      gun.style.top = clamp(e.clientY - b.top - grab.dy, -20, b.height - gun.offsetHeight + 20) + "px";
+      gun.style.right = gun.style.bottom = "auto";
+    });
+    const dropGun = () => { if (!grab) return; grab = null; gunOn = false; gun.classList.remove("held"); gun.style.left = gun.style.top = gun.style.right = gun.style.bottom = ""; };
+    gun.addEventListener("pointerup", dropGun); gun.addEventListener("pointercancel", dropGun);
+    // 조각 끌어서 틀에 넣기 (또는 조각을 누르고 틀을 눌러도 된다)
+    view.forEach((v, i) => {
+      let start = null;
+      v.body.addEventListener("pointerdown", e => { if (pouring || made) return; e.preventDefault(); v.body.setPointerCapture(e.pointerId); start = {x: e.clientX, y: e.clientY, moved: false}; });
+      v.body.addEventListener("pointermove", e => {
+        if (!start) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (Math.hypot(dx, dy) > 8) start.moved = true;
+        v.body.style.translate = dx + "px " + dy + "px"; v.d.classList.add("drag");
+        const m = mold.getBoundingClientRect(); mold.classList.toggle("landing", e.clientX > m.left && e.clientX < m.right && e.clientY > m.top && e.clientY < m.bottom);
+      });
+      const up = e => {
+        if (!start) return;
+        const moved = start.moved, land = mold.classList.contains("landing") && e.type === "pointerup";
+        start = null; v.body.style.translate = ""; v.d.classList.remove("drag"); mold.classList.remove("landing");
+        if (land) pour(i); else if (!moved) { sel = sel === i ? -1 : i; paint(); }
+      };
+      v.body.addEventListener("pointerup", up); v.body.addEventListener("pointercancel", up);
+    });
+    mold.onclick = () => { if (sel >= 0) pour(sel); else say("말랑해진 조각을 틀로 끌어 오세요. (조각을 누르고 틀을 눌러도 돼요)"); };
+    const bounce = i => { if (!reduce) view[i].body.animate([{translate: "0 0"}, {translate: "0 -14px"}, {translate: "6px 0"}, {translate: "0 0"}], {duration: 380}); };
+    // 틀에 넣기
+    function pour(i) {
+      if (made || pouring) return;
+      const p = P[i]; sel = -1;
+      if (p.T < (i ? 60 : SOFT)) { bounce(i); return say(`조각 ${p.n}은(는) 아직 딱딱해서 틀에 눌리지 않는다. 먼저 히팅건으로 가열해 보자.`); }
+      if (i) { bounce(i); return say("조각 B는 뜨겁게 달았는데도 전혀 물러지지 않아 틀에 눌리지 않는다. 한번 굳으면 다시 녹지 않는 <b>열경화성 플라스틱</b>이다. 냄비 손잡이가 열에 녹지 않는 까닭이다."); }
+      if (p.T > RUN) {
+        mold.classList.add("spill"); setTimeout(() => mold.classList.remove("spill"), 900);
+        p.T = Math.min(p.T, RUN + 12);   // 넘친 만큼 덜어 낸 나머지는 조금 식은 상태
+        return say(`너무 뜨거워 묽어진 플라스틱이 틀 밖으로 <b>넘쳐 흘렀다!</b> 열쇠 모양이 잡히지 않는다. 온도계를 보며 <b>${SOFT}~${RUN}℃</b>로 말랑할 때 넣어야 한다. 조금 식혀서 다시 해 보자.`);
+      }
+      // 성공: 조각이 틀로 들어가 홈을 채우고, 식으면서 굳는다
+      pouring = true; view[0].d.classList.add("poured"); mold.classList.add("pouring");
+      say("말랑한 플라스틱이 열쇠 홈을 따라 꽉 채워진다…", true);
+      const T0 = p.T, fillMs = reduce ? 150 : 1700, coolMs = reduce ? 150 : 2200, t0 = performance.now(), mt = mold.querySelector(".mtemp");
+      (function run(now) {
+        if (!lab.isConnected) return;
+        const t = now - t0, c = clamp((t - fillMs) / coolMs, 0, 1);
+        mold.style.setProperty("--fill", clamp(t / fillMs, 0, 1).toFixed(3)); mold.style.setProperty("--cool", c.toFixed(3));
+        mt.textContent = Math.round(T0 - (T0 - 40) * c) + "℃";
+        if (t < fillMs + coolMs) return requestAnimationFrame(run);
+        made = true; pouring = false; mold.classList.remove("pouring"); mold.classList.add("done", "keyed");
+        mold.querySelector(".htag").textContent = "🔑 열쇠 모양으로 굳었다!";
+        say("식으면서 단단하게 굳었다. 열가소성 플라스틱은 열을 가하면 부드러워져 모양을 바꿀 수 있고, 식으면 그 모양으로 굳는다. 이제 <b>열쇠 꺼내기</b>!", true);
+      })(t0);
+    }
+    paint();
+    return () => made || (pouring ? "아직 굳는 중이다. 조금만 기다리자." : "아직 열쇠가 만들어지지 않았다. 히팅건으로 조각을 데워 말랑할 때 열쇠 틀에 넣어 보자.");
   },
   // 손전등으로 비춘 모양을 보고 세 도면을 칠한다
   draw(s, box) {
@@ -309,7 +430,7 @@ function controls(st,k,s) {
   $("ov-more").open=false;
   const guide=el("div","guide");
   box.before(guide);
-  const tips={rig:"부품을 끌어 장착하세요. 눌러서 선택한 뒤 자리를 눌러도 돼요.",take:"가방에 담거나 꺼낼 물건을 고르세요.",dial:"바퀴를 위아래로 밀어 돌리세요.",sort:"수하물을 해당 벨트로 끌어 놓으세요.",draw:"칸을 누르거나 선을 그리듯 쓸어 칠하세요.",place:"세 방향을 촬영하고 사진을 도면 판에 끌어 놓으세요.",build:"바닥을 눌러 쌓고 아래로 밀어 한 층씩 빼세요.",switches:"레버를 위로 밀어 켜고 아래로 내려 끄세요.",heat:"가열한 조각을 틀에 누르세요."};
+  const tips={rig:"부품을 끌어 장착하세요. 눌러서 선택한 뒤 자리를 눌러도 돼요.",take:"가방에 담거나 꺼낼 물건을 고르세요.",dial:"바퀴를 위아래로 밀어 돌리세요.",sort:"수하물을 해당 벨트로 끌어 놓으세요.",draw:"칸을 누르거나 선을 그리듯 쓸어 칠하세요.",place:"세 방향을 촬영하고 사진을 도면 판에 끌어 놓으세요.",build:"바닥을 눌러 쌓고 아래로 밀어 한 층씩 빼세요.",switches:"레버를 위로 밀어 켜고 아래로 내려 끄세요.",heat:"히팅건을 끌어 조각에 대고 데우세요. 온도계를 보며 말랑할 때 조각을 열쇠 틀로 끌어 놓으세요."};
   guide.textContent=tips[s.type];
   const facts=el("details","facts");
   const summary=el("summary","","단서 펼치기");
@@ -477,31 +598,6 @@ function controls(st,k,s) {
     });
     for(const type of ["pointerup","pointercancel"])listen(shell,type,e=>fingers.delete(e.pointerId));
   }
-  if(s.type==="heat"){
-    const mold=el("button","mold","열쇠 틀　⚿　가열한 조각을 여기로 끌어 놓으세요");
-    mold.type="button";box.append(mold);
-    let pick=null;
-    all(".piece .blk").forEach((part,n)=>{
-      listen(part,"pointerdown",e=>{
-        if(!e.isPrimary)return;
-        part.setPointerCapture(e.pointerId);
-        pick={n,x:e.clientX,y:e.clientY};
-      });
-      listen(part,"pointermove",e=>{
-        if(!pick)return;
-        part.style.translate=(e.clientX-pick.x)+"px "+(e.clientY-pick.y)+"px";
-        const b=mold.getBoundingClientRect();
-        mold.classList.toggle("landing",e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom);
-      });
-      const release=e=>{
-        part.style.translate="";
-        if(pick&&e.type==="pointerup"&&mold.classList.contains("landing"))q('[data-press="'+n+'"]').click();
-        mold.classList.remove("landing");pick=null;
-      };
-      listen(part,"pointerup",release);listen(part,"pointercancel",release);
-    });
-    mold.onclick=()=>{const hot=all(".piece .blk").findIndex(o=>o.classList.contains("hot"));if(hot<0)say("먼저 조각을 가열하세요.");else q('[data-press="'+hot+'"]').click()};
-  }
   const tests=[];
   const extra=el("section","calibrate");
   if(challenge)box.after(extra);
@@ -536,7 +632,6 @@ function controls(st,k,s) {
     if(challenge)adjust("왼쪽 단자 2, 오른쪽 단자 9. 두 단자에 각각 1칸씩 겹치게 늘리세요.",[["막대 길이",3,12,4,"칸",n=>box.style.setProperty("--span",n*5+"%")]],n=>n===9,"단자 사이 거리와 양쪽의 겹침 길이를 더해 보세요.");
   }
   if(challenge){
-    if(st.id==="lab")adjust("모의 성형기 · 열량 = 출력 × 시간. 24를 맞추되 출력은 5 이하, 시간은 7초 이내.",[["출력",1,8,2,""],["시간",1,9,3,"초"]],(a,b)=>a*b===24&&a<=5&&b<=7,"두 눈금의 곱과 출력·시간 제한을 함께 확인하세요.");
     if(st.id==="garage")adjust("터널 18 km · 20분에 통과하는 일정한 속도로 맞추세요.",[["속도",30,90,42," km/h"]],a=>a===54,"20분은 한 시간의 1/3이에요.");
     if(st.id==="drone")adjust("수평 비행 · 무게 8, 항력 3. 높이와 속도를 모두 일정하게 유지하세요.",[["양력",0,12,4,""],["추력",0,12,6,""]],(a,b)=>a===8&&b===3,"위아래 힘과 앞뒤 힘이 각각 같아야 해요.");
     if(st.id==="labx")adjust("기체 저장 · 같은 조건에서 수소와 산소의 부피 비는 2 대 1. 합계 12 L를 나눠 담으세요.",[["수소",1,11,6," L"],["산소",1,11,6," L"]],(a,b)=>a===2*b&&a+b===12,"합계를 세 몫으로 나눠 보세요.");
@@ -702,7 +797,7 @@ function instrument(st,k,s){
       rig:"부품 배치　"+placed+" / "+(s.slots?.length||0),
       sort:"수하물 분류　"+count(".bin .chip")+" / "+(s.items?.length||0),
       take:"가방에 담은 물건　"+taken,
-      heat:count(".keyed")?"열쇠 성형 완료":count(".hot")?"가열 중":"가열 대기",
+      heat:count(".keyed")?"열쇠 성형 완료":count(".pouring")?"틀에서 굳는 중":count(".hgun.aim")?"가열 중":count(".hot")?"뜨거운 조각 있음":"히팅건 대기",
       switches:"차단기 ON　"+count(".sw.on"),
       draw:"칠한 칸　"+count(".vg button.on"),
       place:"도면 배치　"+count(".slot .card2")+" / 3",
