@@ -176,6 +176,47 @@ h1{font-size:clamp(28px,5vw,44px);margin-bottom:8px}h2{font-size:26px;margin-bot
  #ov[data-type=dial] #ov-box:has(.ask) .lock{grid-column:2;grid-row:3}
  #ov[data-type=dial]:has(.ask) .board{width:min(960px,100%)}
 }
+/* 열쇠 돌리기 */
+.tturn{display:grid;justify-items:center;gap:6px;margin:6px 0 10px}
+.tlock{width:min(300px,78vw);aspect-ratio:1;touch-action:none}
+.tlock svg{width:100%;height:100%;cursor:grab}
+.tface{fill:#d9c39a;stroke:#6b4a2e;stroke-width:5}.tlock text{font:bold 17px sans-serif;fill:#4b321e;text-anchor:middle}
+.tplug{fill:#9aa6ac;stroke:#4d595f;stroke-width:3;transform-origin:100px 100px}.tslot{fill:#2b3136}
+.tkey{fill:#cdeefa;stroke:#5c8fa3;stroke-width:3;transform-origin:100px 100px;filter:drop-shadow(0 3px 3px #0006)}.tkey .thole{fill:#d9c39a}
+.tturn.jam .tlock{animation:hshake .45s}.tturn.open .tface{fill:#bfe6c4;transition:fill .4s}.tinfo{margin:0;color:#ffe9b0}
+/* 배관·전선 잇기 */
+.cboard{position:relative;min-height:380px;border-radius:12px;background:linear-gradient(#16303f,#0f2230);box-shadow:inset 0 0 0 2px #ffffff22;margin:4px 0 10px;touch-action:none}
+.clines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.clink{fill:none;stroke:#ffd166;stroke-width:6;stroke-linecap:round;pointer-events:stroke;cursor:pointer}.ctmp{stroke:#ffd16699;stroke-width:4;stroke-dasharray:8 6}
+.cboard.live .clink{stroke:#7ef0c6;stroke-dasharray:14 10;animation:cflow .6s linear infinite}@keyframes cflow{to{stroke-dashoffset:-24}}
+.cpart{position:absolute;width:30%;min-width:150px;background:#fffbe6;color:#333;border-radius:10px;padding:6px 8px 8px;display:grid;gap:4px;box-shadow:0 6px 12px #0007;z-index:1}
+.cpart>i{font-style:normal;font-size:26px;line-height:1}.cpart>b{font-size:16px;line-height:1.2}.cpart small{color:#b0452f}
+.cpart.gone{opacity:.55;border:2px dashed #b0452f}
+.cport{display:flex;align-items:center;gap:6px;text-align:left;font-size:14px;padding:4px 6px;border-radius:7px;background:#e9ecef;color:#222;border:2px solid #9aa6ac;min-height:34px}
+.cport::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;background:#555;border:2px solid #222}
+.cport.on::before{background:#ffd166}.cport.sel{outline:4px solid #ffe66d;background:#fff3a8}.cport:disabled{opacity:.5}
+/* 섬 지도 */
+.ginfo{margin:4px 0 8px;min-height:1.4em;color:#bfefff}
+.gmap{display:grid;gap:4px;padding:8px;max-width:440px;margin-inline:auto;border-radius:12px;background:#0b4f6c;box-shadow:inset 0 0 18px #0009;margin-bottom:10px}
+.gmap .slot.gcell{aspect-ratio:1;border:2px solid #ffffff33;border-radius:8px;background:#2a7da1;display:grid;place-items:center;position:relative;padding:0;min-width:0;color:inherit}
+.gmap .gcell>i{font-style:normal;font-size:clamp(20px,4vw,34px)}
+.gmap .k-T,.gmap .k-F,.gmap .k-H,.gmap .k-B,.gmap .k-X,.gmap .k-V,.gmap .k-L,.gmap .k-W{background:#5d9b52}.gmap .k-S{background:#d8c38a}.gmap .k-F{background:#a7c957}.gmap .k-W{background:#6b7f8a}
+.gmap .gcell .chip{position:absolute;inset:auto 2px 2px;padding:1px 3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gmap .gcell .chip span{display:none}
+.gmap .gcell.landing{outline:3px solid #ffe66d}
+/* 드론 힘 화살표 */
+.fstage{position:relative;width:min(440px,100%);margin:0 auto 6px;aspect-ratio:1;border-radius:12px;background:linear-gradient(#ffd6e0,#b8c6ff);touch-action:none}
+.fstage svg{position:absolute;inset:0;width:100%;height:100%}
+.fdrone{fill:#3a3f58;stroke:#1d2033;stroke-width:3;transition:transform .5s}.fdrone line{stroke:#1d2033;stroke-width:5}.fdrone .fbox{fill:#c98d4b}.fdrone text{font-size:16px;text-anchor:middle;stroke:none}
+.fstage.drift .fdrone{animation:fbob 1s ease-in-out infinite alternate}@keyframes fbob{to{translate:0 -4px}}
+.fstage.fly .fdrone{transition:transform 1.4s ease-in;transform:translate(170px,-40px) rotate(6deg)!important}
+.farrow{stroke:#e63946;stroke-width:6;fill:#e63946}.farrow.adj{stroke:#2a9d8f;cursor:grab}.fstage marker path{fill:context-stroke}
+.fnum{font:bold 15px sans-serif;fill:#1d2033;text-anchor:middle}
+.fstage .slot.fslot{position:absolute;width:24%;min-height:38px;border:3px dashed #1d203388;border-radius:9px;background:#ffffffcc;color:#1d2033;display:grid;place-items:center;padding:2px}
+.fslot em{font-style:normal;font-weight:700;font-size:20px}.fslot.full{border-style:solid;border-color:#2a9d8f}.fslot.landing{outline:4px solid #ffe66d}
+.f-up{left:58%;top:4%}.f-down{left:58%;bottom:4%}.f-left{left:2%;top:30%}.f-right{right:2%;top:30%}
+.fgrip{fill:#2a9d8f;stroke:#fff;stroke-width:4;cursor:grab;filter:drop-shadow(0 2px 3px #0006)}
+.fadj{justify-content:center}
+@media (max-width:640px){.cboard{min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;padding:10px}.cpart{position:relative;left:auto!important;top:auto!important;width:auto;min-width:0;padding:5px}.cport{font-size:12px;min-height:30px}.cpart>b{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* 기술 실습 노트 */
