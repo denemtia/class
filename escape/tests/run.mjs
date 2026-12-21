@@ -1,5 +1,5 @@
 // 방탈출 자동 테스트: 세 테마를 화면 조작만으로 끝까지 풀어 본다 (잠금, 실패 장면, 이어하기 포함).
-// 기본은 도전 모드(계산 눈금·연동 다이얼·톱니까지 푼다). 연습 모드로 돌리려면 주소 끝에 #practice 를 붙인다.
+// 기본은 도전 모드(판단 문제·톱니까지 푼다). 연습 모드로 돌리려면 주소 끝에 #practice 를 붙인다.
 // 사용: 저장소 맨 위에서  python3 -m http.server 8765  를 켜 두고
 //       cd escape/tests && npm i playwright && npx playwright install chromium && node run.mjs
 //       (다른 주소: node run.mjs https://denemtia.github.io/class/escape/)
@@ -17,16 +17,15 @@ const SET = s => s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["�
 const box = p.locator("#ov-box"), msg = () => p.textContent("#ov-msg");
 const story = async () => { while (await p.locator("#story").isVisible()) await p.click("#st-next"); };
 const open = async i => { await p.click(`#chips [data-st="${i}"]`); };
-// 도전 모드 장치: 계산 문제 눈금(정답은 game.js의 adjust와 같다)과 마지막 장소의 맞물린 톱니
+// 도전 모드 장치: 판단 문제(정답은 game.js의 judge와 같다)와 마지막 장소의 맞물린 톱니
 const CH = !/#practice/.test(BASE);
-const SLIDE = {"sw:0": [9], "bench:0": [28], "garage:0": [54], "labx:0": [8, 4], "map:0": [60, 30], "belt:0": [3], "power:0": [4], "printer:0": [24], "village:1": [4, 1]};
+const PICK = {"sw:0": 1, "bench:0": 1, "garage:0": 2, "labx:0": 1, "map:0": 2, "belt:0": 1, "power:0": 2, "printer:0": 1, "village:1": 1, "board:0": 2, "desk:0": 0};
 async function challengeFill(st, k, s) {
   if (!CH) return;
-  let vals = SLIDE[st.id + ":" + k] || [];
-  if (["draw", "place"].includes(s.type)) vals = [s.model.flat().reduce((a, b) => a + b, 0)];
-  const n = await p.locator(".calibrate input[type=range]").count();
-  if (n !== vals.length + 0 && !st.final) throw `${st.id}:${k} 도전 모드 눈금 ${n}개, 테스트가 아는 정답 ${vals.length}개`;
-  if (vals.length) await p.evaluate(v => { const rs = [...document.querySelectorAll(".calibrate input[type=range]")]; v.forEach((x, i) => { rs[i].value = x; rs[i].oninput?.(); }); }, vals);
+  const ans = PICK[st.id + ":" + k], n = await p.locator(".judge").count();
+  if (n !== (ans === undefined ? 0 : 1)) throw `${st.id}:${k} 판단 문제 ${n}개, 테스트가 아는 정답 ${ans === undefined ? 0 : 1}개`;
+  if (n) { const wrong = (ans + 1) % 4; await p.locator(`.judge [data-pick="${wrong}"]`).click(); await p.click("#ov-ok"); if (!(await msg())) throw `${st.id}: 판단 오답에 안내 없음`;
+    await p.locator(`.judge [data-pick="${ans}"]`).click(); }
   if (st.final) for (let i = 0; i < 3; i++) for (let m = 0; m < 4 && !(await p.locator(".gear").nth(i).evaluate(e => e.classList.contains("aligned"))); m++) await p.locator(".gear").nth(i).click();
 }
 async function fill(s) {

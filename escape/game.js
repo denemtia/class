@@ -117,6 +117,28 @@ const ro = w => w + (jong(w) && jong(w) !== 8 ? "으로" : "로");
 const goals = () => T.stations.filter(s => !s.source);
 const solvedN = () => goals().filter(s => S.sol[s.id]).length;
 const usable = st => !st.needs || ((st.needs.flags || []).every(f => S.sol[f]) && (st.needs.items || []).every(i => S.inv.includes(i)));
+// ── 소리: ElevenLabs로 만든 효과음·이야기 음성·배경음 (audio/). 🔊 버튼으로 끄고 켠다 ──
+const VO_SPLIT = new Set(["horror-intro-2", "horror-outro-1", "love-intro-2", "love-outro-1"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
+let muted = localStorage.getItem("escape-mute") === "1", bgm = null, voice = [], voiceTimer = 0;
+const SFX = {}, BGM_VOL = .22;
+const sfx = n => { if (muted) return; const a = (SFX[n] ||= new Audio(`audio/sfx/${n}.mp3`)).cloneNode(); a.volume = .7; a.play().catch(() => {}); };
+const duck = on => bgm && (bgm.volume = on ? .07 : BGM_VOL);
+function music(theme) {
+  if (bgm?.dataset.theme === theme) { if (!muted && bgm.paused) bgm.play().catch(() => {}); return; }
+  bgm?.pause(); bgm = null; if (!theme) return;
+  bgm = Object.assign(new Audio(`audio/bgm/${theme}.mp3`), {loop: true, volume: BGM_VOL}); bgm.dataset.theme = theme;
+  if (!muted) bgm.play().catch(() => {});
+}
+function speak(key) {
+  clearTimeout(voiceTimer); voice.forEach(a => a.pause()); voice = []; duck(false);
+  if (!key || muted) return;
+  voice = (VO_SPLIT.has(key) ? [key + "a", key + "b"] : [key]).map(n => new Audio(`audio/vo/${n}.mp3`));
+  voice.forEach((a, i) => a.onended = () => voice[i + 1] ? voice[i + 1].play().catch(() => {}) : duck(false));
+  if (VO_FX[key]) sfx(VO_FX[key]);
+  duck(true); voiceTimer = setTimeout(() => voice[0]?.play().catch(() => duck(false)), VO_FX[key] ? 900 : 150);
+}
+// 새로 고침 뒤에는 브라우저가 자동 재생을 막으므로 첫 터치 때 배경음을 다시 튼다
+addEventListener("pointerdown", () => { if (bgm && bgm.paused && !muted) bgm.play().catch(() => {}); });
 const give = ids => (ids || []).forEach(id => S.inv.includes(id) || S.inv.push(id));
 // 물건 카드: 그림이나 이모지 + 이름
 const itemChip = id => { const it = T.items[id], b = el("button", "chip" + (it.img ? " pic" : ""), (it.img ? `<img src="${it.img}" alt="">` : `<i>${it.e || "📦"}</i> `) + `<span>${it.n}</span>`); b.type = "button"; b.dataset.item = id; return b; };
@@ -138,7 +160,7 @@ const W = {
         b.onclick = () => {
           if (held) S.inv = S.inv.filter(x => x !== id);
           else if (s.hold && s.items.filter(x => S.inv.includes(x)).length >= s.hold) return say(`한 번에 ${s.hold}개만 들 수 있어요. 들고 있는 것을 먼저 돌려놓으세요.`);
-          else S.inv.push(id);
+          else { S.inv.push(id); sfx("take"); }
           save(); say(held ? "" : `${josa(it.n, "을", "를")} 가방에 넣었다.`, true); draw();
         };
         c.append(b); list.append(c);
@@ -574,12 +596,13 @@ const W = {
 // ───────── 이야기 창 · 장면 창 ─────────
 function story(lines, then, last = "계속", cancel = false) {
   let i = 0; $("st-close").hidden = !cancel;
-  const show = () => { cinematic(lines,i); $("st-text").innerHTML = lines[i]; $("st-next").textContent = i < lines.length - 1 ? "다음 ▶" : last; };
-  $("st-next").onclick = () => { if (++i < lines.length) show(); else { $("story").hidden = true; then && then(); } };
+  const group = lines === T?.intro ? "intro" : lines === T?.outro ? "outro" : lines === T?.late ? "late" : "";
+  const show = () => { speak(group && `${S.theme}-${group}-${i}`); cinematic(lines,i); $("st-text").innerHTML = lines[i]; $("st-next").textContent = i < lines.length - 1 ? "다음 ▶" : last; };
+  $("st-next").onclick = () => { if (++i < lines.length) show(); else { speak(); $("story").hidden = true; then && then(); } };
   show(); $("story").hidden = false;
 }
 const notebook = () => `<div class="notes"><b>📒 수첩</b>${S.notes.length ? `<ul>${S.notes.map(n => `<li>${n}</li>`).join("")}</ul>` : "<p>아직 적힌 것이 없어요.</p>"}</div>`;
-const say = (t, ok) => { const m = $("ov-msg"); m.innerHTML = t; m.className = ok ? "ok" : "no"; if (!ok && t) { m.style.animation = "none"; m.offsetWidth; m.style.animation = ""; } };
+const say = (t, ok) => { const m = $("ov-msg"); m.innerHTML = t; m.className = ok ? "ok" : "no"; if (!ok && t) { sfx("bad"); m.style.animation = "none"; m.offsetWidth; m.style.animation = ""; } };
 const closeOv = () => { cleanup.forEach(f => f()); cleanup = []; $("ov").hidden = true; $("ov-box").innerHTML = ""; };
 
 // All controls below operate the existing puzzle buttons. No answers are kept in the UI.
@@ -738,53 +761,20 @@ function controls(st,k,s) {
   }
 
 
-  if(st.id==="sw"){
-    const fingers=new Map();
-    let width=0,start=0;
-    listen(box,"pointerdown",e=>{
-      if(!e.target.closest(".wireGap.full")||!shell.querySelector(".adjust"))return;
-      fingers.set(e.pointerId,e.clientX);
-      e.target.setPointerCapture(e.pointerId);
-      if(fingers.size===2){
-        width=Math.abs([...fingers.values()].reduce((a,b)=>a-b));
-        start=+shell.querySelector(".adjust input").value;
-      }
-    });
-    listen(box,"pointermove",e=>{
-      if(!fingers.has(e.pointerId))return;
-      fingers.set(e.pointerId,e.clientX);
-      if(fingers.size!==2)return;
-      blockClick=true;
-      const r=shell.querySelector(".adjust input");
-      r.value=start+Math.round((Math.abs([...fingers.values()].reduce((a,b)=>a-b))-width)/(q(".wireGap").clientWidth*.05));
-      r.oninput();
-    });
-    for(const type of ["pointerup","pointercancel"])listen(shell,type,e=>fingers.delete(e.pointerId));
+  // 도전 모드: 계산 대신 배운 내용을 상황에 적용하는 판단 문제
+  function judge(prompt,opts,ans,help){
+    const wrap=el("div","judge");let pick=-1;
+    opts.forEach((o,i)=>{const b=el("button","",o);b.type="button";b.dataset.pick=i;b.onclick=()=>{pick=i;wrap.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};wrap.append(b)});
+    extra.append(el("b","",prompt),wrap);
+    tests.push(()=>pick===ans?"":pick<0?"아래 보기 중 하나를 골라야 장치가 움직인다.":help);
   }
   const tests=[];
   const extra=el("section","calibrate");
   if(challenge)box.after(extra);
-  const dial=(label,min,max,initial,unit,change)=>{
-    const line=el("label","adjust"),caption=el("span","",label),value=el("output"),range=el("input");
-    Object.assign(range,{type:"range",min,max,value:initial});range.setAttribute("aria-label",label);
-    const read=()=>{value.textContent=range.value+unit;range.style.setProperty("--pos",100*(range.value-min)/(max-min)+"%");change?.(+range.value)};
-    line.append(caption,range,value);extra.append(line);range.oninput=read;read();return range;
-  };
-  function adjust(prompt,rows,valid,help){
-    extra.append(el("b","",prompt));
-    const ranges=rows.map(args=>dial(...args));
-    tests.push(()=>valid(...ranges.map(r=>+r.value))?"":help);
-  }
   if(st.id==="sw"){
     // The gap and the part are the real drop target and the removable mounted item.
     const slot=q(".rslot");slot.classList.add("wireGap");
     const track=el("div","wireTrack");box.prepend(track);
-    const ruler=el("div","measure");
-    for(let n=0;n<=11;n++){
-      const tick=el("span",n===2||n===9?"terminal":"",String(n));
-      tick.style.left=(22.5+n*5)+"%";ruler.append(tick);
-    }
-    if(challenge)q(".rslots").before(ruler);
     const refresh=()=>{
       const current=q(".rslot");current.classList.add("wireGap");
       const rod=current.querySelector("[data-item]");
@@ -792,16 +782,16 @@ function controls(st,k,s) {
     };
     const observer=new MutationObserver(refresh);observer.observe(q(".rslots"),{childList:true});refresh();
     cleanup.push(()=>observer.disconnect());
-    if(challenge)adjust("끊어진 전선의 두 끝이 눈금 2와 9에 걸려 있다. 막대가 양쪽 전선에 한 칸씩 걸쳐야 전기가 흐른다. 막대를 몇 칸까지 늘여야 할까?",[["막대 길이",3,12,4,"칸",n=>box.style.setProperty("--span",n*5+"%")]],n=>n===9,"전선 끝 사이 거리(9−2)에 양쪽으로 한 칸씩 걸칠 길이를 더해 보자.");
+    if(challenge)judge("선배 메모: “막대를 끝까지 잡아 늘인 다음, 끝을 망치로 두드려 납작하게 펴서 전선에 감아라.” 차례대로 쓰인 금속의 성질은?",["전성 → 연성","연성 → 전성","탄성 → 소성","열 전도성 → 전기 전도성"],1,"길게 늘어나는 성질과 얇게 펴지는 성질의 이름을 떠올려 보자. 어느 것을 먼저 했지?");
   }
   if(challenge){
-    if(st.id==="garage")adjust("터널 출구의 수소 충전소가 20분 뒤에 문을 닫는다. 터널 길이는 18 km. 흰 차의 정속 주행 속도를 몇 km/h로 맞춰야 딱 맞게 빠져나갈까?",[["속도",30,90,42," km/h"]],a=>a===54,"20분은 한 시간의 3분의 1이다. 1시간 동안 가는 거리로 바꿔 보자.");
-    if(st.id==="labx")adjust("물(H₂O)을 전기 분해하면 수소가 산소보다 두 배 많이 나온다(부피 2 대 1). 이번에 나온 기체가 모두 12 L라면, 수소 통과 산소 통에 각각 몇 L씩 담길까?",[["수소",1,11,6," L"],["산소",1,11,6," L"]],(a,b)=>a===2*b&&a+b===12,"수소 2몫 + 산소 1몫 = 3몫이다. 12 L를 3몫으로 나눠 보자.");
-    if(st.id==="map")adjust("밤이 되자 발전기 5기에서 모두 90 kW가 나온다. 등대가 있는 연구소는 마을보다 전기를 두 배 써야 구조 신호를 보낼 수 있다. 연구소와 마을에 각각 몇 kW를 보낼까?",[["연구소",10,90,40," kW"],["마을",10,90,50," kW"]],(a,b)=>a===2*b&&a+b===90,"연구소 2몫 + 마을 1몫 = 3몫. 90 kW를 3몫으로 나눠 보자.");
-    if(st.id==="belt")adjust("쌓인 가방 45개를 1분 안에 다 내보내야 하람이 가방까지 나온다. 벨트 한 줄은 4초마다 가방을 한 개씩 내보낸다. 벨트를 최소 몇 줄 돌려야 할까?",[["가동 줄",1,5,1,"줄"]],n=>n===3,"벨트 한 줄이 60초 동안 몇 개를 내보내는지부터 구해 보자.");
-    if(st.id==="bench"&&!k)adjust("고칠 합판은 32 cm인데, 정리함 양쪽 홈에 2 cm씩 끼워 넣는다. 합판을 붙이는 동안 잡아 줄 조임쇠를 홈 사이, 겉으로 보이는 폭에 맞추자.",[["조임쇠",20,36,24," cm"]],n=>n===28,"홈에 들어가 안 보이는 길이(양쪽 2 cm씩)를 판 길이에서 빼 보자.");
-    if(st.id==="power")adjust("루미: “비상 배터리에 48 Wh가 남았어. 신에너지 라인 3개가 각각 4 W씩 쓰면 몇 시간 버틸 수 있을까? 그 전에 꺼지도록 차단 예약을 걸어 줘.”",[["차단 예약",1,12,2,"시간"]],n=>n===4,"세 라인이 한 시간에 쓰는 전기(4 W × 3)로 48 Wh를 나눠 보자.");
-    if(st.id==="printer")adjust("도면의 블록 한 층은 실제로 2 mm다. 프린터는 플라스틱을 한 번에 0.25 mm씩 얇게 쌓는다. 이 부품을 다 쌓으려면 몇 겹이 필요할까?",[["적층",8,32,12,"층"]],n=>n===24,"가장 높은 기둥이 몇 층인지 도면에서 찾아 높이(mm)를 구하고, 1 mm에 네 겹이 든다는 것을 써 보자.");
+    if(st.id==="garage")judge("터널을 빠져나온 흰 차의 배기구에서 물방울만 똑똑 떨어진다. 이 차가 움직이는 원리는?",["휘발유를 태워 엔진의 피스톤을 움직인다","충전해 둔 배터리 전기로만 모터를 돌린다","수소와 산소를 반응시켜 만든 전기로 모터를 돌린다","엔진과 모터를 번갈아 쓴다"],2,"연료 전지에서 수소와 산소가 만나면 전기와 함께 무엇이 생기는지 떠올려 보자.");
+    if(st.id==="labx")judge("루미: “장치는 다 이었어. 그런데 만든 수소를 바로 쓰지 않고 저장 통에 모아 두는 까닭이 뭘까?”",["수소가 공기보다 무거워 날아가지 않아서","햇빛이 없는 밤에도 연료 전지로 전기를 만들 수 있어서","수소를 태운 불빛으로 등대를 밝히려고","산소와 섞어 두면 수소가 더 늘어나서"],1,"태양광 패널은 언제 전기를 못 만들지? 수소는 무엇을 대신 담아 두는 역할일까?");
+    if(st.id==="map")judge("루미: “밤이 되면 한 발전기가 멈춰. 그 발전기 몫만큼 낮에 연구소 배터리에 충전해 둬야 해.” 밤에 멈추는 발전기는?",["수력","지열","태양광","바이오"],2,"각 발전기가 무엇에서 에너지를 얻는지 떠올려 보자. 밤에 사라지는 것은?");
+    if(st.id==="belt")judge("하람이 가방 꼬리표: ‘자기 부상 열차’. 이 열차가 바퀴 없이 떠서 달릴 수 있는 까닭은?",["공기를 아래로 세게 뿜어서","자석이 서로 밀어내는 힘으로 차체를 띄워서","프로펠러가 양력을 만들어서","물에 뜨는 부력을 이용해서"],1,"이름 속 ‘자기’가 무엇을 뜻하는지 생각해 보자.");
+    if(st.id==="bench"&&!k)judge("선배 메모: “바닥판은 원목 말고 합판으로. 원목은 습기를 먹으면 휜다.” 합판이 원목보다 덜 휘는 까닭은?",["원목보다 훨씬 두꺼워서","얇은 판을 섬유 방향이 서로 직각이 되게 홀수 겹 붙여서","표면의 접착제가 물을 막아서","나무를 잘게 부숴 다시 굳혀서"],1,"합판 단면을 떠올려 보자. 겹마다 나뭇결 방향이 어떻게 놓여 있었지? (잘게 부숴 굳힌 것은 파티클 보드다.)");
+    if(st.id==="power")judge("루미: “배터리가 바닥나기 전에 재생 에너지 라인 하나만 남겨 줘. 날씨와 낮밤에 상관없이 늘 전기를 낼 수 있는 걸로.”",["태양광","풍력","지열","태양열"],2,"해가 지거나 바람이 멎어도 계속 있는 에너지는 땅속에 있다.");
+    if(st.id==="printer")judge("프린터 재료는 노즐에서 녹아 나왔다가 식으면 굳는다. 잘못 뽑은 부품을 다시 녹여 재료로 쓰려면 어떤 플라스틱이어야 할까?",["열경화성 플라스틱","열가소성 플라스틱","세라믹","탄소 섬유"],1,"열을 가하면 다시 부드러워지는 플라스틱과, 한 번 굳으면 다시 녹지 않는 플라스틱의 이름을 구분해 보자.");
   }
   // Coupled shafts on the final mechanisms. Rotating a shaft also turns its neighbour.
   if(challenge&&st.final){
@@ -831,9 +821,10 @@ function controls(st,k,s) {
   }
   if(challenge&&["draw","place"].includes(s.type)){
     const total=s.model.flat().reduce((a,b)=>a+b,0);
-    adjust("이 모양을 나무 블록으로 다시 만들려면 블록이 몇 개 필요할까? 모형을 돌려 보며 가려진 아래층까지 세어 재료 계수기를 맞추자.",[["블록",1,48,1,"개"]],n=>n===total,"위에서 본 칸마다 몇 층인지 세어 모두 더해 보자.");
+    if(st.id==="board")judge("도면을 완성하고 보니 모형 뒤쪽에 앞에서는 보이지 않는 홈이 있다. 정면도에 이 홈을 나타낼 선은?",["굵은 실선 (외형선)","가는 실선 (치수선)","파선 (숨은선)","가는 1점 쇄선 (중심선)"],2,"보이지 않는 부분을 나타내는 선의 이름을 떠올려 보자.");
+    else judge("제3각법으로 놓은 도면에서, 평면도는 정면도와 어떤 관계로 그려야 할까?",["정면도 바로 위에, 가로 길이를 정면도와 같게","정면도 바로 아래에, 세로 길이를 정면도와 같게","정면도 왼쪽에, 높이를 정면도와 같게","어디든 축척만 맞으면 된다"],0,"제3각법은 본 쪽에 그대로 놓는다. 위에서 본 그림은 어디에 오고, 정면도와 어떤 길이를 함께 쓰지?");
   }
-  if(challenge&&st.id==="village"&&k===1)adjust("물통을 다 만들기 전에 계산해 보자. 이 집은 하루에 물 40 L가 필요하다. 지금처럼 10 L 물통을 들고 다니면 하루에 몇 번, 40 L가 들어가는 굴리는 물통이면 몇 번 펌프에 다녀와야 할까?",[["들고 다닐 때",1,8,1,"번"],["굴릴 때",1,8,3,"번"]],(a,b)=>a===4&&b===1,"하루에 필요한 물의 양을 한 번에 옮기는 양으로 나눠 보세요.");
+  if(challenge&&st.id==="village"&&k===1)judge("물통을 만들기 전에. 옆 마을은 전기 정수기를 기부받았는데 석 달 만에 멈춰 버렸다. 가장 큰 까닭은?",["정수기 성능이 낮아서","전기가 자주 끊기고, 고칠 기술자와 부품이 없어서","마을 물이 너무 깨끗해서","주민이 너무 적어서"],1,"마을 게시판에 적힌 형편 세 가지를 다시 읽어 보자. 적정 기술은 그 지역의 형편에 맞아야 한다.");
 
 
   cleanup.push(()=>{clear();scope.abort();guide.remove();facts.before(clue);facts.remove();extra.remove();delete shell.dataset.type;delete shell.dataset.device;box.style.removeProperty("--span")});
@@ -865,7 +856,7 @@ function openStation(i) {
     const warning=interlock(); if(warning)return say(warning);
     const k = S.prog[st.id] || 0, s = st.steps[k], r = check();
     if (r !== true) return say(r);
-    closeOv();
+    closeOv(); sfx(k + 1 < st.steps.length ? "ok" : "unlock");
     if (k + 1 < st.steps.length) { S.prog[st.id] = k + 1; save(); labels(); return story([`✨ ${s.ok || "됐다!"}`], () => objective()===i ? openStation(i) : labels()); }
     // 풀고 나면 이 장소에서 쓴 물건과, 이 장소의 함정으로만 쓰이던 물건(이제 쓸모없음)은 가방에서 뺀다
     const traps = st.steps.flatMap(x => Object.keys(x.fail || {})).filter(id => !T.stations.some(o => !S.sol[o.id] && o !== st && o.steps.some(x => x.slots?.some(sl => sl.want === id) || (x.fail && id in x.fail))));
@@ -881,7 +872,7 @@ function openStation(i) {
 }
 
 function finish() {
-  S.done = elapsed(); save();
+  S.done = elapsed(); save(); sfx("win");
   story(T.late && S.done > LIMIT ? T.late : T.outro, () => {
     $("end-title").textContent = `${T.emoji} ${T.title} — 탈출 성공!`;
     $("end-time").innerHTML = `걸린 시간 <b>${mmss(S.done)}</b>${S.done > LIMIT ? " (20분 초과)" : ""} · 힌트 ${S.hints || 0}번`;
@@ -1214,20 +1205,21 @@ function chips() {
 // ───────── 화면 전환 ─────────
 function screen(name) { for (const s of ["join", "pick", "game", "end"]) $(s).hidden = s !== name; }
 function play() {
-  T = THEMES[S.theme]; screen("game");
+  T = THEMES[S.theme]; screen("game"); music(S.theme);
   if (T.stations.some(st => st.final && S.sol[st.id])) return finish();   // 마지막 문을 열고 엔딩 전에 창을 닫았던 경우
   $("hud-title").textContent = `${T.emoji} ${T.title}`;
   buildRoom(); if (!R3) labels();
 }
 function pick() {
   if (R3) { R3.stop(); R3 = null; }
+  music(null);
   $("practice").checked=!challenge;
   $("practice").onchange=()=>{challenge=!$("practice").checked; history.replaceState(null,"",location.pathname+location.search+(challenge?"":"#practice"))};
   screen("pick"); $("who").textContent = `${S.no}번 ${S.name}`;
   $("cards").innerHTML = "";
   for (const [key, t] of Object.entries(THEMES)) {
     const b = el("button", "tcard", `<span>${t.emoji}</span><b>${t.title}</b><small>${t.tag}</small><em>${t.unit}</em>`); b.type = "button"; b.dataset.theme = key; b.prepend(still(t.look.fx,0));
-    b.onclick = () => { Object.assign(S, {theme: key, sol: {}, prog: {}, inv: [], notes: [], at: "", t0: 0, pen: 0, hints: 0, done: 0, calm: false}); T = THEMES[key]; save(); story(T.intro, () => { S.t0 = Date.now(); save(); play(); }, "시작!"); };
+    b.onclick = () => { Object.assign(S, {theme: key, sol: {}, prog: {}, inv: [], notes: [], at: "", t0: 0, pen: 0, hints: 0, done: 0, calm: false}); T = THEMES[key]; save(); music(key); story(T.intro, () => { S.t0 = Date.now(); save(); play(); }, "시작!"); };
     $("cards").append(b);
   }
 }
@@ -1239,7 +1231,10 @@ $("join-form").onsubmit = e => {
 };
 $("again").onclick = () => { S = {room, no: S.no, name: S.name}; save(); pick(); };
 $("quit").onclick = () => story(["테마 고르기 화면으로 나갈까요?<br>지금 테마의 진행 상황은 사라져요."], () => { S = {room, no: S.no, name: S.name}; save(); pick(); }, "나가기", true);
-$("st-close").onclick = () => $("story").hidden = true;
+const sndLabel = () => { $("snd").textContent = muted ? "🔇 소리" : "🔊 소리"; $("snd").ariaPressed = String(!muted); };
+$("snd").onclick = () => { muted = !muted; localStorage.setItem("escape-mute", muted ? "1" : "0"); sndLabel(); if (muted) { speak(); bgm?.pause(); } else bgm?.play().catch(() => {}); };
+sndLabel();
+$("st-close").onclick = () => { speak(); $("story").hidden = true; };
 $("note").onclick = () => story([notebook()], null, "닫기");
 $("bag").onclick = () => story([bagHtml()], null, "닫기");
 setInterval(() => {
