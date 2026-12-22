@@ -115,8 +115,8 @@ export const G3B = {
     }};
   }},
 
-  // 🪂 귀환 캡슐: 알맞은 높이에서 낙하산, 바다 착수 지점으로
-  chute: {name: "귀환 캡슐 착수", icon: "🪂", view: "3D", bg: "sea", how: "캡슐이 떨어져요! <b>◀ ▶</b>로 바다의 <b>착수 지점(🎯)</b> 위로 움직이고, 높이 계기가 <b>초록색일 때 🪂 낙하산</b>을 펴요. 너무 빨리 펴면 바람에 밀리고, 늦으면 쿵!", start(c) {
+  // ☂️ 귀환 캡슐: 알맞은 높이에서 낙하산, 바다 착수 지점으로
+  chute: {name: "귀환 캡슐 착수", icon: "☂️", view: "3D", bg: "sea", how: "캡슐이 떨어져요! <b>◀ ▶</b>로 바다의 <b>착수 지점(🎯)</b> 위로 움직이고, 높이 계기가 <b>초록색일 때 ☂️ 낙하산</b>을 펴요. 너무 빨리 펴면 바람에 밀리고, 늦으면 쿵!", start(c) {
     const {T, scene, camera} = c; M.sky(T, scene, "#4fa8ff", "#d8eeff", [30, 160]);
     for (let i = 0; i < 16; i++) { const cl = M.cloud(T, 2 + Math.random() * 2); cl.position.set((Math.random() - .5) * 60, 15 + Math.random() * 50, -10 - Math.random() * 30); scene.add(cl); }
     const sea = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({color: 0x1b6fc2})); sea.rotation.x = -Math.PI / 2; scene.add(sea);
@@ -126,14 +126,14 @@ export const G3B = {
     let x, y, vy, open, tx, mv = 0, state; sea.material.flatShading = true;
     const reset = () => { x = (Math.random() - .5) * 10; y = 60; vy = -14; open = false; tx = (Math.random() - .5) * 14; state = 0; tgt.position.x = tx; boat.position.set(tx + 7, 0, -4); buoys.forEach((b, i) => b.position.set(tx + Math.cos(i * 1.57) * 2.6, .1, Math.sin(i * 1.57) * 2.6)); };
     reset();
-    const btns = pad(c, [["-1", "◀"], ["chute", "🪂"], ["1", "▶"]]);
+    const btns = pad(c, [["-1", "◀"], ["chute", "☂️"], ["1", "▶"]]);
     btns.forEach(b => { b.onpointerdown = e => { e.stopPropagation(); const k = b.dataset.k; if (k === "chute") { if (!open) { open = true; if (y > 30) { c.toast("너무 일찍 폈다! 바람에 밀린다", false); mv = (Math.random() - .5) * 6; } } } else mv = +k * 5; }; b.onpointerup = () => { if (b.dataset.k !== "chute") mv = 0; }; });
     return {update(dt) {
       if (state) { state -= dt; if (state <= 0) reset(); return; }
       vy = open ? Math.max(vy + 30 * dt, -3) : vy - 6 * dt; y += vy * dt; x += mv * dt;
       cap.position.set(x, y, 0); chute.visible = open; chute.position.set(x, y + 3, 0); chute.scale.setScalar(open ? Math.min(1, chute.scale.x + dt * 3) : .1);
       camera.position.set(x * .6, y + 6, 10); camera.lookAt(x, y - 4, 0);
-      const zone = y < 30 && y > 8; c.banner(open ? "🪂 천천히 내려가는 중…" : zone ? "🟢 지금 낙하산!" : y >= 30 ? "⬇ 높이가 아직 높아요" : "🔴 너무 낮아요!");
+      const zone = y < 30 && y > 8; c.banner(open ? "☂️ 천천히 내려가는 중…" : zone ? "🟢 지금 낙하산!" : y >= 30 ? "⬇ 높이가 아직 높아요" : "🔴 너무 낮아요!");
       if (y <= .6) { const dx = Math.abs(x - tx), soft = open; const pts = (soft ? 60 : 0) + (dx < 2.2 ? 60 : dx < 5 ? 25 : 0); c.add(pts); c.toast(soft ? (dx < 2.2 ? "🎯 정확한 착수!" : "🌊 착수 성공") : "💥 쿵! 낙하산이 늦었다", soft); state = 1.2; }
     }};
   }},
