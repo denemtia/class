@@ -1,4 +1,4 @@
-// 테크 파티 2D 미니게임. 각 게임: {name, icon, view, how, start(ctx)} → {update(dt, t), stop()}
+// 기술 파티 2D 미니게임. 각 게임: {name, icon, view, how, start(ctx)} → {update(dt, t), stop()}
 // ctx: g(2D 캔버스), W(), H(), ui(위에 겹치는 div), add(점수), toast(글, 좋음?), on(대상, 이벤트, 함수), ava
 import {avatar, roundRect, COLORS} from "./core.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, HIST, MORSE} from "./qs.js";

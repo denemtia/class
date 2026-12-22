@@ -1,4 +1,4 @@
-// 테크 파티 1인칭 3D 미니게임 2차
+// 기술 파티 1인칭 3D 미니게임 2차
 import {label} from "./games3d.js";
 import {pick, shuffle, VEH, VCAT, COMM, OX, MCQ} from "./qs.js";
 import * as M from "./models.js";

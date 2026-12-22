@@ -11,6 +11,16 @@ const kids = [];
 for (let i = 1; i <= 4; i++) { const p = await (await b.newContext({viewport: i % 2 ? {width: 820, height: 1180} : {width: 1024, height: 768}, hasTouch: true})).newPage(); watch(p, "kid" + i);
   await p.goto(BASE + "?room=" + code + "#test"); await p.fill("#j-no", String(i)); await p.fill("#j-name", "학생" + i); await p.click(`#colors [data-c="${i}"]`); await p.click("#join-form .big"); kids.push(p); }
 await host.waitForFunction(() => +document.getElementById("cnt").textContent >= 4, null, {timeout: 20000}); console.log("lobby ok");
+// 학생 관리: 딴짓 감시 · 이름 바꾸기 · 내보내기(다시 들어오기)
+const vis = (k, h) => k.evaluate(h => { Object.defineProperty(document, "hidden", {get: () => h, configurable: true}); document.dispatchEvent(new Event("visibilitychange")); }, h);
+await vis(kids[1], true); await host.waitForFunction(() => /다른 화면 1명/.test(document.getElementById("info").textContent), null, {timeout: 10000}); await vis(kids[1], false);
+await host.waitForFunction(() => !/다른 화면/.test(document.getElementById("info").textContent), null, {timeout: 10000}); console.log("away ok");
+await host.click("#b-mng"); host.once("dialog", d => d.accept("별명3"));
+await host.locator(".mrow", {hasText: "학생3"}).locator("[data-ren]").click(); await kids[2].waitForFunction(() => /별명3/.test(document.getElementById("lb-name").textContent), null, {timeout: 10000}); console.log("rename ok");
+host.once("dialog", d => d.accept()); await host.locator(".mrow", {hasText: "학생4"}).locator("[data-kick]").click();
+await kids[3].waitForSelector("#join:not([hidden])", {timeout: 10000}); await host.waitForFunction(() => document.querySelectorAll(".mrow").length === 3, null, {timeout: 10000}); console.log("kick ok");
+await kids[3].fill("#j-name", "학생4"); await kids[3].click("#join-form .big"); await host.waitForFunction(() => document.querySelectorAll(".mrow").length === 4, null, {timeout: 10000}); console.log("rejoin ok");
+await host.click("#mng-x");
 if (ONLY) await host.evaluate(list => { window.__only = list.split(","); }, ONLY);
 await host.click("#b-start");
 const seen = new Set(), t0 = Date.now();

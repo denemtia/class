@@ -1,4 +1,4 @@
-// 테크 파티 3D 모델 (기본 도형을 조합한 로우폴리). 게임마다 새 장면을 쓰므로 공유 캐시 없음.
+// 기술 파티 3D 모델 (기본 도형을 조합한 로우폴리). 게임마다 새 장면을 쓰므로 공유 캐시 없음.
 const L = (T, c, o = {}) => new T.MeshLambertMaterial({color: c, flatShading: true, ...o});
 const B = (T, w, h, d, c) => new T.Mesh(new T.BoxGeometry(w, h, d), L(T, c));
 const at = (m, x, y, z) => (m.position.set(x, y, z), m);

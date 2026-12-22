@@ -1,6 +1,7 @@
-// 테크 파티 — 학생 화면. 선생님 화면이 정한 5게임을 같은 시간표로 진행한다(준비 5초 · 설명 15초 · 게임 90초 · 결과 10초).
+// 기술 파티 — 학생 화면. 선생님 화면이 정한 5게임을 같은 시간표로 진행한다(준비 3초 · 설명 8초 · 게임 45초 · 결과 5초).
+// 선생님은 자기 기록의 ctl[uid]로 이름 바꾸기(n)·내보내기(k: 시각)를 보낸다. 학생은 다른 화면으로 가면 away를 올린다.
 import {COLORS, HATS, avatar, avatarURL, connect, sfx} from "./core.js";
-import {GAMES, TL, CYCLE} from "./party.js";
+import {GAMES, TL, CYCLE, makePlan} from "./party.js";
 const $ = id => document.getElementById(id);
 const room = typeof ROOM === "string" ? ROOM : "";
 const KEY = "party-" + (room || "solo");
@@ -9,19 +10,29 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const show = id => document.querySelectorAll(".scr").forEach(e => e.hidden = e.id !== id);
 
 // ── 연결 ──
-let net = null, host = null, lastPut = 0, putT = 0, cur = 0;
+let net = null, host = null, roomV = {}, lastRp = 0, lastKey = "", lastPut = 0, putT = 0, cur = 0;
 const now = () => net ? net.now() : Date.now();
 function put(force) {
   if (!net || !S.name) return;
-  const go = () => { lastPut = Date.now(); net.db.update(net.me, {no: S.no, name: S.name, ava: S.ava || {}, party: 1, gs: S.gs || {}, cur, gi: S.gi ?? -1, on: true, seen: net.db.serverTimestamp()}).then(() => net.db.onDisconnect(net.me).update({on: false})).catch(() => {}); };
+  const go = () => { lastPut = Date.now(); net.db.update(net.me, {no: S.no, name: S.name, ava: S.ava || {}, party: 1, gs: S.gs || {}, cur, gi: S.gi ?? -1, on: true, away: !!document.hidden, awayN: S.awayN || 0, rj: S.rj || 0, seen: net.db.serverTimestamp()}).then(() => net.db.onDisconnect(net.me).update({on: false})).catch(() => {}); };
   clearTimeout(putT); if (force || Date.now() - lastPut > 1000) go(); else putT = setTimeout(go, 1000);
 }
 async function startNet() {
   if (!room || typeof fb !== "function") return;
   try { net = await connect(room); put(true); $("net").textContent = "📡 연결됨";
-    net.db.onValue(net.all, s => { const v = s.val() || {}; host = Object.values(v).filter(x => x && x.host && x.party).sort((a, b) => (b.seen || 0) - (a.seen || 0))[0] || null; });
+    net.db.onValue(net.all, s => { const v = s.val() || {}; roomV = v; host = Object.values(v).filter(x => x && x.host && x.party).sort((a, b) => (b.seen || 0) - (a.seen || 0))[0] || null; control(); });
   } catch { $("net").textContent = "⚠ 연결 안 됨"; }
 }
+
+// 선생님 지시 따르기
+function control() {
+  const c = host && host.ctl && net && host.ctl[net.uid]; if (!c || !S.name) return;
+  if (c.k && c.k > (S.rj || 0)) { if (stopGame) stopGame(); S.rj = c.k; S.name = ""; S.gs = {}; solo = null; save(); net.db.update(net.me, {name: "", party: 0, rj: c.k}).catch(() => {}); joinScreen(); $("j-msg").textContent = "선생님이 내보냈어요. 다시 들어오려면 선생님께 말씀드려요."; return; }
+  if (c.n && c.n !== S.name) { S.name = c.n.slice(0, 12); save(); put(true); if (!$("lobby").hidden) $("lb-name").textContent = `${S.no}번 ${S.name}`; }
+}
+// 다른 화면으로 가면 선생님 화면에 알림
+let awayAt = 0;
+document.addEventListener("visibilitychange", () => { if (!S.name) return; if (document.hidden) { awayAt = Date.now(); S.awayN = (S.awayN || 0) + 1; } save(); put(true); });
 
 // ── 가입 ──
 function joinScreen() {
@@ -29,26 +40,28 @@ function joinScreen() {
   const pv = $("ava-pv"), draw = () => { const g = pv.getContext("2d"); g.clearRect(0, 0, 160, 160); avatar(g, 80, 92, 110, S.ava); };
   $("colors").innerHTML = COLORS.map((c, i) => `<button type="button" style="background:${c}" data-c="${i}"></button>`).join("");
   $("hats").innerHTML = HATS.map((h, i) => `<button type="button" data-h="${i}">${h || "✖"}</button>`).join("");
-  $("colors").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { S.ava.c = +b.dataset.c; draw(); } };
-  $("hats").onclick = e => { const b = e.target.closest("[data-h]"); if (b) { S.ava.h = +b.dataset.h; draw(); } };
-  $("j-no").value = S.no || ""; $("j-name").value = S.name || ""; draw();
+  const mark = () => { $("colors").querySelectorAll("[data-c]").forEach(b => b.classList.toggle("on", +b.dataset.c === S.ava.c)); $("hats").querySelectorAll("[data-h]").forEach(b => b.classList.toggle("on", +b.dataset.h === (S.ava.h || 0))); };
+  $("colors").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { S.ava.c = +b.dataset.c; draw(); mark(); } };
+  $("hats").onclick = e => { const b = e.target.closest("[data-h]"); if (b) { S.ava.h = +b.dataset.h; draw(); mark(); } };
+  $("j-no").value = S.no || ""; $("j-name").value = S.name || ""; draw(); mark();
   $("join-form").onsubmit = e => { e.preventDefault(); const no = +$("j-no").value, name = $("j-name").value.trim().slice(0, 12);
-    if (!no || !name) return void ($("j-msg").textContent = "번호와 이름을 적어 주세요."); S.no = no; S.name = name; save(); startNet(); lobby(); };
+    if (!no || !name) return void ($("j-msg").textContent = "번호와 이름을 적어 주세요."); S.no = no; S.name = name; save(); if (net) put(true); else startNet(); lobby(); };
 }
 function lobby() {
   show("lobby"); $("lb-ava").src = avatarURL(S.ava, 128); $("lb-name").textContent = `${S.no}번 ${S.name}`;
-  $("lb-solo").hidden = !!room; $("lb-wait").hidden = !room;
-  $("lb-solo").onclick = () => { const f = new URLSearchParams(location.search).get("g"); solo = {plan: f && GAMES[f] ? [f] : Object.keys(GAMES).sort(() => Math.random() - .5).slice(0, 5), t0: Date.now() + 500}; S.gs = {}; save(); };
+  $("lb-solo").hidden = !!room; $("lb-wait").hidden = !room; $("lb-prac").hidden = $("lb-prac-note").hidden = !room;
+  $("lb-prac").onclick = () => { if (running !== -1 || plan()) return; const ids = Object.keys(GAMES); prac = true; play(-1, ids[Math.floor(Math.random() * ids.length)], now() + TL.play * 1000); };
+  $("lb-solo").onclick = () => { const f = new URLSearchParams(location.search).get("g"); solo = {plan: f && GAMES[f] ? [f] : makePlan(), t0: Date.now() + 500}; S.gs = {}; save(); };
 }
 
 // ── 시간표 따라가기 ──
-let solo = null, running = -1, stopGame = null;
+let solo = null, running = -1, stopGame = null, prac = false;
 const plan = () => solo || (host && host.phase === "party" ? host : null);
 setInterval(tick, 200);
 function tick() {
   if (!S.name || !$("join").hidden) return;
   if (host && host.phase === "lobby" && running < 0 && $("lobby").hidden && !solo) { S.gs = {}; save(); lobby(); }
-  const P = plan(); if (!P) return;
+  const P = plan(); if (prac) { if (P && stopGame) stopGame(); else return; } if (!P) return;
   const el = (now() - P.t0) / 1000, i = Math.floor(el / CYCLE), sub = el - i * CYCLE;
   if (el < 0) return countdown(-el);
   if (i >= P.plan.length || (host && host.phase === "end")) return end(P);
@@ -69,27 +82,30 @@ function how(i, G, left) { if ($("card").dataset.k === "h" + i) return void ($("
 function result(i, G, left) { const k = "x" + i; if ($("res").dataset.k === k) return void ($("rs-left").textContent = Math.ceil(left)); show("res"); $("res").dataset.k = k;
   $("rs-icon").textContent = G.icon; $("rs-score").textContent = (S.gs || {})[i] ?? 0; const tot = host && host.tot && net ? host.tot[net.uid] || 0 : null; $("rs-tot").textContent = tot == null ? "" : `누적 ⭐ ${tot}점`; $("rs-left").textContent = Math.ceil(left); sfx("win"); }
 function end(P) { if (!$("end").hidden) return; show("end"); const tot = host && host.tot && net ? host.tot[net.uid] || 0 : Object.values(S.gs || {}).reduce((a, b) => a + b, 0);
-  $("en-score").textContent = tot; const win = host && net && host.winner === net.uid; $("en-title").textContent = win ? "👑 우승! 오늘의 1등!" : "🎉 테크 파티 끝!"; if (win) sfx("win"); solo = null; }
+  $("en-score").textContent = tot; const win = host && net && host.winner === net.uid; $("en-title").textContent = win ? "👑 우승! 오늘의 1등!" : "🎉 기술 파티 끝!"; if (win) sfx("win"); solo = null; }
 
 // ── 미니게임 실행기 ──
 let three = null;
 async function getThree() {
   if (three) return three;
   const T = await import("../escape/vendor/three.module.min.js");
-  const renderer = new T.WebGLRenderer({canvas: $("cv3"), antialias: true}); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const renderer = new T.WebGLRenderer({canvas: $("cv3"), antialias: true}); renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1)); // ponytail: 학교 패드 성능 때문에 해상도를 낮게 고정
   return three = {T, renderer};
 }
 async function play(i, gid, endAt) {
-  running = i; cur = 0; const G = GAMES[gid]; show("game");
+  running = i; cur = 0; const G = GAMES[gid]; show("game"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
   const ui = $("gui"), cv = $("cv"), cv3 = $("cv3"), g = cv.getContext("2d"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let toastT = 0;
   const ctx = {g, ui, ava: S.ava, W: () => innerWidth, H: () => innerHeight,
-    add: n => { cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
+    add: n => { cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
     toast: (t, good) => { const e = $("toast"); e.textContent = t; e.className = good ? "good" : "bad"; clearTimeout(toastT); toastT = setTimeout(() => e.textContent = "", 1300); },
-    banner: t => $("banner").textContent = t,
+    banner: t => $("banner").textContent = t, now,
+    // 실시간 게임용: 같은 게임 중인 친구들 / 내 위치 보내기(0.4초마다)
+    peers: () => net && !prac && !solo ? Object.entries(roomV).filter(([u, v]) => u !== net.uid && v && v.party && !v.host && v.name && v.gi === i).map(([uid, v]) => ({uid, name: v.name, ava: v.ava, rp: v.rp})) : [],
+    send: rp => { const key = JSON.stringify({...rp, t: 0}); if (!net || prac || solo || Date.now() - lastRp < (key === lastKey && !rp.d ? 1500 : 700)) return; lastRp = Date.now(); lastKey = key; net.db.update(net.me, {rp, gi: i}).catch(() => {}); },
     on: (o, ev, fn) => { o.addEventListener(ev, fn); offs.push(() => o.removeEventListener(ev, fn)); }};
   const is3 = G.view === "3D"; cv.hidden = is3; cv3.hidden = !is3;
-  const fit = () => { const r = Math.min(1.5, devicePixelRatio || 1); cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (three) { three.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
+  const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1); cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (three) { three.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
   if (is3) { const {T, renderer} = await getThree(); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
   fit(); ctx.on(window, "resize", fit);
   let game; try { game = G.start(ctx); } catch (e) { console.error(e); }
@@ -101,11 +117,18 @@ async function play(i, gid, endAt) {
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
   stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
     if (is3) { ctx.scene.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); }
-    S.gs = {...(S.gs || {}), [i]: cur}; save(); put(true); running = -1; stopGame = null; };
+    running = -1; stopGame = null; $("pexit").hidden = $("ptag").hidden = true;
+    if (prac) { prac = false; cur = 0; if (!plan()) lobby(); return; }
+    S.gs = {...(S.gs || {}), [i]: cur}; save(); put(true); };
   $("hud").textContent = "⭐ 0"; raf = requestAnimationFrame(frame);
+  const mates = () => { if (done) return; const el = $("mates"); if (prac || solo || !net) { el.innerHTML = ""; return; }
+    const all = Object.entries(roomV).filter(([u, v]) => v && v.party && !v.host && v.name && v.gi === i).map(([u, v]) => ({u, n: v.name, s: u === net.uid ? cur : v.cur || 0, away: v.away})).sort((a, b) => b.s - a.s), me = all.findIndex(a => a.u === net.uid);
+    el.innerHTML = `<b>${me + 1}등/${all.length}</b>` + all.slice(0, 5).map((a, k) => `<span class="${a.u === net.uid ? "me" : ""}">${k + 1}.${a.n.slice(0, 4)} ${a.s}</span>`).join(""); setTimeout(mates, 1000); };
+  mates();
 }
 
 // 시작
+$("pexit").onclick = () => stopGame && stopGame();
 $("net").textContent = room ? "연결 중…" : "혼자 연습";
 if (!S.name) joinScreen(); else { startNet(); lobby(); }
 $("again").onclick = () => { if (confirm("이름·캐릭터를 다시 정할까요?")) { S = {}; save(); location.reload(); } };
