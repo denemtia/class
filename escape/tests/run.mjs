@@ -9,6 +9,7 @@ const {THEMES} = await import("../themes.js");
 // game.js의 views()와 따로 적은 검산용 투상
 function views(h) { const N = 4, mk = () => Array.from({length: N}, () => Array(N).fill(0)), f = mk(), t = mk(), r = mk();
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) for (let y = 0; y < h[z][x]; y++) { t[z][x] = 1; f[N - 1 - y][x] = 1; r[N - 1 - y][N - 1 - z] = 1; } return {f, t, r}; }
+process.on("unhandledRejection", async e => { try { await p.screenshot({path: "/tmp/fail.jpg", quality: 60}); } catch {} console.error("FAIL", e); process.exit(1); });
 const b = await chromium.launch({executablePath: process.env.CHROME || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"]});
 const p = await b.newPage({viewport: {width: 1180, height: 820}});
 const errs = []; p.on("pageerror", e => errs.push(String(e))); p.on("console", m => m.type() === "error" && !/Failed to load resource|net::|gstatic|googleapis|FIREBASE/.test(m.text()) && errs.push(m.text()));
@@ -66,20 +67,37 @@ async function fill(s) {
     await p.click("#ov-ok"); if (!/제1각법/.test(await msg())) throw "alt msg missing"; await box.locator(`[data-slot="d"] [data-card="t"]`).click(); await box.locator(`[data-slot="u"]`).click(); }
   if (s.type === "turn") for (let n = 0; n < s.target / 30; n++) await box.locator('[data-rot="30"]').click();
   if (s.type === "connect") { const socks = Object.entries(s.parts).filter(([, q]) => q.need);
-    { const [id0] = socks[0], other = socks[1][1].need; await box.locator(`.ctray [data-item="${other}"]`).click(); await box.locator(`[data-sock="${id0}"]`).click(); if (!/맞지 않는다/.test(await msg())) throw "잘못 끼운 부품 안내 없음"; }
+    if (socks.length > 1) { const [id0] = socks[0], other = socks[1][1].need; await box.locator(`.ctray [data-item="${other}"]`).click(); await box.locator(`[data-sock="${id0}"]`).click(); if (!/맞지 않는다/.test(await msg())) throw "잘못 끼운 부품 안내 없음"; }
     for (const [id, q] of socks) { await box.locator(`.ctray [data-item="${q.need}"]`).click(); await box.locator(`[data-sock="${id}"]`).click(); } }
   if (s.type === "connect") for (const [a, c] of s.links) { await box.locator(`[data-port="${a}"]`).click(); await box.locator(`[data-port="${c}"]`).click(); }
   if (s.type === "grid") { const cells = s.map.join(""); for (const [id, kind] of Object.entries(s.need)) { await box.locator(`.tray2 [data-item="${id}"]`).click(); await box.locator(`[data-slot="${cells.indexOf(kind)}"]`).click(); } }
   if (s.type === "forces") { for (let i = 0; i < s.slots.length; i++) { await box.locator(`.tray2 [data-item="${s.slots[i].want}"]`).click(); await box.locator(`[data-slot="${i}"]`).click(); }
-    if (CH) { for (let n = 4; n < s.load; n++) await box.locator('[data-adj="up+"]').click(); for (let n = 6; n > s.wind; n--) await box.locator('[data-adj="right-"]').click(); } }
+    if (CH) { for (let n = 4; n !== s.load; n += n < s.load ? 1 : -1) await box.locator(`[data-adj="up${n < s.load ? "+" : "-"}"]`).click(); for (let n = 6; n !== s.wind; n += n < s.wind ? 1 : -1) await box.locator(`[data-adj="right${n < s.wind ? "+" : "-"}"]`).click(); } }
+  if (s.type === "wheels") for (const k of s.ans) await box.locator(`[data-wh="${k}"]`).click();
+  if (s.type === "balance") for (const [id, pos] of Object.entries(s.sol)) { await box.locator(`[data-crate="${id}"]`).click(); await box.locator(`[data-bs="${pos}"]`).click(); }
+  if (s.type === "segment") { const SEG = {0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg"}; for (const [d, c] of [...s.ans].entries()) for (const k of SEG[c]) await box.locator(`[data-seg="${d}-${k}"]`).click(); }
+  if (s.type === "maze") { await box.locator('[data-mv="U"]').click(); await p.click("#ov-ok"); if (!/부딪|밖|닿지|휘말/.test(await msg())) throw "maze crash msg: " + await msg(); for (const k of s.sol) await box.locator(`[data-mv="${k}"]`).click(); }
+  if (s.type === "thrust") for (const k of s.sol) await box.locator(`[data-th="${k}"]`).click();
+  if (s.type === "cipher") for (const ch of s.ans) await box.locator(`[data-ck="${ch}"]`).click();
+  if (s.type === "logic") for (const [i, j] of s.ans.entries()) await box.locator(`[data-lg="${i}-${j}"]`).click();
+  if (s.type === "track") for (const [n, d] of Object.entries(s.sol)) if (d === "R") await box.locator(`[data-tk="${n}"]`).click();
+  if (s.type === "gear") { await box.locator('[data-gj="0"]').click(); await p.click("#ov-ok"); if (!/뒤로/.test(await msg())) throw "gear back msg"; await box.locator('[data-gj="1"]').click(); await box.locator(`[data-gs="${s.size}"]`).click(); }
+  if (s.type === "pipe") for (const [r, row] of s.sol.entries()) for (const [c, want] of row.entries()) { if (!"-LT+".includes(s.tiles[r][c])) continue; for (let n = 0; n < 4 && +(await box.locator(`[data-pp="${r}-${c}"]`).getAttribute("data-r")) !== want; n++) await box.locator(`[data-pp="${r}-${c}"]`).click(); }
+  if (s.type === "pairs") { const cs = box.locator(".pcard"); await cs.nth(0).click(); for (let i = 1; i < await cs.count(); i++) if (await cs.nth(i).getAttribute("data-pp") !== await cs.nth(0).getAttribute("data-pp")) { await cs.nth(i).click(); break; } await p.waitForTimeout(1000);
+    for (let k = 0; k < s.pairs.length; k++) { const two = box.locator(`.pcard[data-pp="${k}"]`); await two.nth(0).click(); await two.nth(1).click(); } }
+  if (s.type === "boss") { for (const [i, q] of s.qs.entries()) { if (!i) { await box.locator(`[data-bq="${(q.ans + 1) % q.opts.length}"]`).click(); if (!/으악/.test(await msg())) throw "boss wrong msg"; } await box.locator(`[data-bq="${q.ans}"]`).click(); } }
+  if (s.type === "panel") { const wrong = s.btns.findIndex((_, i) => i !== s.order[0]); await box.locator(`[data-pb="${wrong}"]`).click(); if (!/🚨/.test(await msg())) throw "panel alarm"; for (const i of s.order) await box.locator(`[data-pb="${i}"]`).click(); }
+  if (s.type === "relay") { if (s.q) { await box.locator(`[data-rq="${(s.q.ans + 1) % s.q.opts.length}"]`).click(); await p.click("#ov-ok"); if (!/자료/.test(await msg())) throw "relay q msg"; await box.locator(`[data-rq="${s.q.ans}"]`).click(); }
+    for (const [i, d] of s.dials.entries()) for (let n = 0; n < d.ans; n++) await box.locator(`[data-rl="${i}"]`).click(); }
   if (s.type === "build") for (let z = 0; z < 4; z++) for (let x = 0; x < 4; x++) for (let n = 0; n < s.model[z][x]; n++) await box.locator(`[data-c="${z},${x}"]`).click();
 }
 for (const [key, T] of Object.entries(THEMES)) {
+  if (process.env.ONLY && !process.env.ONLY.split(",").includes(key)) continue;
   await p.click(`[data-theme="${key}"]`); await story(); await p.waitForTimeout(600); 
   const ix = id => T.stations.findIndex(s => s.id === id), have = new Set(), at = {};
   const sources = T.stations.filter(s => s.source);
   // 1) 잠긴 곳은 열리지 않아야 한다
-  const locked = T.stations.findIndex(s => s.needs); await open(locked); if (!/🔒/.test(await p.textContent("#st-text"))) throw key + ": lock msg"; await p.click("#st-next");
+  const locked = T.stations.findIndex(s => s.needs); if (locked >= 0) { await open(locked); if (!/🔒/.test(await p.textContent("#st-text"))) throw key + ": lock msg"; await p.click("#st-next"); }
   // 2) 풀 수 있는 곳부터 차례로. 필요한 물건은 source에서 가져온다
   const todo = T.stations.filter(s => !s.source); let guard = 0, shot = 0;
   while (todo.length) {
@@ -124,7 +142,7 @@ async function fillWrong(s, bad) {
   const i = Math.max(0, s.slots.findIndex(sl => sl.want !== bad));
   const others = s.slots.map((sl, j) => j === i ? bad : sl.want).filter((id, j, a) => a.indexOf(id) === j);
   for (let j = 0; j < s.slots.length; j++) { const id = j === i ? bad : s.slots[j].want; if (j !== i && id === bad) continue; await box.locator(`.tray2 [data-item="${id}"]`).click(); await box.locator(`[data-slot="${j}"]`).click(); }
-  await p.click("#ov-ok"); const m = await msg(); if (!m.includes(s.fail[bad].replace(/<[^>]+>/g, "").slice(0, 10))) throw "fail scene missing for " + bad + ": " + m;
+  await p.click("#ov-ok"); const m = await msg(); if (!m.includes(s.fail[bad].replace(/<[^>]+>/g, "").slice(0, 10))) { await p.screenshot({path: "/tmp/fail.jpg", quality: 60}); throw "fail scene missing for " + bad} + ": " + m;
 }
 if (PW) {   // 선생님 화면: 비밀번호를 줬을 때만 확인
   await p.goto(ROOT + "teacher.html");

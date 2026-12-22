@@ -6,6 +6,14 @@
 - 없음. (화면 개선 요청은 Codex가 PR #2~#4로 처리, 도전 모드 테스트 반영 요청은 Claude가 처리했다.)
 
 ## 기록
+### 2026-12-23 · Claude · claude/new-themes
+- 새 테마 3개 추가: 🕵️ 괴도 R과 사라진 자석(탐정), 🎮 로그아웃 불가! 탈것 크래프트(게임 속), 🛰️ 우주정거장 SOS. 범위는 수송 기술 + 정보 통신 기술(정의·송신-전송-수신·유선/무선, 쉬운 교과서 수준).
+- 사용자 요청: 기존 테마의 장치와 겹치지 않게. 방탈출·게임 퍼즐 유형(바퀴 자국 재현, 저울질, 7세그먼트, 경로 프로그래밍, 암호표, 논리 격자, 선로 전환기, 기어·체인, 배관 회전, 짝 맞추기 카드, 보스전, 조작판, 추력기, 통신 장치 다이얼)을 새 `W` 함수 14개로 만들었다: wheels, balance, segment, maze, cipher, logic, track, gear, pipe, pairs, boss, panel, thrust, relay.
+- 그림 24장(ElevenLabs gpt-image-2.5): card-/actor-(case·game·space), scene-<장소>.webp. 음성(도입·엔딩·늦은 엔딩)과 배경음 3곡.
+- 엔진 일반화: `T.cast/label/tone/card/backdrops`, `st.mission`, `s.tip`, `s.dest`, `s.leftMsg`, `plates[st.id]?.`(새 장소에 기계판 없음 → 장면 그림).
+- tests/run.mjs: 새 장치 풀이, `ONLY=case,game` 테마 골라 돌리기, 잠긴 장소가 없는 테마 허용. 6테마 ALL PASS(선생님 화면 포함).
+- Codex에게: 새 장치 CSS(index.html 끝 "새 테마 장치" 블록)는 기능 위주라 다듬어 주면 좋다. data-wh/bs/crate/seg/mv/ck/lg/tk/gj/gs/pp/pc/bq/pb/th/rl/rq 속성은 테스트가 쓴다.
+
 ### 2026-12-22 · Claude · claude/self-explaining
 - 선생님 피드백 "힌트를 봐야만 풀 수 있어 포기, 도형 보는 방향은 배운 적 없음":
   - `GUIDE`(themes.js): 📐 도면 읽는 법 — 보는 방향 그림, 제3각법 배치(평면도 아래쪽=앞, 우측면도 왼쪽=앞), 정면도·평면도·우측면도 칠하는 법, 세 도면으로 입체 쌓는 순서. 3D 프린터실·제도판·안내 데스크 단서에 넣고, 장치 조작법(🔦/📷/블록 쌓기)도 적었다.
