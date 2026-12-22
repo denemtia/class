@@ -118,7 +118,7 @@ const goals = () => T.stations.filter(s => !s.source);
 const solvedN = () => goals().filter(s => S.sol[s.id]).length;
 const usable = st => !st.needs || ((st.needs.flags || []).every(f => S.sol[f]) && (st.needs.items || []).every(i => S.inv.includes(i)));
 // ── 소리: ElevenLabs로 만든 효과음·이야기 음성·배경음 (audio/). 🔊 버튼으로 끄고 켠다 ──
-const VO_SPLIT = new Set(["horror-intro-2", "horror-outro-1", "love-intro-2", "love-outro-1"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
+const VO_SPLIT = new Set(["horror-intro-2", "horror-outro-1", "love-intro-2", "love-outro-1", "case-intro-2", "case-outro-1", "case-late-1", "game-intro-2", "game-outro-2"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
 let muted = localStorage.getItem("escape-mute") === "1", bgm = null, voice = [], voiceTimer = 0;
 const SFX = {}, BGM_VOL = .22;
 const sfx = n => { if (muted) return; const a = (SFX[n] ||= new Audio(`audio/sfx/${n}.mp3`)).cloneNode(); a.volume = .7; a.play().catch(() => {}); };
@@ -245,7 +245,7 @@ const W = {
     const hall = el("div", "hall"), floor = el("div", "floor"), peds = el("div", "peds"), uv = el("div", "uv", "<i></i>");
     hall.append(peds, floor, uv);
     box.append(el("p", "guide", "🔦 보라색 손전등을 끌어 전시물을 비춰 보세요. 받침에 무언가 숨어 있어요. 쓰러진 전시물을 누르고 받침대를 누르면 일으켜 세웁니다."), hall);
-    const card = id => { const it = T.items[id], b = el("button", "exh", `<img src="${it.img}" alt=""><span>${it.n}</span><em class="ink">${s.year[id]}</em>`); b.type = "button"; b.dataset.ex = id; return b; };
+    const card = id => { const it = T.items[id], b = el("button", "exh", `${it.img ? `<img src="${it.img}" alt="">` : `<i class="exe">${it.e}</i>`}<span>${it.n}</span><em class="ink">${s.year[id]}</em>`); b.type = "button"; b.dataset.ex = id; return b; };
     const draw = () => {
       floor.innerHTML = ""; peds.innerHTML = "";
       s.slots.forEach((sl, k) => { const d = el("button", "ped", `<b>${sl.label}</b>`); d.type = "button"; d.dataset.slot = k;
@@ -278,14 +278,14 @@ const W = {
     const st = el("div", "mgrid"); st.style.setProperty("--c", cols); st.style.setProperty("--r", rows);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const k = m.findIndex(x => x.r === r && x.c === c), cell = el(k >= 0 ? "button" : "div", "mcell");
-      if (rocks.some(([a, b]) => a === r && b === c)) cell.classList.add("rock");
+      if (rocks.some(([a, b]) => a === r && b === c)) { cell.classList.add("rock"); if (s.rockE) cell.textContent = s.rockE; }
       if (k >= 0) { cell.type = "button"; cell.dataset.m = k; cell.classList.add("mir"); cell.onclick = () => { m[k].o = m[k].o === "/" ? "\\" : "/"; sfx("tap"); trace(); }; }
       st.append(cell);
     }
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", `0 0 ${cols * 10} ${rows * 10}`); svg.classList.add("mbeam");
-    st.append(svg, el("i", "msrc", "💡"), el("i", "mship", "🚢"));
+    st.append(svg, el("i", "msrc", s.srcE || "💡"), el("i", "mship", s.dstE || "🚢"));
     st.querySelector(".msrc").style.top = `calc(${(src + .5) / rows * 100}% - 16px)`; st.querySelector(".mship").style.top = `calc(${(ship + .5) / rows * 100}% - 18px)`;
-    box.append(el("p", "guide", "거울을 눌러 기울기를 바꾸세요. 불빛이 바위에 막히거나 바다로 새지 않게, 구조선까지 이어지면 성공!"), st);
+    box.append(el("p", "guide", s.guide || "거울을 눌러 기울기를 바꾸세요. 불빛이 바위에 막히거나 바다로 새지 않게, 구조선까지 이어지면 성공!"), st);
     let hit = false;
     function trace() {
       let r = src, c = 0, dr = 0, dc = 1; const pts = [[0, r * 10 + 5]]; hit = false;
@@ -330,6 +330,224 @@ const W = {
     return () => open.every(Boolean) || "아직 닫힌 판이 있다. 모든 판을 열어야 안쪽 열쇠가 나온다.";
   },
   // 출발 신호: 기관사가 보내는 신호등 순서를 그대로 따라 누른다
+  // ───── 새 테마 장치 (2026-12-23): 기존 파트와 겹치지 않는 방탈출·게임식 조작 ─────
+  // 바퀴 배치 → 바닥 자국 미리보기. 증거 자국과 똑같이 만들면 통과
+  wheels(s, box) {
+    const SP = ["FL", "FC", "FR", "RL", "RC", "RR"], X = {L: 30, C: 60, R: 90}, on = new Set();
+    const track = set => [...set].map(k => `<line x1="${X[k[1]]}" y1="${k[0] === "F" ? 24 : 62}" x2="${X[k[1]]}" y2="150"/>`).join("");
+    const pic = (t, set) => `<figure><svg viewBox="0 0 120 150" class="wtrack">${track(set)}</svg><figcaption>${t}</figcaption></figure>`;
+    const wrap = el("div", "wheels"), chassis = el("div", "chassis"), live = el("div", "wlive");
+    wrap.append(el("div", "wev", pic("증거: 바닥 자국", new Set(s.ans))), chassis, live); box.append(wrap);
+    SP.forEach(k => { const b = el("button", "wh", "⚫"); b.type = "button"; b.dataset.wh = k; b.title = (k[0] === "F" ? "앞 " : "뒤 ") + {L: "왼쪽", C: "가운데", R: "오른쪽"}[k[1]];
+      b.onclick = () => { on.has(k) ? on.delete(k) : on.add(k); sfx("tap"); draw(); }; chassis.append(b); });
+    chassis.insertAdjacentHTML("afterbegin", `<b class="wfront">▲ 앞</b>`);
+    const draw = () => { chassis.querySelectorAll("[data-wh]").forEach(b => b.classList.toggle("on", on.has(b.dataset.wh))); live.innerHTML = pic(`내가 놓은 바퀴 ${on.size}개의 자국`, on); };
+    draw();
+    return () => {
+      const cols = set => [...new Set([...set].map(k => k[1]))].sort().join(""), want = new Set(s.ans);
+      if (!on.size) return "바퀴 자리를 눌러 바퀴를 놓아 보자.";
+      if (cols(on) !== cols(want)) return s.why || "자국의 줄 수나 줄 사이 간격이 증거와 다르다.";
+      if (on.size !== want.size || [...want].some(k => !on.has(k))) return s.why2 || "줄 수는 맞다. 그런데 줄이 끝나는 자리(앞바퀴인지 뒷바퀴인지)가 증거와 다르다.";
+      return true;
+    };
+  },
+  // 저울질: 짐을 놓을 자리를 골라 수평과 최대 무게를 맞춘다 (무게중심)
+  balance(s, box) {
+    const at = {}; let sel = null;
+    const tray = el("div", "tray2"), stage = el("div", "bstage"), beam = el("div", "bbeam"), meter = el("p", "bmeter");
+    stage.append(el("div", "bbody", s.body || "🚢"), beam); box.append(tray, stage, meter);
+    const W8 = id => s.crates.find(c => c.id === id);
+    const draw = () => {
+      tray.innerHTML = ""; beam.innerHTML = "";
+      s.crates.filter(c => !Object.values(at).includes(c.id)).forEach(c => { const b = el("button", "chip" + (sel === c.id ? " sel" : ""), `<i>${c.e}</i> <span>${c.n} (무게 ${c.w})</span>`); b.type = "button"; b.dataset.crate = c.id; b.onclick = () => { sel = sel === c.id ? null : c.id; draw(); }; tray.append(b); });
+      s.slots.forEach(p => { const id = at[p], b = el("button", "bslot" + (id ? " full" : ""), id ? `<i>${W8(id).e}</i><small>${W8(id).w}</small>` : `<small>${p === 0 ? "가운데" : (p < 0 ? "왼쪽 " : "오른쪽 ") + Math.abs(p)}</small>`); b.type = "button"; b.dataset.bs = p;
+        b.onclick = () => { if (id) { delete at[p]; } else if (sel) { at[p] = sel; sel = null; sfx("tap"); } draw(); }; beam.append(b); });
+      const tq = Object.entries(at).reduce((a, [p, id]) => a + p * W8(id).w, 0), tot = Object.values(at).reduce((a, id) => a + W8(id).w, 0);
+      stage.style.setProperty("--tilt", Math.max(-14, Math.min(14, tq * 2)) + "deg"); stage.classList.toggle("sink", tot > s.cap);
+      meter.innerHTML = `${s.capName || "실은 무게"} <b>${tot}</b> / 최대 ${s.cap} · ${tq === 0 ? "⚖️ 수평" : tq < 0 ? "↙ 왼쪽으로 기울었다" : "↘ 오른쪽으로 기울었다"}`;
+    };
+    draw();
+    return () => {
+      const ids = Object.values(at), bad = ids.find(id => s.fail?.[id]);
+      if (bad) return s.fail[bad];
+      const tot = ids.reduce((a, id) => a + W8(id).w, 0); if (tot > s.cap) return s.over;
+      const left = s.need.filter(id => !ids.includes(id)); if (left.length) return `아직 싣지 않은 짐이 ${left.length}개 있다.`;
+      const tq = Object.entries(at).reduce((a, [p, id]) => a + p * W8(id).w, 0); if (tq) return s.tilt;
+      return true;
+    };
+  },
+  // 7세그먼트 표시판: 막대를 하나씩 켜서 숫자를 만든다
+  segment(s, box) {
+    const SEG = {0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg"};
+    const on = s.ans.split("").map(() => new Set()), row = el("div", "segrow"); box.append(row);
+    on.forEach((set, d) => { const g = el("div", "seg"); [..."abcdefg"].forEach(k => { const b = el("button", "sg s-" + k); b.type = "button"; b.dataset.seg = d + "-" + k; b.onclick = () => { set.has(k) ? set.delete(k) : set.add(k); b.classList.toggle("on"); sfx("tap"); }; g.append(b); }); row.append(g); });
+    return () => s.ans.split("").every((c, d) => [...SEG[c]].sort().join("") === [...on[d]].sort().join("")) || s.why;
+  },
+  // 경로 프로그래밍: 명령을 쌓은 뒤 실행 버튼으로 한 번에 움직인다
+  maze(s, box) {
+    const G = s.grid, H = G.length, Wd = G[0].length, D = {U: [-1, 0, "⬆"], D: [1, 0, "⬇"], L: [0, -1, "⬅"], R: [0, 1, "➡"]};
+    const find = ch => { for (let r = 0; r < H; r++) { const c = G[r].indexOf(ch); if (c >= 0) return [r, c]; } };
+    const start = find("S"), cmds = [], map = el("div", "mzmap"), q = el("div", "mzq"), pad = el("div", "mzpad");
+    map.style.gridTemplateColumns = `repeat(${Wd},1fr)`; box.append(map, q, pad);
+    const cells = []; G.forEach((row, r) => [...row].forEach((ch, c) => { const d = el("div", "mz k" + ({"#": "w", G: "g", S: "s"}[ch] || "e"), ch === "#" ? (s.wallE || "🧱") : ch === "G" ? (s.goalE || "🏁") : ""); map.append(d); cells.push(d); }));
+    const bot = el("div", "mzbot", s.botE || "🤖"); map.append(bot);
+    const put = ([r, c]) => { bot.style.left = (c + .5) * 100 / Wd + "%"; bot.style.top = (r + .5) * 100 / H + "%"; };
+    put(start);
+    const drawQ = () => { q.innerHTML = `<small>명령 ${cmds.length}/${s.max}</small> ` + (cmds.map(k => `<b>${D[k][2]}</b>`).join("") || "<em>아래 버튼으로 명령을 쌓으세요</em>"); };
+    Object.entries(D).forEach(([k, v]) => { const b = el("button", "opt", v[2]); b.type = "button"; b.dataset.mv = k; b.onclick = () => { if (cmds.length < s.max) { cmds.push(k); sfx("tap"); drawQ(); } }; pad.append(b); });
+    const undo = el("button", "opt", "⌫ 하나 지우기"); undo.type = "button"; undo.onclick = () => { cmds.pop(); drawQ(); }; pad.append(undo);
+    drawQ();
+    return () => {
+      if (!cmds.length) return "명령을 먼저 쌓아야 한다.";
+      let [r, c] = start;
+      for (let i = 0; i < cmds.length; i++) { r += D[cmds[i]][0]; c += D[cmds[i]][1];
+        if (r < 0 || c < 0 || r >= H || c >= Wd || G[r][c] === "#") { put(start); const n = i + 1; cmds.length = 0; drawQ(); return `${n}번째 명령에서 ${s.crash || "부딪혔다"}! 처음부터 다시 짜 보자.`; } }
+      put([r, c]);
+      if (G[r][c] !== "G") { cmds.length = 0; drawQ(); setTimeout(() => put(start), 600); return s.short || "목적지에 닿지 못했다. 경로를 다시 짜 보자."; }
+      return true;
+    };
+  },
+  // 암호 풀이: 열쇠표를 보고 받은 신호를 글자로 바꿔 입력한다
+  cipher(s, box) {
+    const got = [], keys = [...new Set(s.key.map(k => k.t))].sort(), out = el("div", "cout"), kb = el("div", "ckb");
+    box.append(el("div", "ckey", s.key.map(k => `<span><b>${k.c}</b>${k.t}</span>`).join("")), el("p", "cmsg", `📨 ${s.msgLabel || "받은 신호"}: ` + s.msg.map(m => `<b>${m}</b>`).join(" ")), out, kb);
+    const draw = () => { out.innerHTML = s.ans.split("").map((_, i) => `<button type="button" class="cslot" data-cs="${i}">${got[i] || "?"}</button>`).join(""); out.querySelectorAll(".cslot").forEach(b => b.onclick = () => { got.length = +b.dataset.cs; draw(); }); };
+    keys.forEach(t => { const b = el("button", "opt", t); b.type = "button"; b.dataset.ck = t; b.onclick = () => { if (got.length < s.ans.length) { got.push(t); sfx("tap"); draw(); } }; kb.append(b); });
+    draw();
+    return () => got.length < s.ans.length ? "아직 빈 칸이 있다. 신호를 하나씩 열쇠표에서 찾아보자." : got.join("") === s.ans || (got.length = 0, draw(), s.why);
+  },
+  // 논리 격자: 칸을 눌러 ✓/✗ 표시. 사람마다 한 곳씩
+  logic(s, box) {
+    const m = s.rows.map(() => s.cols.map(() => 0)), t = el("table", "lgrid"); box.append(t);
+    const draw = () => { t.innerHTML = `<tr><th></th>${s.cols.map(c => `<th>${c}</th>`).join("")}</tr>` + s.rows.map((r, i) => `<tr><th>${r.e} ${r.n}</th>${s.cols.map((_, j) => `<td><button type="button" data-lg="${i}-${j}">${["", "✓", "✗"][m[i][j]]}</button></td>`).join("")}</tr>`).join("");
+      t.querySelectorAll("[data-lg]").forEach(b => b.onclick = () => { const [i, j] = b.dataset.lg.split("-").map(Number); m[i][j] = (m[i][j] + 1) % 3; sfx("tap"); draw(); }); };
+    draw();
+    return () => {
+      const pick = m.map(r => r.indexOf(1));
+      if (m.some(r => r.filter(v => v === 1).length !== 1)) return "사람마다 ✓를 꼭 하나씩 표시하자. (한 번 누르면 ✓, 두 번 누르면 ✗)";
+      if (new Set(pick).size !== pick.length) return "한 곳에 두 사람이 있을 수는 없다. 단서를 다시 읽자.";
+      const bad = pick.findIndex((p, i) => p !== s.ans[i]); if (bad >= 0) return s.why;
+      return true;
+    };
+  },
+  // 선로 전환기: 전환기 셋을 눌러 열차가 갈 길을 정한다
+  track(s, box) {
+    const st = {S1: "L", S2: "L", S3: "L"}, svg = el("div", "trk"), btns = el("div", "trkb"); box.append(svg, btns);
+    const route = () => { const a = st.S1 === "L" ? "S2" : "S3"; return [a, s.ends[a + st[a]]]; };
+    const draw = () => {
+      const [a] = route(), hot = (n, d) => (n === "S1" || n === a) && st[n] === d ? " on" : "";
+      svg.innerHTML = `<svg viewBox="0 0 320 170"><path class="r${hot("S1", "L")}" d="M30 85 H90 L150 45"/><path class="r${hot("S1", "R")}" d="M90 85 L150 125"/>
+        <path class="r${hot("S2", "L")}" d="M150 45 L210 20 H290"/><path class="r${hot("S2", "R")}" d="M150 45 L210 65 H290"/><path class="r${hot("S3", "L")}" d="M150 125 L210 105 H290"/><path class="r${hot("S3", "R")}" d="M150 125 L210 150 H290"/>
+        <text x="4" y="90">${s.srcE || "🚂"}</text>${["S2L", "S2R", "S3L", "S3R"].map((k, i) => `<text x="294" y="${[25, 70, 110, 155][i]}">${s.icons[k]}</text>`).join("")}
+        ${[["S1", 90, 85], ["S2", 150, 45], ["S3", 150, 125]].map(([n, x, y]) => `<circle cx="${x}" cy="${y}" r="9"/><text class="sn" x="${x - 8}" y="${y - 12}">${n[1]}</text>`).join("")}</svg>`;
+      btns.innerHTML = ""; ["S1", "S2", "S3"].forEach(n => { const b = el("button", "opt", `전환기 ${n[1]}: ${st[n] === "L" ? "⬆ 위로" : "⬇ 아래로"}`); b.type = "button"; b.dataset.tk = n; b.onclick = () => { st[n] = st[n] === "L" ? "R" : "L"; sfx("tap"); draw(); }; btns.append(b); });
+    };
+    draw();
+    return () => { const end = route()[1]; return end === s.goal || s.msgs[end]; };
+  },
+  // 동력 전달: 체인(같은 방향)과 맞물린 기어(반대 방향), 바퀴 쪽 톱니 크기
+  gear(s, box) {
+    const j = ["chain", "chain"]; let size = "S";
+    const stage = el("div", "gstage"), ctl = el("div", "gctl"); box.append(stage, ctl);
+    const dirs = () => { let d = 1; const out = [d]; j.forEach(k => { if (k === "mesh") d = -d; out.push(d); }); return out; };
+    const draw = () => {
+      const d = dirs(), R = {S: 14, M: 20, L: 28}, n = ["🦶 페달 기어", "가운데 축", "🛞 바퀴 기어"];
+      stage.innerHTML = `<svg viewBox="0 0 330 120">${[0, 1].map(i => j[i] === "chain" ? `<path class="gchain" d="M${55 + i * 110} 38 H${165 + i * 110} M${55 + i * 110} 82 H${165 + i * 110}"/>` : `<text class="gmesh" x="${100 + i * 110}" y="66">⚙맞물림⚙</text>`).join("")}
+        ${[0, 1, 2].map(i => { const r = i === 2 ? R[size] : 20; return `<g transform="translate(${55 + i * 110} 60)"><circle class="gw ${d[i] > 0 ? "cw" : "ccw"}" r="${r}"/><text class="garr" y="5">${d[i] > 0 ? "↻" : "↺"}</text><text class="glab" y="${r + 16}">${n[i]}</text></g>`; }).join("")}</svg>`;
+      ctl.innerHTML = "";
+      j.forEach((k, i) => { const b = el("button", "opt", `${i + 1}번 잇기: ${k === "chain" ? "⛓ 체인" : "⚙ 맞물림"}`); b.type = "button"; b.dataset.gj = i; b.onclick = () => { j[i] = j[i] === "chain" ? "mesh" : "chain"; sfx("tap"); draw(); }; ctl.append(b); });
+      ["S", "M", "L"].forEach(k => { const b = el("button", "opt" + (size === k ? " on" : ""), `바퀴 기어 ${{S: "작게", M: "중간", L: "크게"}[k]}`); b.type = "button"; b.dataset.gs = k; b.onclick = () => { size = k; sfx("tap"); draw(); }; ctl.append(b); });
+    };
+    draw();
+    return () => dirs()[2] < 0 ? s.back : size !== s.size ? s.sizeMsg[size] : true;
+  },
+  // 배관 회전: 칸을 눌러 90°씩 돌려 시작점에서 끝점까지 잇는다
+  pipe(s, box) {
+    const OPEN = {"-": [1, 3], L: [0, 1], T: [1, 2, 3], "+": [0, 1, 2, 3]}, rot = s.start.map(r => r.slice()), H = s.tiles.length, Wd = s.tiles[0].length;
+    const grid = el("div", "pgrid"); grid.style.gridTemplateColumns = `repeat(${Wd},1fr)`; box.append(grid);
+    const opens = (r, c) => { const t = s.tiles[r][c]; if (t === "S") return [s.srcDir]; if (t === "E") return [s.endDir]; return (OPEN[t] || []).map(d => (d + rot[r][c]) % 4); };
+    const flow = () => { const seen = new Set(), st = [s.src]; const DR = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+      while (st.length) { const [r, c] = st.pop(), k = r + "," + c; if (seen.has(k)) continue; seen.add(k);
+        for (const d of opens(r, c)) { const nr = r + DR[d][0], nc = c + DR[d][1]; if (nr < 0 || nc < 0 || nr >= H || nc >= Wd) continue; if (opens(nr, nc).includes((d + 2) % 4)) st.push([nr, nc]); } }
+      return seen; };
+    const draw = () => { const wet = flow(); grid.innerHTML = "";
+      s.tiles.forEach((row, r) => [...row].forEach((t, c) => { const b = el("button", "pt" + (wet.has(r + "," + c) ? " wet" : "") + (t === "." ? " empty" : ""), t === "S" ? (s.srcE || "🔥") : t === "E" ? (s.endE || "⚙️") : t === "." ? "" : `<svg viewBox="0 0 40 40" style="transform:rotate(${rot[r][c] * 90}deg)">${OPEN[t].map(d => `<line x1="20" y1="20" x2="${[20, 40, 20, 0][d]}" y2="${[0, 20, 40, 20][d]}"/>`).join("")}</svg>`);
+        b.type = "button"; b.dataset.pp = r + "-" + c; b.dataset.r = rot[r][c];
+        if ("-LT+".includes(t)) b.onclick = () => { rot[r][c] = (rot[r][c] + 1) % 4; sfx("tap"); draw(); };
+        grid.append(b); })); };
+    draw();
+    return () => { const [er, ec] = s.end; return flow().has(er + "," + ec) || s.why; };
+  },
+  // 짝 맞추기: 카드 두 장을 뒤집어 같은 짝이면 남는다
+  pairs(s, box) {
+    const cards = s.pairs.flatMap((p, i) => [[p[0], i], [p[1], i]]), order = cards.map((_, i) => i).sort((a, b) => ((a * 7 + 3) % cards.length) - ((b * 7 + 3) % cards.length));
+    const done = new Set(); let open = [], lock = false; const g = el("div", "pcards"); box.append(g);
+    const btn = order.map(k => { const [t, p] = cards[k], b = el("button", "pcard", `<span>${t}</span>`); b.type = "button"; b.dataset.pc = k; b.dataset.pp = p;
+      b.onclick = () => { if (lock || done.has(p) || open.includes(b)) return; b.classList.add("up"); sfx("tap"); open.push(b);
+        if (open.length === 2) { const [x, y] = open; if (x.dataset.pp === y.dataset.pp) { done.add(p); x.classList.add("got"); y.classList.add("got"); open = []; if (done.size === s.pairs.length) say("모든 짝을 찾았다! 아래 버튼을 누르자.", true); }
+          else { lock = true; setTimeout(() => { x.classList.remove("up"); y.classList.remove("up"); open = []; lock = false; }, 900); } } };
+      g.append(b); return b; });
+    return () => done.size === s.pairs.length || `아직 짝을 찾지 못한 카드가 ${(s.pairs.length - done.size) * 2}장 있다. ${s.why || ""}`;
+  },
+  // 보스전: 문제를 맞힐 때마다 보스 체력이 준다. 하트 3개를 다 잃으면 처음부터
+  boss(s, box) {
+    let k = 0, hearts = 3; const top = el("div", "bhud"), q = el("div", "bq"); box.append(top, q);
+    const draw = () => {
+      top.innerHTML = `<div class="bfoe"><i>${s.foe.e}</i><b>${s.foe.n}</b><span class="hp"><em style="width:${(s.qs.length - k) * 100 / s.qs.length}%"></em></span></div><div class="bme">${"❤️".repeat(hearts)}${"🖤".repeat(3 - hearts)}</div>`;
+      q.innerHTML = ""; if (k >= s.qs.length) { q.append(el("p", "bwin", s.win || "보스가 비틀거린다! 아래 버튼으로 마무리하자.")); return; }
+      const Q = s.qs[k]; q.append(el("p", "bask", `<b>${s.foe.n}:</b> ${Q.q}`));
+      Q.opts.forEach((o, i) => { const b = el("button", "opt", o); b.type = "button"; b.dataset.bq = i;
+        b.onclick = () => { if (i === Q.ans) { k++; sfx("ok"); top.classList.remove("hit"); top.offsetWidth; top.classList.add("hit"); say(`💥 명중! ${Q.ok || ""}`, true); }
+          else { hearts--; sfx("bad"); if (!hearts) { k = 0; hearts = 3; say(`하트를 모두 잃었다! 처음부터 다시. (${Q.why})`); } else say(`으악! ${Q.why}`); }
+          draw(); }; q.append(b); });
+    };
+    draw();
+    return () => k >= s.qs.length || "아직 보스가 버티고 있다. 질문에 답해 공격하자!";
+  },
+  // 조작판: 절차대로 버튼을 누른다. 계기판이 따라 움직이고, 틀리면 경보 후 처음부터
+  panel(s, box) {
+    let n = 0; const gauge = el("div", "pgauge"), g = el("div", "pbtns"); box.append(gauge, g);
+    const draw = () => { gauge.innerHTML = `<b>${s.gauge}</b><span class="pbar"><em style="width:${n * 100 / s.order.length}%"></em></span><small>${n ? s.btns[s.order[n - 1]].done || "" : s.idle || ""}</small>`;
+      g.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", s.order.slice(0, n).includes(i))); };
+    s.btns.forEach((x, i) => { const b = el("button", "pbtn", `<i>${x.e}</i><span>${x.t}</span>`); b.type = "button"; b.dataset.pb = i;
+      b.onclick = () => { if (n >= s.order.length || s.order.slice(0, n).includes(i)) return;
+        if (s.order[n] === i) { n++; sfx("tap"); if (n === s.order.length) say(s.ready || "절차 완료! 아래 버튼을 누르자.", true); }
+        else { sfx("bad"); say(`🚨 ${x.wrong || s.why}`); n = 0; } draw(); }; g.append(b); });
+    draw();
+    return () => n >= s.order.length || "절차를 아직 다 마치지 않았다.";
+  },
+  // 추력기: 한쪽 추력기를 뿜으면 반대쪽으로 한 칸 밀린다 (작용·반작용)
+  thrust(s, box) {
+    const G = s.grid, H = G.length, Wd = G[0].length; let pos, used = 0;
+    const find = ch => { for (let r = 0; r < H; r++) { const c = G[r].indexOf(ch); if (c >= 0) return [r, c]; } };
+    const map = el("div", "mzmap"), info = el("p", "thinfo"), pad = el("div", "thpad"); map.style.gridTemplateColumns = `repeat(${Wd},1fr)`; box.append(map, info, pad);
+    G.forEach(row => [...row].forEach(ch => map.append(el("div", "mz k" + ({"#": "w", G: "g"}[ch] || "e"), ch === "#" ? (s.wallE || "☄️") : ch === "G" ? (s.goalE || "🎯") : ""))));
+    const ship = el("div", "mzbot", s.shipE || "🛰️"); map.append(ship);
+    const put = () => { ship.style.left = (pos[1] + .5) * 100 / Wd + "%"; ship.style.top = (pos[0] + .5) * 100 / H + "%"; info.innerHTML = `연료 ${s.fuel - used} / ${s.fuel}`; };
+    const reset = () => { pos = find("S"); used = 0; put(); }; reset();
+    const MV = {L: [0, 1, "왼쪽 추력기"], R: [0, -1, "오른쪽 추력기"], U: [1, 0, "위쪽 추력기"], D: [-1, 0, "아래쪽 추력기"]};
+    Object.entries(MV).forEach(([k, v]) => { const b = el("button", "opt th-" + k, `🔥 ${v[2]}`); b.type = "button"; b.dataset.th = k;
+      b.onclick = () => { if (G[pos[0]][pos[1]] === "G") return; const r = pos[0] + v[0], c = pos[1] + v[1]; sfx("tap"); used++;
+        if (r < 0 || c < 0 || r >= H || c >= Wd || G[r][c] === "#") { say(s.crash); reset(); return; }
+        pos = [r, c]; put(); if (G[r][c] === "G") say(s.dock || "도킹 위치에 도착!", true); else if (used >= s.fuel) { say(s.empty); reset(); } }; pad.append(b); });
+    const rs = el("button", "opt", "↺ 처음 자리로"); rs.type = "button"; rs.onclick = reset; pad.append(rs);
+    return () => G[pos[0]][pos[1]] === "G" || s.why;
+  },
+  // 통신 장치 맞추기: 송신 → 전송 → 수신 장치를 다이얼처럼 눌러 바꾼다. 맞으면 신호가 흐른다
+  relay(s, box) {
+    const pick = s.dials.map(() => 0); let qa = -1;
+    const top = el("div", "rlq"), row = el("div", "rlrow"); box.append(top, row);
+    if (s.q) { top.append(el("b", "", s.q.t)); const g = el("div", "rlopts"); s.q.opts.forEach((o, i) => { const b = el("button", "", o); b.type = "button"; b.dataset.rq = i; b.onclick = () => { qa = i; g.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); sfx("tap"); }; g.append(b); }); top.append(g); }
+    const draw = () => { row.innerHTML = ""; row.classList.remove("go");
+      s.dials.forEach((d, i) => { if (i) row.append(el("i", "rlwave", s.wave || "〰️")); const o = d.opts[pick[i]], b = el("button", "rldev", `<small>${d.label}</small><i>${o.e}</i><span>${o.t}</span><em>▼ 눌러서 바꾸기</em>`); b.type = "button"; b.dataset.rl = i;
+        b.onclick = () => { pick[i] = (pick[i] + 1) % d.opts.length; sfx("tap"); draw(); }; row.append(b); }); };
+    draw();
+    return () => {
+      if (s.q && qa !== s.q.ans) return qa < 0 ? "먼저 위의 질문에 답을 골라 보자." : s.q.why;
+      const bad = s.dials.findIndex((d, i) => pick[i] !== d.ans); if (bad >= 0) return s.dials[bad].why;
+      row.classList.add("go"); return true;
+    };
+  },
   signal(s, box) {
     const lamps = el("div", "slamps"), play = el("button", "opt", "▶ 신호 다시 보기"); play.type = "button";
     const L = s.lamps.map((l, i) => { const b = el("button", "slamp c" + i, `<i></i><span>${l}</span>`); b.type = "button"; b.dataset.lamp = i; b.onclick = () => press(i); lamps.append(b); return b; });
@@ -378,7 +596,7 @@ const W = {
       const up = on.map((v, i) => v ? i : -1).filter(i => i >= 0);
       if (up.length === s.ans.length && up.every(i => s.ans.includes(i))) return true;
       const n = up.length; on.fill(false); btns.forEach(b => b.classList.remove("on"));
-      return n !== s.ans.length ? `${s.why} 차단기는 꼭 ${s.ans.length}개만 올려야 한다.` : `${s.why} 올린 것 중에 재생 에너지 라인이 섞여 있었다.`;
+      return n !== s.ans.length ? `${s.why} ${s.countMsg || "차단기는 꼭"} ${s.ans.length}개만 올려야 한다.` : `${s.why} ${s.mixMsg || "올린 것 중에 재생 에너지 라인이 섞여 있었다."}`;
     };
   },
   // 다이얼 자물쇠: 숫자·방향·글자. 단서는 다른 곳(수첩)에 있다
@@ -591,7 +809,7 @@ const W = {
       }
       bagRow.innerHTML = "";
       const inv = S.inv.filter(x => !Object.keys(fit).some(k => fit[k] === x));
-      if (!inv.length) bagRow.append(el("small", "", "가방이 비어 있다. 부품 창고에서 필요한 것을 챙겨 오자."));
+      if (!inv.length && Object.values(s.parts).some(q => q.need)) bagRow.append(el("small", "", "가방이 비어 있다. 부품 창고에서 필요한 것을 챙겨 오자."));
       inv.forEach(x => { const c = itemChip(x); c.classList.toggle("sel", hold === x); c.onclick = () => { hold = hold === x ? null : x; build(); }; bagRow.append(c); });
     }
     board.addEventListener("click", e => {
@@ -671,7 +889,7 @@ const W = {
       const bad = placed.find(([i, id]) => !s.need[id] || cells[i] !== s.need[id]);
       if (bad) { const [i, id] = bad; delete at[i]; draw(); return (s.fail && s.fail[id]) || (cells[i] === "~" && s.sea?.[id]) || s.why[id] || "그 자리에는 맞지 않는다."; }
       const left = Object.keys(s.need).filter(id => !placed.some(([, x]) => x === id));
-      if (left.length) return `아직 세우지 않은 발전기가 ${left.length}기 있다. 지도를 눌러 알맞은 곳을 찾아보자.`;
+      if (left.length) return (s.leftMsg || "아직 세우지 않은 발전기가 {n}기 있다.").replace("{n}", left.length) + " 지도를 눌러 알맞은 곳을 찾아보자.";
       return true;
     };
   },
@@ -681,7 +899,7 @@ const W = {
     const at = s.slots.map(() => null); let sel = null;
     const pal = el("div", "tray2"), stage = el("div", "fstage"); box.append(pal, stage);
     stage.innerHTML = `<svg viewBox="-150 -150 300 300" aria-hidden="true"><defs><marker id="fhead" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
-      <g class="fgo"><text x="-140" y="-128">선로 건너편으로 →</text><path d="M-132 -112h70M-120 -100h52M-132 -88h70"/></g><g class="fdrone"><rect x="-34" y="-10" width="68" height="20" rx="8"/><circle class="fcam" cx="38" cy="0" r="5"/><line x1="-46" y1="-14" x2="-22" y2="-14"/><line x1="22" y1="-14" x2="46" y2="-14"/><rect x="-14" y="10" width="28" height="22" rx="3" class="fbox"/><text x="0" y="26">🎁</text></g>
+      <g class="fgo"><text x="-140" y="-128">${s.dest || "선로 건너편으로"} →</text><path d="M-132 -112h70M-120 -100h52M-132 -88h70"/></g><g class="fdrone"><rect x="-34" y="-10" width="68" height="20" rx="8"/><circle class="fcam" cx="38" cy="0" r="5"/><line x1="-46" y1="-14" x2="-22" y2="-14"/><line x1="22" y1="-14" x2="46" y2="-14"/><rect x="-14" y="10" width="28" height="22" rx="3" class="fbox"/><text x="0" y="26">🎁</text></g>
       ${["up", "down", "left", "right"].map(d => `<line class="farrow a-${d}" marker-end="url(#fhead)"/><text class="fnum n-${d}"></text>`).join("")}
       ${challenge ? '<circle class="fgrip g-up" r="13"/><circle class="fgrip g-right" r="13"/>' : ""}</svg>`;
     const slotEls = s.slots.map((sl, i) => { const b = el("button", "slot fslot f-" + sl.dir, "<em>?</em>"); b.type = "button"; b.dataset.slot = i; b.onclick = () => { if (!sel) return; at[i] = sel; sel = null; draw(); }; stage.append(b); return b; });
@@ -809,6 +1027,7 @@ function controls(st,k,s) {
   const facts=el("details","facts");
   const summary=el("summary","","단서 펼치기");
   clue.before(facts);facts.append(summary,clue);facts.open=true;   // 설명을 읽고 풀 수 있게 단서는 늘 펼쳐 둔다(선생님 피드백)
+  if(s.tip)guide.textContent=s.tip;
   if(st.id==="sw")guide.textContent="길게 늘어나고 전기가 통하는 막대를 전선 사이에 끼우세요.";
   if(s.type==="dial"){
     guide.textContent=(q(".ask")?"쪽지를 읽고 위의 단서에서 답을 찾은 뒤, ":"")+"바퀴를 위아래로 밀어 맞추세요."+(challenge?" 바퀴를 돌리면 오른쪽 바퀴도 함께 한 칸 돌아가니 왼쪽부터 맞추세요.":"");
@@ -1074,18 +1293,18 @@ function cinematic(lines,i){
   story.classList.toggle("cinema",dialogue);
   story.querySelector(".film")?.remove();
   if(!dialogue)return;
-  const fx=T.look.fx, names={ghost:"목공 선배",hearts:"하람",power:"루미"};
+  const fx=T.look.fx, names={ghost:"목공 선배",hearts:"하람",power:"루미",[fx]:T.cast};
 
   const film=el("div","film"), actor=el("div","actor "+fx);
   const caption=/[“”]/.test(text)&&(intro||ending)?names[fx]:intro||ending?"나":/^✨/.test(text)?"작업 완료":/^🎒/.test(text)?"가방":"수첩";
   const shot=ending?5:lastShot;
   const backdrops={ghost:["wall0","wall3","wall0","wall1","wall0"],hearts:["gate","desk","belt","museum"],power:["tower","power","labx","map"]};
-  const backdrop=intro?backdrops[fx][i]:fx==="ghost"?"wall"+(shot-2):ending?T.stations.at(-1).id:lastPlace;
+  const ids=T.stations.map(s=>s.id), backdrop=intro?(backdrops[fx]||T.backdrops||ids)[i]||ids[0]:fx==="ghost"?"wall"+(shot-2):ending?T.stations.at(-1).id:lastPlace;
   film.append(panoramaImage(backdrop),actor,el("b","",T.title+"　"+(i+1)+" / "+lines.length));
   $("st-text").before(film);
   $("st-text").dataset.speaker=caption;
   $("st-text").scrollTop=0;
-  story.style.setProperty("--tone",({ghost:"#ffdb91",hearts:"#ffb8ce",power:"#81f6fc"})[fx]);
+  story.style.setProperty("--tone",T.tone||({ghost:"#ffdb91",hearts:"#ffb8ce",power:"#81f6fc"})[fx]);
   if(!reduce.matches)$("st-text").animate([{opacity:.25,translate:"0 6px"},{opacity:1,translate:"0 0"}],{duration:220});
 }
 
@@ -1095,13 +1314,14 @@ const plates={sw:[0],shelf:[1],bench:[2,3],lab:[4],safe:[5],board:[6],door:[7,2]
   power:[16],store:[17],labx:[18],map:[19],village:[20,20],printer:[21],tower:[22,22]};
 function instrument(st,k,s){
   lastShot=st.wall+2;lastPlace=st.id;
-  const code=plates[st.id][k],box=$("ov-box"),panel=$("instrument"),host=$("ov-main");
+  const code=plates[st.id]?.[k],box=$("ov-box"),panel=$("instrument"),host=$("ov-main");
   const tile=code%16,cols=code<16?4:3, rows=code<16?4:2;
   const face=el("div","machine"),status=el("div","reading");
   const plate=el("div","plate"),fx=el("div","effect");
   panel.replaceChildren(face,status);face.append(plate,fx);
   panel.dataset.kind=s.type;
-  if(code===22)plate.append(panoramaImage("tower"));
+  if(code===undefined)plate.append(panoramaImage(st.id));
+  else if(code===22)plate.append(panoramaImage("tower"));
   else{
     plate.style.backgroundImage="url(./img/"+(code<16?"tools":"devices")+".webp)";
     plate.style.backgroundSize=cols*100+"% "+rows*100+"%";
@@ -1219,14 +1439,14 @@ const missions={
 };
 function sceneUI(){
   const i=objective(), st=T.stations[i], fx=T.look.fx;
-  $("mission").innerHTML="<small>"+({ghost:"수사 수첩",hearts:"하람의 메시지",power:"LUMI  /  "+solvedN()+" 단계 복구"}[fx])+"</small><b>"+missions[st.id]+"</b>";
+  $("mission").innerHTML="<small>"+(T.label||{ghost:"수사 수첩",hearts:"하람의 메시지",power:"LUMI  /  "+solvedN()+" 단계 복구"}[fx])+"</small><b>"+(st.mission||missions[st.id])+"</b>";
   $("mission").onclick=()=>visit(i);
   $("stage").replaceChildren();
   if(fx==="ghost")return;
   const btn=el("button","location");
   const art=panoramaImage(st.id);
   const focus={belt:[48,64],museum:[61,51],garage:[50,57],drone:[50,53],desk:[52,61],gate:[50,57],power:[52,50],store:[51,66],labx:[49,56],map:[52,52],village:[54,62],printer:[50,60],tower:[50,48]};
-  const [cx,cy]=focus[st.id];
+  const [cx,cy]=focus[st.id]||[50,55];
   art.style.objectPosition=cx+"% "+cy+"%";
   btn.style.setProperty("--cx",cx+"%");btn.style.setProperty("--cy",cy+"%");
   btn.append(art,el("strong","",st.name+"　→"));
@@ -1379,7 +1599,7 @@ function pick() {
   screen("pick"); $("who").textContent = `${S.no}번 ${S.name}`;
   $("cards").innerHTML = "";
   for (const [key, t] of Object.entries(THEMES)) {
-    const b = el("button", "tcard", `<span>${t.emoji}</span><b>${t.title}</b><em>${t.unit}</em>`); b.type = "button"; b.dataset.theme = key; b.prepend(still(t.look.fx,0));
+    const b = el("button", "tcard", `<span>${t.emoji}</span><b>${t.title}</b><em>${t.unit}</em>`); b.type = "button"; b.dataset.theme = key; b.prepend(t.card?Object.assign(el("img","tcardimg"),{src:t.card,alt:""}):still(t.look.fx,0));
     b.onclick = () => { Object.assign(S, {theme: key, sol: {}, prog: {}, inv: [], notes: [], at: "", t0: 0, pen: 0, hints: 0, done: 0, calm: false}); T = THEMES[key]; save(); music(key); story(T.intro, () => { S.t0 = Date.now(); save(); play(); }, "시작!"); };
     $("cards").append(b);
   }
