@@ -4,8 +4,8 @@
 선생님 화면 `race/host.html`(프로젝터) · 학생은 QR로 `race/?room=코드`.
 
 - 한 판 = 미니게임 5개(무작위). 게임마다 준비 5초 → 설명 15초 → 게임 90초 → 결과 10초(2분). 게임 순위 점수(1등 10·2등 8·3등 6…)를 모아 1등.
-- 미니게임: `games2d.js`(2D), `games3d.js`(1인칭 3D, three.js는 `../escape/vendor`). 목록·시간표는 `party.js`. 문제 은행 `qs.js`(매번 무작위).
+- 미니게임 22개: `games2d.js`·`games2d_b.js`(2D), `games3d.js`·`games3d_b.js`(1인칭 3D, three.js는 `../escape/vendor`). 3D 모형·조종석은 `models.js`, 배경 그림은 `img/`. 목록·시간표는 `party.js`. 문제 은행 `qs.js`(매번 무작위).
 - 기록은 방탈출과 같은 `escape/<코드>/<uid>` 자리(규칙 추가 없음). 선생님 화면이 자기 uid 자리에 `host:true, party:1, plan, t0, tot`를 쓰고 학생은 시간표를 따라간다.
 - 시험: 주소 끝에 `#test`면 짧은 시간표(2·3·15·3초). 혼자 연습에서 `?g=게임id`로 한 게임만. `tests/run.mjs`: 선생님 1 + 학생 4명으로 5게임 끝까지.
 - 게임 회사 로고·캐릭터는 쓰지 않는다.
-- 새 미니게임 추가: `G2D`/`G3D`에 `{name, icon, view, bg, how, start(ctx)}` 하나 넣으면 된다. ctx: g/W/H/ui/add/toast/banner/on/ava (+3D: T, scene, camera, renderer).
+- 새 미니게임 추가: `G2D`/`G3D`/`G2B`/`G3B`에 `{name, icon, view, bg, how, start(ctx)}` 하나 넣으면 된다. ctx: g/W/H/ui/add/toast/banner/on/ava (+3D: T, scene, camera, renderer).
