@@ -85,10 +85,13 @@ async function fill(s) {
   if (s.type === "pipe") for (const [r, row] of s.sol.entries()) for (const [c, want] of row.entries()) { if (!"-LT+".includes(s.tiles[r][c])) continue; for (let n = 0; n < 4 && +(await box.locator(`[data-pp="${r}-${c}"]`).getAttribute("data-r")) !== want; n++) await box.locator(`[data-pp="${r}-${c}"]`).click(); }
   if (s.type === "pairs") { const cs = box.locator(".pcard"); await cs.nth(0).click(); for (let i = 1; i < await cs.count(); i++) if (await cs.nth(i).getAttribute("data-pp") !== await cs.nth(0).getAttribute("data-pp")) { await cs.nth(i).click(); break; } await p.waitForTimeout(1000);
     for (let k = 0; k < s.pairs.length; k++) { const two = box.locator(`.pcard[data-pp="${k}"]`); await two.nth(0).click(); await two.nth(1).click(); } }
-  if (s.type === "boss") { for (const [i, q] of s.qs.entries()) { if (!i) { await box.locator(`[data-bq="${(q.ans + 1) % q.opts.length}"]`).click(); if (!/으악/.test(await msg())) throw "boss wrong msg"; } await box.locator(`[data-bq="${q.ans}"]`).click(); } }
+  if (s.type === "boss") { for (const [i, q] of s.qs.entries()) { if (!i) { await box.locator(`[data-bq="${(q.ans + 1) % q.opts.length}"]`).dispatchEvent("click"); if (!/으악/.test(await msg())) throw "boss wrong msg"; await p.waitForTimeout(200); } await box.locator(`[data-bq="${q.ans}"]`).dispatchEvent("click"); await p.waitForTimeout(900); } }
   if (s.type === "panel") { const wrong = s.btns.findIndex((_, i) => i !== s.order[0]); await box.locator(`[data-pb="${wrong}"]`).click(); if (!/🚨/.test(await msg())) throw "panel alarm"; for (const i of s.order) await box.locator(`[data-pb="${i}"]`).click(); }
-  if (s.type === "relay") { if (s.q) { await box.locator(`[data-rq="${(s.q.ans + 1) % s.q.opts.length}"]`).click(); await p.click("#ov-ok"); if (!/자료/.test(await msg())) throw "relay q msg"; await box.locator(`[data-rq="${s.q.ans}"]`).click(); }
-    for (const [i, d] of s.dials.entries()) for (let n = 0; n < d.ans; n++) await box.locator(`[data-rl="${i}"]`).click(); }
+  if (s.type === "decode") { await box.locator('[data-fr="3"]').click(); await box.locator('[data-fr="0"]').click(); await box.locator('[data-fr="1"]').click(); await p.click("#ov-ok"); if (!/잡음/.test(await msg())) throw "decode junk msg";
+    for (let k = 0; k < s.slots.length; k++) await box.locator(`[data-ds="${k}"]`).click();
+    for (const i of s.ans) await box.locator(`.tray2 [data-fr="${i}"]`).click(); }
+  if (s.type === "wave") for (const [i, d] of s.dests.entries()) { await box.locator(`[data-wv="${i}"]`).click(); if (d.ans === "air") await box.locator(`[data-wv="${i}"]`).click(); }
+  if (s.type === "dish") for (const [i, d] of s.dishes.entries()) { const n = ((d.target - d.start + 360) % 360) / 15; for (let j = 0; j < n; j++) await box.locator(`[data-dsh="${i}+"]`).click(); }
   if (s.type === "build") for (let z = 0; z < 4; z++) for (let x = 0; x < 4; x++) for (let n = 0; n < s.model[z][x]; n++) await box.locator(`[data-c="${z},${x}"]`).click();
 }
 for (const [key, T] of Object.entries(THEMES)) {

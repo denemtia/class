@@ -489,20 +489,27 @@ const W = {
       g.append(b); return b; });
     return () => done.size === s.pairs.length || `아직 짝을 찾지 못한 카드가 ${(s.pairs.length - done.size) * 2}장 있다. ${s.why || ""}`;
   },
-  // 보스전: 문제를 맞힐 때마다 보스 체력이 준다. 하트 3개를 다 잃으면 처음부터
+  // 보스전(액션): 답이 적힌 공격 구슬이 날아온다. 맞는 구슬을 눌러 되받아치면 보스 체력이 준다. 틀린 구슬을 누르거나 정답을 놓치면 하트가 준다
   boss(s, box) {
-    let k = 0, hearts = 3; const top = el("div", "bhud"), q = el("div", "bq"); box.append(top, q);
-    const draw = () => {
-      top.innerHTML = `<div class="bfoe"><i>${s.foe.e}</i><b>${s.foe.n}</b><span class="hp"><em style="width:${(s.qs.length - k) * 100 / s.qs.length}%"></em></span></div><div class="bme">${"❤️".repeat(hearts)}${"🖤".repeat(3 - hearts)}</div>`;
-      q.innerHTML = ""; if (k >= s.qs.length) { q.append(el("p", "bwin", s.win || "보스가 비틀거린다! 아래 버튼으로 마무리하자.")); return; }
-      const Q = s.qs[k]; q.append(el("p", "bask", `<b>${s.foe.n}:</b> ${Q.q}`));
-      Q.opts.forEach((o, i) => { const b = el("button", "opt", o); b.type = "button"; b.dataset.bq = i;
-        b.onclick = () => { if (i === Q.ans) { k++; sfx("ok"); top.classList.remove("hit"); top.offsetWidth; top.classList.add("hit"); say(`💥 명중! ${Q.ok || ""}`, true); }
-          else { hearts--; sfx("bad"); if (!hearts) { k = 0; hearts = 3; say(`하트를 모두 잃었다! 처음부터 다시. (${Q.why})`); } else say(`으악! ${Q.why}`); }
-          draw(); }; q.append(b); });
-    };
-    draw();
-    return () => k >= s.qs.length || "아직 보스가 버티고 있다. 질문에 답해 공격하자!";
+    let k = 0, hearts = 3, timer = 0; const top = el("div", "bhud"), ask = el("div", "bask"), arena = el("div", "barena"); box.append(top, ask, arena);
+    const hud = () => top.innerHTML = `<div class="bfoe"><i>${s.foe.e}</i><b>${s.foe.n}</b><span class="hp"><em style="width:${(s.qs.length - k) * 100 / s.qs.length}%"></em></span></div><div class="bme">${"❤️".repeat(hearts)}${"🖤".repeat(3 - hearts)}</div>`;
+    const lose = msg => { hearts--; sfx("bad"); arena.classList.remove("hurt"); arena.offsetWidth; arena.classList.add("hurt");
+      if (!hearts) { k = 0; hearts = 3; say(`하트를 모두 잃었다! 처음부터 다시. (${msg})`); } else say(`으악! ${msg}`); wave(); };
+    function wave() {
+      clearTimeout(timer); hud(); arena.innerHTML = "";
+      if (k >= s.qs.length) { ask.innerHTML = ""; arena.append(el("p", "bwin", s.win || "보스가 비틀거린다! 아래 버튼으로 마무리하자.")); return; }
+      const Q = s.qs[k]; ask.innerHTML = `<i>${s.foe.e}</i> ${Q.q}`;
+      const n = Q.opts.length, order = Q.opts.map((_, i) => i).sort(() => Math.random() - .5);
+      order.forEach((i, slot) => { const b = el("button", "orb", Q.opts[i]); b.type = "button"; b.dataset.bq = i;
+        b.style.left = (6 + slot * (88 / n)) + "%"; b.style.width = (84 / n) + "%"; b.style.animationDelay = (slot * .35) + "s";
+        b.onclick = () => { if (b.disabled) return;
+          if (i === Q.ans) { clearTimeout(timer); b.classList.add("back"); sfx("ok"); k++; say(`💥 되받아쳤다! ${Q.ok || ""}`, true); top.classList.remove("hit"); top.offsetWidth; top.classList.add("hit"); setTimeout(wave, 700); arena.querySelectorAll(".orb").forEach(o => o.disabled = true); }
+          else { b.disabled = true; b.classList.add("pop"); lose(Q.why); } };
+        arena.append(b); });
+      timer = setTimeout(() => lose(`정답 구슬을 놓쳤다! ${Q.why}`), 9000 + n * 350);   // 구슬이 바닥에 닿으면
+    }
+    wave(); cleanup.push(() => clearTimeout(timer));
+    return () => k >= s.qs.length || "아직 보스가 버티고 있다. 날아오는 구슬 중 맞는 답을 눌러 되받아치자!";
   },
   // 조작판: 절차대로 버튼을 누른다. 계기판이 따라 움직이고, 틀리면 경보 후 처음부터
   panel(s, box) {
@@ -533,20 +540,43 @@ const W = {
     const rs = el("button", "opt", "↺ 처음 자리로"); rs.type = "button"; rs.onclick = reset; pad.append(rs);
     return () => G[pos[0]][pos[1]] === "G" || s.why;
   },
-  // 통신 장치 맞추기: 송신 → 전송 → 수신 장치를 다이얼처럼 눌러 바꾼다. 맞으면 신호가 흐른다
-  relay(s, box) {
-    const pick = s.dials.map(() => 0); let qa = -1;
-    const top = el("div", "rlq"), row = el("div", "rlrow"); box.append(top, row);
-    if (s.q) { top.append(el("b", "", s.q.t)); const g = el("div", "rlopts"); s.q.opts.forEach((o, i) => { const b = el("button", "", o); b.type = "button"; b.dataset.rq = i; b.onclick = () => { qa = i; g.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); sfx("tap"); }; g.append(b); }); top.append(g); }
-    const draw = () => { row.innerHTML = ""; row.classList.remove("go");
-      s.dials.forEach((d, i) => { if (i) row.append(el("i", "rlwave", s.wave || "〰️")); const o = d.opts[pick[i]], b = el("button", "rldev", `<small>${d.label}</small><i>${o.e}</i><span>${o.t}</span><em>▼ 눌러서 바꾸기</em>`); b.type = "button"; b.dataset.rl = i;
-        b.onclick = () => { pick[i] = (pick[i] + 1) % d.opts.length; sfx("tap"); draw(); }; row.append(b); }); };
-    draw();
-    return () => {
-      if (s.q && qa !== s.q.ans) return qa < 0 ? "먼저 위의 질문에 답을 골라 보자." : s.q.why;
-      const bad = s.dials.findIndex((d, i) => pick[i] !== d.ans); if (bad >= 0) return s.dials[bad].why;
-      row.classList.add("go"); return true;
+  // 정보 통신 ①: 흩어진 자료 조각을 골라 순서대로 놓으면 쓸모 있는 정보가 된다
+  decode(s, box) {
+    const at = s.slots.map(() => -1), pool = el("div", "tray2"), row = el("div", "dcrow"), screen = el("div", "dcscreen"); box.append(screen, row, pool);
+    const order = s.frags.map((_, i) => i).sort((a, b) => ((a * 5 + 2) % s.frags.length) - ((b * 5 + 2) % s.frags.length));
+    const draw = () => {
+      pool.innerHTML = ""; row.innerHTML = "";
+      order.filter(i => !at.includes(i)).forEach(i => { const b = el("button", "chip", s.frags[i]); b.type = "button"; b.dataset.fr = i; b.onclick = () => { const k = at.indexOf(-1); if (k >= 0) { at[k] = i; sfx("tap"); draw(); } }; pool.append(b); });
+      s.slots.forEach((sl, k) => { const b = el("button", "dcslot" + (at[k] >= 0 ? " full" : ""), `<small>${sl}</small><b>${at[k] >= 0 ? s.frags[at[k]] : "?"}</b>`); b.type = "button"; b.dataset.ds = k; b.onclick = () => { at[k] = -1; draw(); }; row.append(b); });
+      screen.innerHTML = `${s.screen || "📟 화면"}: <b>${at.map(i => i >= 0 ? s.frags[i] : "___").join(" ")}</b>`;
     };
+    draw();
+    return () => { if (at.includes(-1)) return "빈칸이 있다. 조각을 눌러 칸을 채우자."; const bad = at.find(i => s.junk && s.junk[i]); if (bad !== undefined) return s.junk[bad];
+      return at.every((i, k) => i === s.ans[k]) || s.why; };
+  },
+  // 정보 통신 ②: 곳마다 유선(선)과 무선(전파) 중 알맞은 방식을 고른다
+  wave(s, box) {
+    const pick = s.dests.map(() => ""), tower = el("div", "wvtower", `<i>${s.srcE || "📡"}</i><b>${s.src}</b>`), list = el("div", "wvlist"); box.append(tower, list);
+    const draw = () => { list.innerHTML = "";
+      s.dests.forEach((d, i) => { const r = el("div", "wvrow"), line = el("span", "wvline " + (pick[i] || "none"), pick[i] === "wire" ? "━━━━━━" : pick[i] === "air" ? "〰️〰️〰️" : "· · · ·");
+        const b = el("button", "opt", pick[i] === "wire" ? "🔌 유선" : pick[i] === "air" ? "📶 무선" : "눌러서 고르기"); b.type = "button"; b.dataset.wv = i;
+        b.onclick = () => { pick[i] = pick[i] === "wire" ? "air" : "wire"; sfx("tap"); draw(); };
+        r.append(line, el("span", "wvdest", `<i>${d.e}</i><b>${d.n}</b><small>${d.d}</small>`), b); list.append(r); }); };
+    draw();
+    return () => { const i = s.dests.findIndex((d, k) => pick[k] !== d.ans); return i < 0 || (pick[i] ? s.dests[i].why : "아직 방식을 고르지 않은 곳이 있다."); };
+  },
+  // 정보 통신 ③: 안테나를 돌려 송신 → (위성) 전송 → 수신으로 신호를 잇는다
+  dish(s, box) {
+    const ang = s.dishes.map(d => d.start), wrap = el("div", "dsh"), ctl = el("div", "dshctl"); box.append(wrap, ctl);
+    const P = s.points, ok = i => Math.abs(((ang[i] - s.dishes[i].target + 540) % 360) - 180) <= 8;
+    const draw = () => {
+      const beams = s.dishes.map((d, i) => { const [x, y] = P[d.at], r = ang[i] * Math.PI / 180; return `<line class="beam ${ok(i) ? "on" : ""}" x1="${x}" y1="${y}" x2="${x + Math.cos(r) * 230}" y2="${y + Math.sin(r) * 230}"/>`; }).join("");
+      wrap.innerHTML = `<svg viewBox="0 0 400 260">${beams}${Object.entries(P).map(([k, [x, y]]) => `<text x="${x}" y="${y + 9}" class="dsi">${s.icons[k]}</text><text x="${x}" y="${y + 34}" class="dsl">${s.names[k]}</text>`).join("")}</svg>
+        <p class="dsm">신호 세기 ${"▮".repeat(s.dishes.filter((_, i) => ok(i)).length * 3)}${"▯".repeat((s.dishes.length - s.dishes.filter((_, i) => ok(i)).length) * 3)}</p>`;
+      ctl.innerHTML = ""; s.dishes.forEach((d, i) => { const g = el("div", "dshg", `<b>${d.n}</b>`); [["↺", -15], ["↻", 15]].forEach(([t, v]) => { const b = el("button", "opt", t); b.type = "button"; b.dataset.dsh = i + (v > 0 ? "+" : "-"); b.onclick = () => { ang[i] = (ang[i] + v + 360) % 360; sfx("tap"); draw(); }; g.append(b); }); ctl.append(g); });
+    };
+    draw();
+    return () => { const i = s.dishes.findIndex((_, k) => !ok(k)); return i < 0 || s.dishes[i].why; };
   },
   signal(s, box) {
     const lamps = el("div", "slamps"), play = el("button", "opt", "▶ 신호 다시 보기"); play.type = "button";
@@ -809,7 +839,7 @@ const W = {
       }
       bagRow.innerHTML = "";
       const inv = S.inv.filter(x => !Object.keys(fit).some(k => fit[k] === x));
-      if (!inv.length && Object.values(s.parts).some(q => q.need)) bagRow.append(el("small", "", "가방이 비어 있다. 부품 창고에서 필요한 것을 챙겨 오자."));
+      if (!inv.length && Object.entries(s.parts).some(([id, q]) => q.need && !fit[id])) bagRow.append(el("small", "", "가방이 비어 있다. 부품 창고에서 필요한 것을 챙겨 오자."));
       inv.forEach(x => { const c = itemChip(x); c.classList.toggle("sel", hold === x); c.onclick = () => { hold = hold === x ? null : x; build(); }; bagRow.append(c); });
     }
     board.addEventListener("click", e => {
@@ -1227,7 +1257,7 @@ function openStation(i) {
     cleanup.forEach(f => f()); cleanup = [];
     const k = S.prog[st.id] || 0, s = st.steps[k];
     $("ov-title").textContent = `${st.name} — ${s.title}`;
-    $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
+    $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.tip ? s.info.replace(/<br><b>하는 법<\/b>:[^]*$/, "") : s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
     $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
     check = W[s.type](s, $("ov-box"), () => { S.pen = (S.pen || 0) + PEN; save(); });
