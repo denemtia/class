@@ -124,7 +124,7 @@ export const G3B = {
     const cap = M.capsule(T), chute = M.parachute(T), boat = M.ship(T); chute.visible = false; scene.add(cap, chute, boat);
     const buoys = []; for (let i = 0; i < 4; i++) { const b = new T.Mesh(new T.SphereGeometry(.3, 8, 6), new T.MeshLambertMaterial({color: 0xffcc33})); scene.add(b); buoys.push(b); }
     let x, y, vy, open, tx, mv = 0, state; sea.material.flatShading = true;
-    const reset = () => { x = (Math.random() - .5) * 10; y = 60; vy = -14; open = false; tx = (Math.random() - .5) * 14; state = 0; tgt.position.x = tx; boat.position.set(tx + 7, 0, -4); buoys.forEach((b, i) => b.position.set(tx + Math.cos(i * 1.57) * 2.6, .1, Math.sin(i * 1.57) * 2.6)); };
+    const reset = () => { x = (Math.random() - .5) * 10; y = 60; vy = -14; open = false; tx = (Math.random() - .5) * 14; state = 0; tgt.position.x = tx; boat.position.set(tx + 9, 0, -16); boat.rotation.y = .6; buoys.forEach((b, i) => b.position.set(tx + Math.cos(i * 1.57) * 2.6, .1, Math.sin(i * 1.57) * 2.6)); };
     reset();
     const btns = pad(c, [["-1", "◀"], ["chute", "☂️"], ["1", "▶"]]);
     btns.forEach(b => { b.onpointerdown = e => { e.stopPropagation(); const k = b.dataset.k; if (k === "chute") { if (!open) { open = true; if (y > 30) { c.toast("너무 일찍 폈다! 바람에 밀린다", false); mv = (Math.random() - .5) * 6; } } } else mv = +k * 5; }; b.onpointerup = () => { if (b.dataset.k !== "chute") mv = 0; }; });

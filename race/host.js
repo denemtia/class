@@ -1,5 +1,5 @@
 // 기술 파티 — 선생님(프로젝터) 화면. 미니게임 5개를 무작위로 뽑아 같은 시간표로 진행하고, 게임마다 순위 점수를 매겨 1등을 정한다.
-import {avatarURL, connect, sfx} from "./core.js";
+import {avatarURL, connect, sfx, music, musicMute, musicIsOff} from "./core.js";
 import {GAMES, TL, CYCLE, makePlan} from "./party.js";
 
 const $ = id => document.getElementById(id);
@@ -15,6 +15,7 @@ const flag = p => p.on === false ? `<i class="st off">연결 끊김</i>` : p.awa
 const push = () => net && net.db.update(net.me, {no: 0, name: "선생님", host: true, party: 1, ...H, seen: net.db.serverTimestamp()});
 const show = id => document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== id);
 const bg = n => $("bg").style.backgroundImage = `url(img/${n}.webp)`;
+const setHTML = (el, html) => { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } }; // 바뀔 때만 다시 그려 애니메이션이 끊기지 않게
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 async function start() {
@@ -37,13 +38,15 @@ function award(i) {
   if (H.done.includes(i)) return; const ps = players().map(p => ({uid: p.uid, s: (p.gs && p.gs[i]) || 0})).sort((a, b) => b.s - a.s);
   ps.forEach((p, r) => { H.tot[p.uid] = (H.tot[p.uid] || 0) + (p.s > 0 ? PTS[r] ?? 2 : 1); }); H.done = [...H.done, i]; push();
 }
+const bgmOf = G => G.live ? "live" : G.view === "3D" ? "play3d" : "play2d";
+$("b-snd").textContent = musicIsOff() ? "🔇" : "🔊"; $("b-snd").onclick = () => { $("b-snd").textContent = musicMute(!musicIsOff()) ? "🔇" : "🔊"; };
 function tick() {
   const ps = players(), aw = ps.filter(p => p.away).length; $("info").textContent = `코드 ${code} · 입장 ${ps.length}명` + (aw ? ` · 👀 다른 화면 ${aw}명` : "");
   $("b-mng").textContent = aw ? `👥 학생 관리 (👀${aw})` : "👥 학생 관리"; $("b-mng").classList.toggle("alert", !!aw); if (!$("mng").hidden) mngList(ps);
   $("b-start").hidden = H.phase === "party"; $("b-skip").hidden = H.phase !== "party";
-  if (H.phase === "lobby" || H.phase === "end" && false) { show("lobby"); bg("key"); $("cnt").textContent = ps.length;
-    $("crowd").innerHTML = ps.sort((a, b) => a.no - b.no).map(p => `<div class="who"><img src="${face(p.ava)}" alt=""><span>${p.no}. ${esc(p.name)}</span>${flag(p)}</div>`).join(""); return; }
-  if (H.phase === "end") return endView(ps);
+  if (H.phase === "lobby" || H.phase === "end" && false) { music("lobby"); show("lobby"); bg("key"); $("cnt").textContent = ps.length;
+    setHTML($("crowd"), ps.sort((a, b) => a.no - b.no).map(p => `<div class="who"><img src="${face(p.ava)}" alt=""><span>${p.no}. ${esc(p.name)}</span>${flag(p)}</div>`).join("")); return; }
+  if (H.phase === "end") { music("win"); return endView(ps); }
   const el = (net.now() - H.t0) / 1000;
   if (el < 0) { stage("🎉 파티 시작!", "", "", "", Math.ceil(-el)); return; }
   const i = Math.floor(el / CYCLE), sub = el - i * CYCLE;
@@ -51,6 +54,7 @@ function tick() {
   const G = GAMES[H.plan[i]];
   if (sub < TL.ready) { stage(`GAME ${i + 1} / ${H.plan.length}`, "🎲", "", "룰렛이 돌아가요…", Math.ceil(TL.ready - sub), true, i); bg("key"); return; }
   if (sub < TL.ready + TL.how) { stage(`GAME ${i + 1} / ${H.plan.length}`, G.icon, G.name, `${G.view === "3D" ? "🕶️ 1인칭 3D" : "🖼️ 2D"} · ${G.how}`, Math.ceil(TL.ready + TL.how - sub)); bg(G.bg || "key"); return; }
+  music(sub < TL.ready + TL.how + TL.play ? bgmOf(G) : "lobby");
   if (sub < TL.ready + TL.how + TL.play) return board(ps, i, G, Math.ceil(TL.ready + TL.how + TL.play - sub), false);
   if (sub > TL.ready + TL.how + TL.play + 1.5) award(i);
   board(ps, i, G, Math.ceil(CYCLE - sub), true);
@@ -66,8 +70,8 @@ function board(ps, i, G, left, res) {
   show("board"); bg(G.bg || "key"); $("ptitle").textContent = `${G.icon} ${G.name}` + (res ? " — 결과!" : ""); $("ptimer").textContent = `⏱ ${left}`;
   const sc = p => res ? (p.gs && p.gs[i]) ?? p.cur ?? 0 : p.gi === i ? p.cur || 0 : 0;
   const list = ps.sort((a, b) => res ? (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0) : sc(b) - sc(a)).slice(0, 14), max = Math.max(1, ...list.map(p => res ? H.tot[p.uid] || 0 : sc(p)));
-  $("lb").innerHTML = list.map((p, r) => { const v = res ? H.tot[p.uid] || 0 : sc(p); return `<div class="row"><b>${["🥇", "🥈", "🥉"][r] || r + 1}</b><img src="${face(p.ava)}" alt=""><span>${esc(p.name)} ${flag(p)}</span><div><div class="barx" style="width:${v / max * 100}%"></div></div><span>${res ? `🏆 ${v}` : `⭐ ${v}`}</span></div>`; }).join("")
-    + (res ? `<p style="text-align:center;font-size:20px;margin-top:8px;opacity:.85">누적 순위 (이번 게임 점수: 1등 10 · 2등 8 · 3등 6 …)</p>` : "");
+  setHTML($("lb"), list.map((p, r) => { const v = res ? H.tot[p.uid] || 0 : sc(p); return `<div class="row"><b>${["🥇", "🥈", "🥉"][r] || r + 1}</b><img src="${face(p.ava)}" alt=""><span>${esc(p.name)} ${flag(p)}</span><div><div class="barx" style="width:${v / max * 100}%"></div></div><span>${res ? `🏆 ${v}` : `⭐ ${v}`}</span></div>`; }).join("")
+    + (res ? `<p style="text-align:center;font-size:20px;margin-top:8px;opacity:.85">누적 순위 (이번 게임 점수: 1등 10 · 2등 8 · 3등 6 …)</p>` : ""));
 }
 function endView(ps) {
   show("end"); bg("final"); const list = ps.sort((a, b) => (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0)), top = [list[1], list[0], list[2]];
@@ -89,4 +93,9 @@ $("mng-list").onclick = e => { const r = e.target.closest("[data-ren]"), k = e.t
     H.ctl = {...H.ctl, [p.uid]: {...H.ctl[p.uid], n}}; push(); $("mng-list").dataset.sig = ""; mngList(players()); }
   if (k) { const p = players().find(x => x.uid === k.dataset.kick); if (!p || !confirm(`${p.no}번 ${p.name}을(를) 내보낼까요?\n(학생 화면이 입장 화면으로 돌아가요. 다시 들어올 수는 있어요.)`)) return;
     H.ctl = {...H.ctl, [p.uid]: {k: net.now()}}; delete H.tot[p.uid]; push(); $("mng-list").dataset.sig = ""; mngList(players()); } };
+// ── 게임 미리 해보기(점검용): 선생님 화면 위에 학생 화면을 띄워 한 게임만 혼자 해 본다 ──
+$("b-try").onclick = () => { $("try").hidden = false; $("try-list").innerHTML = Object.entries(GAMES).map(([id, g]) => `<button type="button" data-try="${id}" style="background-image:linear-gradient(#0b1020aa,#0b1020ee),url(img/${g.bg || "key"}.webp)"><span>${g.icon}</span><b>${g.name}</b><small>${g.view === "3D" ? "🕶️ 3D" : "🖼️ 2D"}${g.live ? " · 실시간" : ""}</small></button>`).join(""); $("try-frame").hidden = true; $("try-list").hidden = false; };
+$("try-list").onclick = e => { const b = e.target.closest("[data-try]"); if (!b) return; const f = $("try-frame"); f.src = "./?try=" + b.dataset.try + (location.hash === "#test" ? "#test" : ""); f.hidden = false; $("try-list").hidden = true; $("try-back").hidden = false; };
+$("try-back").onclick = () => { $("try-frame").src = "about:blank"; $("try-frame").hidden = true; $("try-list").hidden = false; $("try-back").hidden = true; };
+$("try-x").onclick = () => { $("try-frame").src = "about:blank"; $("try").hidden = true; $("try-back").hidden = true; };
 start();

@@ -1,12 +1,12 @@
 // 기술 파티 — 학생 화면. 선생님 화면이 정한 5게임을 같은 시간표로 진행한다(준비 3초 · 설명 8초 · 게임 45초 · 결과 5초).
 // 선생님은 자기 기록의 ctl[uid]로 이름 바꾸기(n)·내보내기(k: 시각)를 보낸다. 학생은 다른 화면으로 가면 away를 올린다.
-import {COLORS, HATS, avatar, avatarURL, connect, sfx} from "./core.js";
+import {COLORS, HATS, avatar, avatarURL, connect, sfx, music} from "./core.js";
 import {GAMES, TL, CYCLE, makePlan} from "./party.js";
 const $ = id => document.getElementById(id);
 const room = typeof ROOM === "string" ? ROOM : "";
 const KEY = "party-" + (room || "solo");
 let S = {}; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} put(); };
+const save = () => { if (new URLSearchParams(location.search).get("try")) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} put(); };
 const show = id => document.querySelectorAll(".scr").forEach(e => e.hidden = e.id !== id);
 
 // ── 연결 ──
@@ -93,7 +93,7 @@ async function getThree() {
   return three = {T, renderer};
 }
 async function play(i, gid, endAt) {
-  running = i; cur = 0; const G = GAMES[gid]; show("game"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
+  running = i; cur = 0; const G = GAMES[gid]; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
   const ui = $("gui"), cv = $("cv"), cv3 = $("cv3"), g = cv.getContext("2d"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let toastT = 0;
   const ctx = {g, ui, ava: S.ava, W: () => innerWidth, H: () => innerHeight,
@@ -117,7 +117,7 @@ async function play(i, gid, endAt) {
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
   stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
     if (is3) { ctx.scene.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); }
-    running = -1; stopGame = null; $("pexit").hidden = $("ptag").hidden = true;
+    running = -1; stopGame = null; $("pexit").hidden = $("ptag").hidden = true; music("");
     if (prac) { prac = false; cur = 0; if (!plan()) lobby(); return; }
     S.gs = {...(S.gs || {}), [i]: cur}; save(); put(true); };
   $("hud").textContent = "⭐ 0"; raf = requestAnimationFrame(frame);
@@ -130,5 +130,8 @@ async function play(i, gid, endAt) {
 // 시작
 $("pexit").onclick = () => stopGame && stopGame();
 $("net").textContent = room ? "연결 중…" : "혼자 연습";
-if (!S.name) joinScreen(); else { startNet(); lobby(); }
+// 선생님 미리 해보기: ?try=게임id — 입장 없이 그 게임만 혼자 바로 시작
+const TRY = new URLSearchParams(location.search).get("try");
+if (TRY && GAMES[TRY] && !room) { S = {no: 0, name: "선생님", ava: {c: 5, h: 1}}; solo = {plan: [TRY], t0: Date.now() + 300}; $("again").hidden = true; $("net").textContent = "🧪 미리 해보기"; }
+else if (!S.name) joinScreen(); else { startNet(); lobby(); }
 $("again").onclick = () => { if (confirm("이름·캐릭터를 다시 정할까요?")) { S = {}; save(); location.reload(); } };

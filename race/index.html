@@ -95,6 +95,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 #rs-score,#en-score{font-size:clamp(70px,16vw,120px);color:#ffe66d;-webkit-text-stroke:3px #5a2a00;paint-order:stroke fill;text-shadow:0 7px 0 #5a2a00,0 0 30px #ffd93d99;animation:pop .5s}
 #rs-icon{font-size:80px}#res>p:not([id]){font-size:24px}
 #again{font-family:inherit}
+#lb-prac[hidden],#lb-prac-note[hidden]{display:none!important}
 .gearbar{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:0;right:0;display:flex;gap:10px;justify-content:center;pointer-events:none}.gearbar button{pointer-events:auto;font-family:inherit;font-size:24px;border:4px solid #fff;border-radius:20px;padding:8px 16px;min-width:min(28vw,150px);background:linear-gradient(#4a4f9a,#2a2e6a);color:#fff;box-shadow:0 6px 0 #15183f;display:flex;flex-direction:column;align-items:center}.gearbar button small{font-size:13px;opacity:.85}.gearbar button.on{background:linear-gradient(#fff27a,#ff9f1c);color:#5a2a00;box-shadow:0 6px 0 #b35c00;transform:translateY(-3px)}
 </style>
 </head>
@@ -113,7 +114,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
   <div class="card"><img id="lb-ava" alt=""><p id="lb-name" style="font-size:24px;font-weight:800"></p>
     <p id="lb-wait" class="pulse" style="font-size:20px;margin-top:8px">선생님이 시작하면 미니게임 5판이 이어져요!<br>점수를 모아 <b>오늘의 1등</b>에 도전!</p>
     <button id="lb-solo" class="big" type="button" hidden style="margin-top:12px">혼자 연습하기 ▶</button>
-    <button id="lb-prac" class="big" type="button" hidden style="margin-top:10px">🎮 기다리는 동안 연습하기</button><small id="lb-prac-note" style="opacity:.75">연습 점수는 순위에 안 들어가요 · 선생님이 시작하면 바로 넘어가요</small></div>
+    <button id="lb-prac" class="big" type="button" hidden style="margin-top:10px;display:block;margin-inline:auto">🎮 기다리는 동안 연습하기</button><small id="lb-prac-note" style="opacity:.75;display:block;margin-top:6px">연습 점수는 순위에 안 들어가요 · 선생님이 시작하면 바로 넘어가요</small></div>
 </section>
 <section id="card" class="scr bgimg" hidden><p id="cd-icon"></p><p id="cd-title"></p><p id="cd-badge"></p><p id="cd-how"></p><p id="cd-big"></p></section>
 <section id="game" class="scr" hidden>
