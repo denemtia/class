@@ -1651,3 +1651,18 @@ async function netStart() {
 // 시작: 하던 게임이 있으면 이어서
 if (!S.name) screen("join");
 else { netStart(); if (S.theme && THEMES[S.theme] && S.t0 && !S.done) play(); else pick(); }
+
+// 태블릿 대응: 화면 높이 변수(dvh를 모르는 브라우저용)와, 손가락으로 안 내려가는 기기를 위한 ▲▼ 스크롤 버튼
+const setVh = () => document.documentElement.style.setProperty("--vh", innerHeight / 100 + "px");
+setVh(); addEventListener("resize", setVh); addEventListener("orientationchange", () => setTimeout(setVh, 300));
+{
+  const main = $("ov-main"), wrap = el("div", "ovscroll"), up = el("button", "", "▲"), down = el("button", "", "▼");
+  up.type = down.type = "button"; up.ariaLabel = "위로"; down.ariaLabel = "아래로"; wrap.append(up, down); wrap.hidden = true;
+  document.querySelector("#ov .board").append(wrap);
+  const sync = () => { const over = main.scrollHeight > main.clientHeight + 8; wrap.hidden = !over; up.disabled = main.scrollTop < 4; down.disabled = main.scrollTop + main.clientHeight >= main.scrollHeight - 4; };
+  const go = d => { main.scrollBy({top: d * main.clientHeight * .7, behavior: "smooth"}); setTimeout(sync, 400); };
+  up.onclick = () => go(-1); down.onclick = () => go(1);
+  main.addEventListener("scroll", sync, {passive: true}); addEventListener("resize", sync);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(sync); ro.observe(main); ro.observe($("ov-box")); }
+  new MutationObserver(sync).observe(main, {childList: true, subtree: true});
+}
