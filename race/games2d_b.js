@@ -94,23 +94,44 @@ export const G2B = {
     }};
   }},
 
-  // 📨 패킷 배달: 라우터를 눌러 길을 이어 목적지까지
-  packet: {name: "패킷 배달", icon: "📨", view: "2D", bg: "key", how: "편지(📨)가 있는 곳에서 시작해 <b>선으로 이어진 라우터를 차례로 탭</b>해서 목적지(🖥️)까지 배달해요. 짧은 길일수록 점수가 커요!", start(c) {
-    let nodes, edges, cur, goal, path, trail = [];
-    const gen = () => { const n = 9; nodes = Array.from({length: n}, (_, i) => ({x: .12 + (i % 3) * .38 + (Math.random() - .5) * .1, y: .3 + Math.floor(i / 3) * .22 + (Math.random() - .5) * .06}));
-      edges = []; for (let i = 0; i < n; i++) { if (i % 3 < 2) edges.push([i, i + 1]); if (i < 6) edges.push([i, i + 3]); if (i % 3 < 2 && i < 6 && Math.random() < .4) edges.push([i, i + 4]); }
-      cur = R(n); const d = bfsAll(cur); goal = +Object.keys(d).sort((a, b) => d[b] - d[a])[0]; path = 0; trail = [cur];
-      c.banner?.("📨 → 🖥️ 라우터를 따라 배달!"); };
-    const bfsAll = a => { const dist = {[a]: 0}, q = [a]; while (q.length) { const u = q.shift(); for (const [x, y] of edges) { const v = x === u ? y : y === u ? x : -1; if (v >= 0 && !(v in dist)) { dist[v] = dist[u] + 1; q.push(v); } } } return dist; };
-    const bfs = (a, b) => bfsAll(a)[b] ?? 99;
+  // 📨 패킷 배달: 넓은 인터넷 망에서 라우터마다 문제의 정답 쪽 길로 패킷을 보낸다
+  packet: {name: "패킷 배달 대작전", icon: "📨", view: "2D", bg: "key", how: "편지(📨)는 <b>패킷</b>이 되어 라우터를 거쳐 목적지 컴퓨터(🖥️)로 가요. 라우터마다 <b>문제</b>가 나오면 길 위의 <b>정답 쪽 라우터를 탭</b>! 정답 길은 목적지로 가까워지고, 틀리면 패킷이 헤매요.", start(c) {
+    const BANK = [
+      {q: "정보를 작게 나눈 조각은?", o: ["패킷", "택배", "엽서"]}, {q: "패킷이 갈 길을 골라 주는 장치는?", o: ["라우터", "스피커", "프린터"]},
+      {q: "인터넷에서 컴퓨터의 주소는?", o: ["IP 주소", "우편 번호", "전화번호부"]}, {q: "정보를 보내는 단계는?", o: ["송신", "수신", "저장"]},
+      {q: "정보를 받는 단계는?", o: ["수신", "송신", "전송"]}, {q: "송신과 수신 사이 단계는?", o: ["전송", "저장", "출력"]},
+      {q: "빛으로 패킷을 보내는 선은?", o: ["광케이블", "고무줄", "전깃줄 장식"]}, {q: "선 없이 패킷을 보내는 것은?", o: ["와이파이", "랜선", "광케이블"]},
+      {q: "전 세계 컴퓨터를 잇는 망은?", o: ["인터넷", "도서관", "지하철"]}, {q: "나라 사이 바다 밑으로 잇는 선은?", o: ["해저 케이블", "빨랫줄", "전화 코드"]},
+      {q: "패킷이 목적지에 모이면?", o: ["다시 합쳐 원래 정보", "모두 버린다", "소리로 바뀐다"]}, {q: "길이 막히면 라우터는?", o: ["다른 길로 보낸다", "멈춘다", "패킷을 지운다"]},
+      {q: "멀리 떨어진 곳에 정보를 보내는 기술은?", o: ["통신", "조리", "재봉"]}, {q: "목적에 맞게 정리된 것은?", o: ["정보", "자료", "잡음"]},
+      {q: "무선 통신에 쓰이는 것은?", o: ["전파", "랜선", "동축 케이블"]}, {q: "통신 위성은 어디에?", o: ["우주(지구 둘레)", "바닷속", "땅속"]},
+      {q: "이메일을 보내는 쪽은?", o: ["송신자", "수신자", "라우터"]}, {q: "휴대폰으로 사진을 받는 것은?", o: ["수신", "송신", "전송"]}];
+    const C = 6, Rn = 3; let nodes, edges, adj, cur, goal, trail, q, choices, flash = 0, hops = 0;
+    const gen = () => { nodes = []; for (let r = 0; r < Rn; r++) for (let col = 0; col < C; col++) nodes.push({x: .08 + col * .168 + (Math.random() - .5) * .04, y: .32 + r * .2 + (Math.random() - .5) * .05, col, r});
+      edges = []; const id = (col, r) => r * C + col; for (let r = 0; r < Rn; r++) for (let col = 0; col < C; col++) { if (col < C - 1) edges.push([id(col, r), id(col + 1, r)]); if (r < Rn - 1 && Math.random() < .6) edges.push([id(col, r), id(col, r + 1)]); if (col < C - 1 && r < Rn - 1 && Math.random() < .45) edges.push([id(col, r), id(col + 1, r + 1)]); if (col < C - 1 && r > 0 && Math.random() < .45) edges.push([id(col, r), id(col + 1, r - 1)]); }
+      adj = nodes.map((_, i) => edges.filter(e => e.includes(i)).map(e => e[0] === i ? e[1] : e[0])); cur = id(0, R(Rn)); goal = id(C - 1, R(Rn)); trail = [cur]; hops = 0; ask(); };
+    const dist = () => { const d = nodes.map(() => 99); d[goal] = 0; const qq = [goal]; while (qq.length) { const u = qq.shift(); for (const v of adj[u]) if (d[v] > d[u] + 1) { d[v] = d[u] + 1; qq.push(v); } } return d; };
+    const ask = () => { const d = dist(), nb = shuffle(adj[cur].filter(v => !trail.includes(v) || v === goal)); if (!nb.length) { trail = [cur]; return ask(); }
+      const best = nb.reduce((a, v) => d[v] < d[a] ? v : a, nb[0]), others = nb.filter(v => v !== best).slice(0, 2); const Q = pick(BANK); q = Q.q; const wrong = shuffle(Q.o.slice(1));
+      choices = [{v: best, t: Q.o[0], ok: true}, ...others.map((v, k) => ({v, t: wrong[k % wrong.length], ok: false}))]; c.banner?.(`📨 ${q}`); };
     gen();
-    c.on(window, "pointerdown", e => { const w = c.W(), h = c.H(), i = nodes.findIndex(p => Math.hypot(p.x * w - e.clientX, p.y * h - e.clientY) < 40); if (i < 0) return;
-      if (!edges.some(([a, b]) => (a === cur && b === i) || (b === cur && a === i))) return c.toast("선이 이어진 라우터만!", false);
-      cur = i; path++; trail.push(i); if (cur === goal) { const best = bfs(trail[0], goal), pts = Math.max(30, 120 - (path - best) * 30); c.add(pts); c.toast(path === best ? "📬 최단 배달!" : "📬 배달 완료", true); setTimeout(gen, 400); } });
-    return {update() {
-      const g = c.g, w = c.W(), h = c.H(); scene2(g, "key", w, h, .45);
-      g.lineWidth = 6; for (const [a, b] of edges) { const on = trail.includes(a) && trail.includes(b) && Math.abs(trail.indexOf(a) - trail.indexOf(b)) === 1; g.strokeStyle = on ? "#ffd93d" : "#33507a"; g.beginPath(); g.moveTo(nodes[a].x * w, nodes[a].y * h); g.lineTo(nodes[b].x * w, nodes[b].y * h); g.stroke(); }
-      nodes.forEach((p, i) => { g.fillStyle = i === goal ? "#5cffb0" : i === cur ? "#ffd93d" : "#2b4a7a"; g.beginPath(); g.arc(p.x * w, p.y * h, 30, 0, 7); g.fill(); text(g, i === goal ? "🖥️" : i === cur ? "📨" : "📶", p.x * w, p.y * h, 26); });
+    const P = (i, w, h) => [nodes[i].x * w, nodes[i].y * h];
+    c.on(window, "pointerdown", e => { if (flash) return; const w = c.W(), h = c.H(); let hit = null;
+      for (const ch of choices) { const [x1, y1] = P(cur, w, h), [x2, y2] = P(ch.v, w, h); if (Math.hypot(x2 - e.clientX, y2 - e.clientY) < 42 || Math.hypot((x1 + x2) / 2 - e.clientX, (y1 + y2) / 2 - e.clientY) < 50) hit = ch; }
+      if (!hit) return; hops++; cur = hit.v; trail.push(cur);
+      if (hit.ok) { c.add(30); c.toast("✅ 정답 길! 목적지에 가까워졌어요", true); } else { c.add(-10); c.toast(`❌ 정답은 「${choices.find(x => x.ok).t}」 — 패킷이 헤매요`, false); }
+      if (cur === goal) { c.add(80); c.toast(`📬 배달 완료! (${hops}번 만에)`, true); flash = .9; } else ask(); });
+    return {update(dt, t) {
+      const g = c.g, w = c.W(), h = c.H(); if (flash) { flash -= dt; if (flash <= 0) { flash = 0; gen(); } }
+      scene2(g, "key", w, h, .5);
+      g.lineCap = "round"; for (const [a, b] of edges) { const on = trail.includes(a) && trail.includes(b) && Math.abs(trail.indexOf(a) - trail.indexOf(b)) === 1, [x1, y1] = P(a, w, h), [x2, y2] = P(b, w, h); g.strokeStyle = on ? "#ffd93d" : "#2f5a9a"; g.lineWidth = on ? 8 : 5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+      // 데이터 흐름 점
+      g.fillStyle = "#7cf0ff"; for (let k = 0; k < edges.length; k += 2) { const [a, b] = edges[k], f = ((t / 1600) + k * .37) % 1, [x1, y1] = P(a, w, h), [x2, y2] = P(b, w, h); g.beginPath(); g.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, 3, 0, 7); g.fill(); }
+      nodes.forEach((p, i) => { const [x, y] = P(i, w, h); g.fillStyle = i === goal ? "#5cffb0" : i === cur ? "#ffd93d" : "#16305e"; g.strokeStyle = "#7cf0ff"; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill(); g.stroke(); text(g, i === goal ? "🖥️" : i === cur ? "📨" : "📶", x, y, 20); });
+      if (!flash) for (const ch of choices) { const [x1, y1] = P(cur, w, h), [x2, y2] = P(ch.v, w, h), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, tw = Math.min(170, w * .17);
+        g.fillStyle = "#fffbe6"; roundRect(g, mx - tw / 2, my - 17, tw, 34, 12); g.fill(); g.strokeStyle = "#ff9f1c"; g.lineWidth = 3; g.stroke(); text(g, ch.t, mx, my, 15, "#222", tw - 10);
+        g.strokeStyle = `rgba(255,217,61,${.5 + Math.sin(t / 200) * .4})`; g.lineWidth = 4; g.beginPath(); g.arc(x2, y2, 30, 0, 7); g.stroke(); }
+      text(g, `홉 ${hops} · 🖥️ 목적지까지 ${dist()[cur]}칸`, w / 2, h * .92, 18, "#bff1ff");
     }};
   }},
 
