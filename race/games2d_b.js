@@ -1,32 +1,64 @@
-// 테크 파티 2D 미니게임 2차
+// 기술 파티 2D 미니게임 2차
 import {roundRect, avatar} from "./core.js";
-import {scene2, topCar} from "./games2d.js";
+import {scene2, topCar, img} from "./games2d.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW} from "./qs.js";
 
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
 const R = n => Math.floor(Math.random() * n);
 
 export const G2B = {
-  // 🚦 교차로 신호: 신호등을 눌러 차들이 부딪히지 않게
-  traffic: {name: "교차로 신호 정리", icon: "🚦", view: "2D", bg: "city", how: "가운데 <b>신호등을 탭</b>하면 가로·세로 신호가 바뀌어요. 차가 부딪히지 않게 번갈아 보내 주세요!", start(c) {
-    let green = "h", cars = [], spawn = 0, cool = 0;
-    c.on(window, "pointerdown", () => { if (cool <= 0) { green = green === "h" ? "v" : "h"; cool = .3; } });
-    return {update(dt) {
-      const g = c.g, w = c.W(), h = c.H(), cx = w / 2, cy = h / 2, L = 44; cool -= dt;
-      spawn -= dt; if (spawn <= 0) { spawn = .9 + Math.random() * .6; const d = pick(["h", "v"]); cars.push({d, p: -.1, col: pick(["#ff5b5b", "#4d8dff", "#ffd93d", "#6bdc5a", "#ffffff", "#ff8a1f"]), stop: false}); }
-      for (const car of cars) { const atLine = car.p > .36 && car.p < .42, can = green === car.d, ahead = cars.some(k => k !== car && k.d === car.d && k.p > car.p && k.p - car.p < .07);
-        if ((atLine && !can) || ahead) continue; car.p += dt * .18; }
-      // 충돌: 교차로 안에 가로·세로 차가 동시에
-      const inH = cars.filter(k => k.d === "h" && k.p > .42 && k.p < .58), inV = cars.filter(k => k.d === "v" && k.p > .42 && k.p < .58);
-      if (inH.length && inV.length) { c.add(-40); c.toast("💥 쾅! 신호를 바꿔 주세요", false); cars = cars.filter(k => !inH.includes(k) && !inV.includes(k)); }
-      cars = cars.filter(k => { if (k.p > 1.05) { c.add(20); return false; } return true; });
-      scene2(g, "city", w, h); g.fillStyle = "#3b3f4a"; g.fillRect(0, cy - L, w, 2 * L); g.fillRect(cx - L, 0, 2 * L, h);
-      g.fillStyle = "#fff"; for (let x = 0; x < w; x += 40) g.fillRect(x, cy - 2, 20, 4); for (let y = 0; y < h; y += 40) g.fillRect(cx - 2, y, 4, 20);
-      g.fillStyle = "#fff"; for (let i = 0; i < 6; i++) { g.fillRect(cx - L - 34, cy - L + 6 + i * 14, 26, 7); g.fillRect(cx - L + 6 + i * 14, cy - L - 34, 7, 26); }
-      for (const k of cars) { const x = k.d === "h" ? k.p * w : cx + L * .45, y = k.d === "h" ? cy - L * .45 : k.p * h; topCar(g, x, y, k.d === "h" ? 0 : Math.PI / 2, k.col, 1.3); }
-      g.fillStyle = "#222"; roundRect(g, cx + L + 8, cy - L - 70, 60, 64, 12); g.fill();
-      text(g, green === "h" ? "➡🟢" : "➡🔴", cx + L + 38, cy - L - 52, 18); text(g, green === "v" ? "⬇🟢" : "⬇🔴", cx + L + 38, cy - L - 24, 18);
-      c.banner?.(green === "h" ? "가로 차 출발! (탭하면 세로로)" : "세로 차 출발! (탭하면 가로로)");
+  // 🚦 교통 타이쿤: 교차로 3곳의 신호를 관리하고, 번 돈으로 센서 신호·ITS를 사서 자동화
+  traffic: {name: "교통 타이쿤", icon: "🚦", view: "2D", bg: "city", how: "교차로 <b>3곳</b>의 신호등을 <b>탭</b>해서 가로·세로 차를 번갈아 보내요. 차가 지나가면 💰! 부딪히거나 오래 기다리면 손해. 💰로 <b>📡 센서 신호</b>(감지→판단→작동 자동 제어)와 <b>🧠 ITS 교통 센터</b>를 사서 도시를 자동으로! 🚨경찰차는 먼저 보내 주세요.", start(c) {
+    const sheet = img("cars"), Q = [
+      {q: "신호등이 차를 감지해 스스로 바뀌는 것은 어떤 원리?", o: ["감지 → 판단 → 작동", "송신 → 전송 → 수신", "자료 → 정보"]},
+      {q: "정보 통신으로 교통을 관리하는 시스템은?", o: ["지능형 교통 시스템(ITS)", "증기 기관", "자기 부상"]},
+      {q: "긴급 차량(경찰차·구급차)이 오면?", o: ["먼저 지나가게 한다", "끝까지 기다리게 한다", "경적을 울린다"]},
+      {q: "버스 도착 시간 안내판은 무엇을 보여 주나?", o: ["정보", "자료", "소음"]},
+      {q: "차 위치를 알려 주는 위성 신호는?", o: ["GPS", "블루투스", "적외선"]},
+      {q: "교통 카메라가 찍은 차량 수는 정리 전엔?", o: ["자료", "정보", "지식"]},
+      {q: "자동차는 어떤 수송 수단?", o: ["육상", "해상", "항공"]},
+      {q: "하이패스 단말기는 어떤 통신?", o: ["무선", "유선", "우편"]}];
+    const X = [.2, .5, .8], sig = X.map(() => ({g: "h", cool: 0, auto: false})); let cars = [], sh = .5, sv = X.map(() => 1 + Math.random()), money = 0, happy = 100, its = false, qT = 12, quiz = null, el = 0;
+    const geo = () => { const w = c.W(), h = c.H(), L = Math.max(26, Math.min(40, h * .05)); return {w, h, L, cy: h * .5, xs: X.map(x => x * w), v: Math.max(80, w * .11), cw: L * 1.5}; };
+    const earn = n => { money += n; if (n > 0) c.add(n); };
+    const shop = () => { const auto = sig.filter(s => s.auto).length; c.ui.innerHTML = `<div class="tyshop"><button type="button" data-buy="s" ${auto >= 3 || its ? "disabled" : ""}>📡 센서 신호 <b>💰150</b><small>${auto}/3곳 자동</small></button><button type="button" data-buy="i" ${its ? "disabled" : ""}>🧠 ITS 교통 센터 <b>💰400</b><small>${its ? "운영 중 · 수입 ×2" : "전체 자동 · 수입 ×2"}</small></button></div>${quiz ? `<div class="tyquiz"><p>📋 교통 공부 보너스 💰80</p><b>${quiz.q}</b>${quiz.opts.map((o, i) => `<button type="button" data-qa="${i}">${o}</button>`).join("")}</div>` : ""}`;
+      c.ui.querySelectorAll("[data-buy]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); const k = b.dataset.buy;
+        if (k === "s") { if (money < 150) return c.toast("💰이 모자라요 (150)", false); const s = sig.find(s => !s.auto); if (!s) return; money -= 150; s.auto = true; c.toast("📡 센서가 차를 감지 → 판단 → 신호 작동! (자동 제어)", true); }
+        if (k === "i") { if (money < 400) return c.toast("💰이 모자라요 (400)", false); money -= 400; its = true; sig.forEach(s => s.auto = true); c.toast("🧠 ITS: 정보 통신으로 도시 교통을 한 번에 관리!", true); }
+        shop(); });
+      c.ui.querySelectorAll("[data-qa]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); const ok = quiz.opts[+b.dataset.qa] === quiz.a; if (ok) { earn(80); c.toast("📋 정답! 💰+80", true); } else c.toast(`정답: ${quiz.a}`, false); quiz = null; qT = 14; shop(); }); };
+    shop();
+    c.on(window, "pointerdown", e => { if (e.target.closest("button")) return; const G = geo(); let k = 0; G.xs.forEach((x, i) => { if (Math.abs(e.clientX - x) < Math.abs(e.clientX - G.xs[k])) k = i; }); const s = sig[k]; if (s.cool > 0) return; s.g = s.g === "h" ? "v" : "h"; s.cool = .25; });
+    const drawCar = (g, x, y, ang, k, cw) => { if (sheet.complete && sheet.naturalWidth) { g.save(); g.translate(x, y); g.rotate(ang); g.drawImage(sheet, k * 200, 0, 200, 125, -cw / 2, -cw * .31, cw, cw * .62); g.restore(); } else topCar(g, x, y, ang, ["#ff5b5b", "#4d8dff", "#ffd93d", "#6bdc5a", "#fff", "#ff8a1f"][k], cw / 44); };
+    return {update(dt, t) {
+      const G = geo(), g = c.g, {w, h, L, cy, xs, v, cw} = G; el += dt;
+      // 차 만들기 (가로 큰길 1줄 + 교차로마다 세로 1줄)
+      sh -= dt; if (sh <= 0) { sh = .9 + Math.random() * .7; if (!cars.some(k => k.d === "h" && k.p < cw * 1.2)) cars.push({d: "h", p: -cw, k: Math.random() < .12 ? 4 : Math.random() < .15 ? 5 : R(4), wait: 0}); }
+      sv.forEach((s, i) => { sv[i] -= dt; if (sv[i] <= 0) { sv[i] = 1.8 + Math.random() * 1.6; if (!cars.some(k => k.d === "v" && k.i === i && k.p < cw * 1.2)) cars.push({d: "v", i, p: -cw, k: Math.random() < .12 ? 4 : Math.random() < .15 ? 5 : R(4), wait: 0}); } });
+      // 센서 자동 신호: 기다리는 차가 많은 쪽으로
+      sig.forEach((s, i) => { s.cool -= dt; if (!s.auto || s.cool > 0) return; const near = d => cars.filter(k => k.d === d && (d === "h" ? k.p < xs[i] - L && k.p > xs[i] - L - cw * 4 : k.i === i && k.p < cy - L && k.p > cy - L - cw * 4));
+        const inside = cars.some(k => (k.d === "h" && Math.abs(k.p - xs[i]) < L + cw / 2) || (k.d === "v" && k.i === i && Math.abs(k.p - cy) < L + cw / 2)); if (inside) return;
+        const nh = near("h"), nv = near("v"), em = d => (d === "h" ? nh : nv).some(k => k.k === 4); const want = em("h") ? "h" : em("v") ? "v" : nh.length > nv.length + 1 ? "h" : nv.length > nh.length + 1 ? "v" : s.g; if (want !== s.g) { s.g = want; s.cool = 1.2; } });
+      // 움직이기
+      for (const k of cars) { const head = k.p + cw / 2; let stop = false;
+        if (k.d === "h") { for (let i = 0; i < 3; i++) if (sig[i].g === "v" && head > xs[i] - L - 14 && head < xs[i] - L + 2) stop = true; if (cars.some(o => o !== k && o.d === "h" && o.p > k.p && o.p - k.p < cw * 1.25)) stop = true; }
+        else { if (sig[k.i].g === "h" && head > cy - L - 14 && head < cy - L + 2) stop = true; if (cars.some(o => o !== k && o.d === "v" && o.i === k.i && o.p > k.p && o.p - k.p < cw * 1.25)) stop = true; }
+        if (stop) { k.wait += dt; if (k.wait > 7 && !k.honk) { k.honk = 1; happy = Math.max(0, happy - 6); earn(-10); c.toast(k.k === 4 ? "🚨 경찰차가 막혔어요! 먼저 보내 주세요" : "빵빵! 너무 오래 기다려요 😠", false); } }
+        else k.p += v * dt * (k.k === 5 ? .8 : 1); }
+      // 부딪힘
+      for (let i = 0; i < 3; i++) { const a = cars.filter(k => k.d === "h" && Math.abs(k.p - xs[i]) < L * .8), b = cars.filter(k => k.d === "v" && k.i === i && Math.abs(k.p - cy) < L * .8);
+        if (a.length && b.length) { earn(-40); happy = Math.max(0, happy - 12); c.toast(`💥 ${i + 1}번 교차로 사고! 신호를 바꿔요`, false); cars = cars.filter(k => !a.includes(k) && !b.includes(k)); } }
+      cars = cars.filter(k => { const end = k.d === "h" ? w + cw : h + cw; if (k.p > end) { const base = k.k === 5 ? 25 : k.k === 4 ? (k.wait < 1 ? 30 : 5) : 10; earn(Math.round(base * (its ? 2 : 1))); happy = Math.min(100, happy + .6); return false; } return true; });
+      qT -= dt; if (qT <= 0 && !quiz) { const q = pick(Q); quiz = {q: q.q, a: q.o[0], opts: shuffle(q.o)}; shop(); }
+      // 그리기
+      scene2(g, "city", w, h); g.fillStyle = "#3b3f4a"; g.fillRect(0, cy - L, w, 2 * L); for (const x of xs) g.fillRect(x - L, 0, 2 * L, h);
+      g.fillStyle = "#ffd93d"; for (let x = 0; x < w; x += 36) if (!xs.some(ix => Math.abs(x + 9 - ix) < L + 10)) g.fillRect(x, cy - 1.5, 18, 3);
+      g.fillStyle = "#fff"; xs.forEach(x => { for (let j = 0; j < 5; j++) { g.fillRect(x - L - 16, cy - L + 6 + j * (2 * L - 8) / 5, 10, (2 * L - 8) / 5 - 4); g.fillRect(x - L + 6 + j * (2 * L - 8) / 5, cy - L - 16, (2 * L - 8) / 5 - 4, 10); } });
+      for (const k of cars) { if (k.d === "h") drawCar(g, k.p, cy + L * .45, 0, k.k, cw); else drawCar(g, xs[k.i] - L * .45, k.p, Math.PI / 2, k.k, cw); if (k.k === 4 && Math.floor(t / 200) % 2) { g.fillStyle = "#ff2a2a88"; g.beginPath(); g.arc(k.d === "h" ? k.p : xs[k.i] - L * .45, k.d === "h" ? cy + L * .45 : k.p, cw * .45, 0, 7); g.fill(); } }
+      sig.forEach((s, i) => { const x = xs[i] + L + 10, y = cy - L - 78; g.fillStyle = "#1b1f27"; roundRect(g, x, y, 46, 70, 10); g.fill(); g.fillStyle = s.g === "h" ? "#4fe36b" : "#ff4655"; g.beginPath(); g.arc(x + 23, y + 20, 11, 0, 7); g.fill(); g.fillStyle = s.g === "v" ? "#4fe36b" : "#ff4655"; g.beginPath(); g.arc(x + 23, y + 50, 11, 0, 7); g.fill();
+        text(g, "➡", x + 23, y + 20, 12, "#000"); text(g, "⬇", x + 23, y + 50, 12, "#000"); text(g, s.auto ? "📡" : `${i + 1}`, x + 23, y - 12, 16, "#fff"); });
+      g.fillStyle = "#000b"; roundRect(g, 10, 54, 230, 64, 14); g.fill(); g.textAlign = "left"; g.font = "bold 22px sans-serif"; g.fillStyle = "#ffd93d"; g.fillText(`💰 ${money}`, 24, 76); g.fillStyle = happy > 60 ? "#5cffb0" : happy > 30 ? "#ffd93d" : "#ff6b6b"; g.fillText(`${happy > 60 ? "😊" : happy > 30 ? "😐" : "😠"} 만족도 ${Math.round(happy)}%`, 24, 104);
+      c.banner?.(its ? "🧠 ITS 운영 중 — 수입 2배!" : "신호등을 탭해서 3곳을 관리해요");
     }};
   }},
 
@@ -82,22 +114,43 @@ export const G2B = {
     }};
   }},
 
-  // ⚙️ 기어 연결: 출력 바퀴를 표시된 방향으로
-  gear: {name: "기어 방향 맞추기", icon: "⚙️", view: "2D", bg: "key", how: "맞물린 기어는 <b>반대로</b> 돌아요. 기어 개수를 <b>＋ / －</b>로 바꿔 마지막 바퀴가 <b>화살표 방향</b>으로 돌게 한 뒤 ✅를 눌러요!", start(c) {
-    let n = 2, want = 1, spin = 0;
-    const next = () => { want = Math.random() < .5 ? 1 : -1; n = 2 + R(3); };
-    c.ui.innerHTML = `<div class="kbtns"><button type="button" data-k="-1">－</button><button type="button" data-k="ok" style="background:#2d8a4d">✅</button><button type="button" data-k="1">＋</button></div>`;
-    c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); const k = b.dataset.k;
-      if (k === "ok") { const dir = n % 2 ? 1 : -1; if (dir === want) { c.add(60); c.toast("⚙️ 딱 맞아!", true); next(); } else { c.add(-20); c.toast("반대로 돈다! 기어 하나를 더하거나 빼 봐", false); } }
-      else n = Math.max(2, Math.min(7, n + +k)); });
-    next();
-    return {update(dt) {
-      const g = c.g, w = c.W(), h = c.H(); spin += dt * 2; scene2(g, "run", w, h, .55);
-      const r = Math.min(w / (n * 2.2), 60), y = h * .45, x0 = w / 2 - (n - 1) * r * 1.9 / 2;
-      for (let i = 0; i < n; i++) { const x = x0 + i * r * 1.9, a = spin * (i % 2 ? -1 : 1); g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = i === 0 ? "#ffb23d" : i === n - 1 ? "#5cd5ff" : "#aab"; g.beginPath();
-        for (let k = 0; k < 16; k++) { const t = k / 16 * Math.PI * 2, rr = k % 2 ? r : r * .82; g.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); } g.fill(); g.fillStyle = "#1a2230"; g.beginPath(); g.arc(0, 0, r * .25, 0, 7); g.fill(); g.restore(); }
-      text(g, "🦶 페달 ↻", x0, y + r + 24, 16); text(g, `바퀴가 돌아야 할 방향: ${want > 0 ? "↻ 시계" : "↺ 반시계"}`, w / 2, h * .2, 24, "#ffd93d");
-      c.banner?.(`기어 ${n}개`);
+  // 🚲 자전거 변속 언덕 레이스: 길에 맞는 기어를 골라 멀리 가기
+  gear: {name: "자전거 변속 레이스", icon: "🚲", view: "2D", bg: "run", how: "언덕길을 달려요! <b>오르막 ⛰️ = 1단(가벼운 기어, 힘↑)</b>, <b>평지 = 2단</b>, <b>내리막 = 3단(무거운 기어, 속도↑)</b>. 아래 버튼으로 기어를 바꿔 길에 맞추면 쌩쌩, 틀리면 헉헉!", start(c) {
+    // 길: 구간마다 오르막/평지/내리막
+    const segs = []; let gx = 0, gy = 0; const addSeg = () => { const k = pick(["up", "flat", "down", "up", "flat", "down"]), len = 380 + Math.random() * 260, sl = k === "up" ? -.32 : k === "down" ? .3 : 0; segs.push({k, x0: gx, x1: gx + len, y0: gy, sl}); gx += len; gy += sl * len; };
+    for (let i = 0; i < 6; i++) addSeg(); segs[0].k = "flat"; segs[0].sl = 0; { let y = 0; for (const sg of segs) { sg.y0 = y; y += sg.sl * (sg.x1 - sg.x0); } gy = y; }
+    const at = x => { while (gx < x + 2000) addSeg(); const sg = segs.find(sg => x >= sg.x0 && x < sg.x1) || segs[segs.length - 1]; return {sg, y: sg.y0 + sg.sl * (x - sg.x0)}; };
+    const IDEAL = {up: 1, flat: 2, down: 3}, NAME = {up: "⛰️ 오르막", flat: "➖ 평지", down: "⛷️ 내리막"};
+    let gear = 2, x = 0, v = 120, crank = 0, gave = 0, lastK = "", hintT = 0;
+    c.ui.innerHTML = `<div class="gearbar">${[1, 2, 3].map(n => `<button type="button" data-g="${n}">${n}단<small>${["가벼움 · 힘↑", "보통", "무거움 · 속도↑"][n - 1]}</small></button>`).join("")}</div>`;
+    const mark = () => c.ui.querySelectorAll("[data-g]").forEach(b => b.classList.toggle("on", +b.dataset.g === gear));
+    c.ui.querySelectorAll("[data-g]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); gear = +b.dataset.g; mark(); }); mark();
+    c.on(window, "keydown", e => { if ("123".includes(e.key)) { gear = +e.key; mark(); } });
+    return {update(dt, t) {
+      const g = c.g, w = c.W(), h = c.H(), {sg} = at(x), off = Math.abs(gear - IDEAL[sg.k]);
+      if (sg.k !== lastK) { lastK = sg.k; c.banner?.(`${NAME[sg.k]} — ${IDEAL[sg.k]}단이 딱!`); }
+      const target = (off === 0 ? 230 : off === 1 ? 130 : 60) + (sg.k === "down" ? 40 : sg.k === "up" ? -30 : 0);
+      v += (target - v) * Math.min(1, dt * 1.5); x += v * dt; crank += v * dt / (14 * gear);
+      hintT -= dt; if (off === 2 && hintT <= 0) { hintT = 3; c.toast(sg.k === "up" ? "헉헉… 오르막엔 가벼운 1단!" : "다리가 헛돌아요! 3단으로!", false); }
+      gave += v * dt; if (gave > 60) { c.add(off === 0 ? 12 : off === 1 ? 6 : 2); gave = 0; }
+      // 그리기: 배경 → 언덕 → 자전거
+      scene2(g, "run", w, h, .1, (x * .1) % w);
+      const sx = w * .3, base = h * .66, Y = xx => base + (at(xx).y - at(x).y);
+      g.fillStyle = "#6b4a2e"; g.beginPath(); g.moveTo(0, h); for (let px = 0; px <= w + 20; px += 16) g.lineTo(px, Y(x + px - sx)); g.lineTo(w, h); g.fill();
+      g.strokeStyle = "#5bbf4f"; g.lineWidth = 10; g.beginPath(); for (let px = 0; px <= w + 20; px += 16) px ? g.lineTo(px, Y(x + px - sx) + 3) : g.moveTo(px, Y(x - sx) + 3); g.stroke();
+      for (let k = Math.floor((x - sx) / 300); k < (x - sx + w) / 300 + 1; k++) { const px = k * 300 - x + sx; if (px < -40 || px > w + 40) continue; const ty = Y(k * 300); g.fillStyle = "#3fae49"; g.beginPath(); g.moveTo(px - 18, ty - 20); g.lineTo(px + 18, ty - 20); g.lineTo(px, ty - 70); g.fill(); g.fillStyle = "#6b4a2e"; g.fillRect(px - 4, ty - 22, 8, 22); }
+      const y0 = Y(x), ang = Math.atan(sg.sl), R = 26;
+      g.save(); g.translate(sx, y0); g.rotate(ang);
+      const wheel = (wx) => { g.save(); g.translate(wx, -R); g.strokeStyle = "#222"; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); g.rotate(crank * gear); g.lineWidth = 1.5; for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(R, 0); g.stroke(); } g.restore(); };
+      wheel(-36); wheel(36);
+      const rr = [14, 10, 6][gear - 1]; g.fillStyle = "#ffb23d"; g.beginPath(); g.arc(-36, -R, rr, 0, 7); g.fill(); g.fillStyle = "#ff8a1f"; g.beginPath(); g.arc(-4, -R, 12, 0, 7); g.fill();
+      g.strokeStyle = "#555"; g.lineWidth = 2; g.beginPath(); g.moveTo(-36, -R - rr); g.lineTo(-4, -R - 12); g.moveTo(-36, -R + rr); g.lineTo(-4, -R + 12); g.stroke();
+      g.strokeStyle = "#ff4655"; g.lineWidth = 5; g.beginPath(); g.moveTo(-36, -R); g.lineTo(-4, -R); g.lineTo(-14, -R - 30); g.closePath(); g.moveTo(-4, -R); g.lineTo(24, -R - 30); g.lineTo(-14, -R - 30); g.moveTo(24, -R - 30); g.lineTo(36, -R); g.moveTo(24, -R - 30); g.lineTo(28, -R - 40); g.stroke();
+      g.strokeStyle = "#333"; g.lineWidth = 4; const pa = crank * 2; g.beginPath(); g.moveTo(-4 + Math.cos(pa) * 10, -R + Math.sin(pa) * 10); g.lineTo(-4 - Math.cos(pa) * 10, -R - Math.sin(pa) * 10); g.stroke();
+      g.restore();
+      avatar(g, sx - 6, y0 - 76 + Math.sin(crank * 2) * 2, 52, c.ava);
+      text(g, `🚲 ${Math.round(v / 6)} km/h · ${gear}단`, sx, y0 - 120, 18, off === 0 ? "#5cffb0" : off === 1 ? "#ffd93d" : "#ff6b6b");
+      g.fillStyle = "#000a"; roundRect(g, w - 190, h * .2, 176, 70, 14); g.fill(); text(g, "앞 톱니 크기 고정", w - 102, h * .2 + 18, 13, "#ccc"); text(g, gear === 1 ? "뒤 톱니 큼 → 힘↑" : gear === 3 ? "뒤 톱니 작음 → 속도↑" : "뒤 톱니 보통", w - 102, h * .2 + 46, 16, "#ffd93d");
     }};
   }},
 
@@ -120,20 +173,30 @@ export const G2B = {
   }},
 
   // ⭕ O/X 점프: 문장을 보고 O 발판이나 X 발판으로
-  oxjump: {name: "O/X 점프 서바이벌", icon: "⭕", view: "2D", bg: "final", how: "문장이 나오면 <b>O 발판이나 X 발판</b>을 탭해서 뛰어요. 시간이 끝나면 틀린 발판이 떨어져요!", start(c) {
-    let q, side = 0, t = 0, fall = 0, x = .5;
-    const next = () => { q = pick(OX); side = 0; t = 5; fall = 0; c.banner?.(q.q); };
-    c.on(window, "pointerdown", e => { if (!fall) side = e.clientX < c.W() / 2 ? "O" : "X"; });
-    next();
-    return {update(dt) {
-      const g = c.g, w = c.W(), h = c.H(); t -= dt; x += ((side === "O" ? .27 : side === "X" ? .73 : .5) - x) * Math.min(1, dt * 8);
-      if (t <= 0 && !fall) { fall = 1.4; const ok = side === q.a; c.add(ok ? 80 : 0); c.toast(ok ? "🎉 정답 발판!" : `💦 정답은 ${q.a}`, ok); }
-      if (fall) { fall -= dt; if (fall <= 0) next(); }
+  oxjump: {name: "O/X 점프 서바이벌", icon: "⭕", view: "2D", bg: "final", live: false, how: "모두 <b>같은 문제</b>를 동시에 풀어요! <b>O 발판이나 X 발판</b>을 탭해서 뛰고, 친구들이 어느 발판에 섰는지도 보여요. 시간이 끝나면 틀린 발판이 떨어져요!", start(c) {
+    // 문제와 시간은 서버 시각으로 맞춰서 모든 학생이 같은 문제를 같은 때 본다
+    const RT = 6400, FALL = 1400, qOf = r => OX[((r * 7919) % OX.length + OX.length) % OX.length];
+    let side = 0, x = .5, round = -1, judged = false, bots = [];
+    c.on(window, "pointerdown", e => { if ((c.now() % RT) < RT - FALL) side = e.clientX < c.W() / 2 ? "O" : "X"; });
+    return {update(dt, t) {
+      const g = c.g, w = c.W(), h = c.H(), now = c.now(), r = Math.floor(now / RT), ph = now % RT, q = qOf(r), falling = ph >= RT - FALL, k = falling ? (ph - (RT - FALL)) / FALL : 0;
+      if (r !== round) { round = r; side = 0; judged = false; c.banner?.(q.q); bots = ["번개봇", "질주봇", "터보봇", "로켓봇"].map((n, i) => ({name: n, ava: {c: i * 3 + 1}, at: .5 + Math.random() * 3, s: Math.random() < .7 ? q.a : q.a === "O" ? "X" : "O"})); }
+      if (falling && !judged) { judged = true; const ok = side === q.a; c.add(ok ? 80 : 0); c.toast(ok ? "🎉 정답 발판!" : `💦 정답은 ${q.a}`, ok); }
+      c.send && c.send({side, r, t: now});
+      x += ((side === "O" ? .27 : side === "X" ? .73 : .5) - x) * Math.min(1, dt * 8);
       scene2(g, "final", w, h); g.fillStyle = "#3ccfff"; g.fillRect(0, h * .82, w, h);
-      [["O", .27, "#ff5b8a"], ["X", .73, "#4d8dff"]].forEach(([k, px, col]) => { const drop = fall && q.a !== k ? (1.4 - fall) * h * .6 : 0;
-        g.fillStyle = col; roundRect(g, px * w - w * .2, h * .58 + drop, w * .4, h * .22, 24); g.fill(); text(g, k, px * w, h * .69 + drop, h * .14); });
-      avatar(g, x * w, h * .5 + (fall && side !== q.a ? (1.4 - fall) * h * .6 : 0), Math.min(90, h * .13), c.ava);
-      text(g, t > 0 ? `⏱ ${Math.ceil(t)}` : "", w / 2, h * .3, 40, "#5b3bff");
+      const drop = kk => falling && q.a !== kk ? k * h * .6 : 0;
+      [["O", .27, "#ff5b8a"], ["X", .73, "#4d8dff"]].forEach(([kk, px, col]) => { g.fillStyle = col; roundRect(g, px * w - w * .2, h * .58 + drop(kk), w * .4, h * .22, 24); g.fill(); text(g, kk, px * w, h * .69 + drop(kk), h * .14); });
+      // 친구들(없으면 연습 봇)
+      let ps = c.peers ? c.peers().filter(p => p.rp && p.rp.r === r) : [];
+      const sec = (RT - FALL - ph) / 1000;
+      if (!(c.peers && c.peers().length)) ps = bots.map(b => ({name: b.name, ava: b.ava, rp: {side: ph / 1000 > b.at ? b.s : 0}}));
+      const cnt = {O: [], X: [], 0: []}; ps.forEach(p => (cnt[p.rp.side || 0] || cnt[0]).push(p));
+      ["O", "X", 0].forEach(sd => cnt[sd].forEach((p, j) => { const cx = (sd === "O" ? .27 : sd === "X" ? .73 : .5) * w + ((j % 6) - 2.5) * Math.min(46, w * .045), cy = h * (sd ? .55 : .4) - Math.floor(j / 6) * 34 + (sd ? drop(sd) : 0), sz = Math.min(44, h * .065);
+        avatar(g, cx, cy, sz, p.ava || {}); text(g, p.name, cx, cy + sz * .55, 12, "#fff"); }));
+      text(g, `O ${cnt.O.length}명 · X ${cnt.X.length}명`, w / 2, h * .9, 20, "#fff");
+      avatar(g, x * w, h * .5 + (falling && side !== q.a ? k * h * .6 : 0), Math.min(90, h * .13), c.ava); text(g, "나", x * w, h * .5 - Math.min(90, h * .13) * .75, 16, "#ffd93d");
+      text(g, !falling ? `⏱ ${Math.ceil(sec)}` : "", w / 2, h * .3, 40, "#5b3bff");
     }};
   }},
 

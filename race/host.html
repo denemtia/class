@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src 'self'; img-src 'self' data: blob:; connect-src https://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
-<title>테크 파티 — 선생님 화면</title>
+<title>기술 파티 — 선생님 화면</title>
 <style>
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:#0b1020;color:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
@@ -31,21 +31,48 @@ main{position:fixed;inset:62px 0 0 0}
 #ptitle{position:absolute;top:14px;left:30px;font-size:30px;font-weight:900}#ptimer{position:absolute;top:10px;right:30px;font-size:44px;font-weight:900;color:#ffd93d}
 #end{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 #podium{display:flex;align-items:flex-end;gap:24px}.pod{display:flex;flex-direction:column;align-items:center;font-size:22px;font-weight:800}.pod img{width:130px}.pod div{width:160px;border-radius:14px 14px 0 0;background:#ffd93d;color:#222;text-align:center;font-size:40px;font-weight:900;padding-top:8px}
+#b-mng.alert{background:#ff4655;color:#fff;animation:blink 1s infinite}@keyframes blink{50%{filter:brightness(1.4)}}
+.st{font-style:normal;font-size:13px;font-weight:800;padding:2px 8px;border-radius:10px;white-space:nowrap}.st.away{background:#ff4655;color:#fff}.st.warn{background:#ffb23d;color:#2a1800}.st.off{background:#666;color:#fff}.st.ok{background:#2d8a4d;color:#fff}
+#mng{position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:center;justify-content:center}#mng[hidden]{display:none}
+.mbox{background:#141a33;border-radius:18px;width:min(900px,94vw);max-height:86vh;display:flex;flex-direction:column;padding:16px}
+.mhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}.mhead b{font-size:24px}.mhead small{flex:1;opacity:.75}
+#mng-list{overflow:auto;display:grid;gap:6px}.mrow{display:grid;grid-template-columns:48px 56px 1fr auto auto auto;align-items:center;gap:10px;background:#ffffff10;border-radius:12px;padding:6px 10px;font-size:18px}.mrow.away{background:#ff465533}.mrow img{width:44px;height:44px}.mrow .btn{font-size:15px;padding:6px 10px}.mrow .kick{background:#ff465544}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style id="skin">
+html,body{font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+header{background:linear-gradient(#1c1f55f0,#0d0f30e0);border-bottom:4px solid #8f7bff;box-shadow:0 6px 20px #0008}
+header h1{font-size:32px;filter:drop-shadow(0 3px 0 #2a1460)}
+.btn{font-family:inherit;font-size:20px;border-radius:16px;background:linear-gradient(#fff27a,#ffc81f 45%,#ff9f1c);box-shadow:0 5px 0 #b35c00,inset 0 3px 0 #fff8;transition:transform .08s}.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #b35c00}
+.btn.ghost{background:linear-gradient(#4a4f9a,#2a2e6a);box-shadow:0 5px 0 #15183f,inset 0 2px 0 #ffffff33}
+#qrbox{border:6px solid #ffd93d;box-shadow:0 8px 0 #b35c00,0 20px 40px #0009;border-radius:26px}#code{color:#5b3bff;text-shadow:0 3px 0 #ffd93d}
+.big{text-shadow:0 4px 0 #2a1460,0 0 20px #5b3bff99}
+.who{background:linear-gradient(#2a2f6bdd,#16193edd);border:3px solid #8f7bff;border-radius:18px;padding:6px 4px;width:104px;box-shadow:0 4px 0 #0007}
+#st-name{color:#ffe66d}#st-big{width:140px;height:140px;line-height:136px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff27a,#ff9f1c);color:#5a2a00;box-shadow:0 8px 0 #b35c00,0 0 40px #ffd93d88}#st-big:empty{display:none}
+#st-sub{background:#0b0d2acc;border:3px solid #ffffff2a;border-radius:22px;padding:14px 22px}#st-sub:empty{display:none}
+#roul span{border-radius:16px;background:linear-gradient(#2a2f6b,#16193e);border:3px solid #ffffff33;box-shadow:0 4px 0 #0008}#roul span.on{background:linear-gradient(#fff27a,#ff9f1c);border-color:#fff;box-shadow:0 0 30px #ffd93d}
+.row{background:linear-gradient(90deg,#2a2f6be6,#16193ec0);border:3px solid #ffffff22;border-radius:99px;padding:4px 14px 4px 8px;box-shadow:0 4px 0 #0007}.row:nth-child(1){border-color:#ffd93d}.row:nth-child(2){border-color:#d9e2ff}.row:nth-child(3){border-color:#ffb27a}
+.row .barx{box-shadow:inset 0 3px 0 #fff6}
+#ptitle{text-shadow:0 4px 0 #2a1460}#ptimer{width:100px;height:100px;line-height:96px;text-align:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8ff0ff,#1f9aa8);color:#03303a;box-shadow:0 6px 0 #0f5f68;font-size:38px}
+.pod div{background:linear-gradient(#fff27a,#ff9f1c);box-shadow:inset 0 4px 0 #fff8,0 8px 0 #b35c00}
+.mbox{border:4px solid #8f7bff;box-shadow:0 8px 0 #3a2a8a,0 20px 40px #000a}.mrow{border-radius:99px}
 </style>
 </head>
 <body>
 <div id="bg"></div>
-<header><h1>🎉 테크 파티</h1><span id="info"></span>
+<header><h1>🎉 기술 파티</h1><span id="info"></span>
   <button id="b-start" class="btn" type="button">▶ 파티 시작 (5게임)</button>
   <button id="b-skip" class="btn ghost" type="button" hidden>다음 단계 ⏭</button>
+  <button id="b-mng" class="btn ghost" type="button">👥 학생 관리</button>
   <button id="b-new" class="btn ghost" type="button">새 코드</button></header>
 <main>
   <section id="lobby" class="view"><div id="qrbox"><div id="qr"></div><p>수업 코드</p><p id="code"></p><small>QR로 들어와 번호·이름·캐릭터를 고르면 여기에 나타나요</small></div>
     <div><p class="big" style="text-align:left">입장한 친구 <span id="cnt">0</span>명</p><div id="crowd"></div></div></section>
   <section id="stage" class="view" hidden><p id="st-top" class="big"></p><div id="roul"></div><p id="st-icon"></p><p id="st-name" class="big"></p><p id="st-sub"></p><p id="st-big"></p></section>
   <section id="board" class="view" hidden><p id="ptitle"></p><p id="ptimer"></p><div id="lb"></div></section>
-  <section id="end" class="view" hidden><p class="big">🏆 오늘의 테크 파티 순위</p><div id="podium"></div><div id="rest" style="font-size:20px;max-width:1100px;text-align:center"></div></section>
+  <section id="end" class="view" hidden><p class="big">🏆 오늘의 기술 파티 순위</p><div id="podium"></div><div id="rest" style="font-size:20px;max-width:1100px;text-align:center"></div></section>
 </main>
+<div id="mng" hidden><div class="mbox"><div class="mhead"><b>👥 학생 관리</b><small>👀 다른 화면 = 지금 다른 앱·탭을 보는 중 · 이탈 N번 = 게임 화면을 떠난 횟수</small><button id="mng-x" class="btn" type="button">닫기</button></div><div id="mng-list"></div></div></div>
 <script src="../common.js"></script>
 <script src="../qrcode.js"></script>
 <script type="module" src="host.js"></script>

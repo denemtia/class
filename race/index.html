@@ -4,13 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src 'self'; img-src 'self' data: blob:; connect-src https://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
-<title>테크 파티</title>
+<title>기술 파티</title>
 <style>
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:#0b1020;color:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;cursor:pointer}
 .scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;overflow:auto;text-align:center;background:center/cover}
 .scr[hidden]{display:none!important}
+#mates{position:absolute;right:8px;top:106px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none;z-index:5;font-size:12px;font-weight:800}#mates b,#mates span{background:#000a;color:#fff;padding:2px 7px;border-radius:9px}#mates b{color:#ffd93d}#mates .me{background:#ffd93d;color:#222}
+.tyshop{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;pointer-events:none}.tyshop button{pointer-events:auto;font:inherit;font-weight:800;border:0;border-radius:14px;padding:8px 14px;background:linear-gradient(#ffd93d,#ff9f1c);color:#2a1800;display:flex;flex-direction:column;align-items:center;line-height:1.2;font-size:15px}.tyshop button small{font-size:12px;opacity:.8}.tyshop button:disabled{background:#5a6275;color:#ddd}
+.tyquiz{position:absolute;left:10px;top:126px;width:min(300px,44vw);background:#141a33ee;border:3px solid #ffd93d;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:15px}.tyquiz p{color:#ffd93d;font-weight:800;margin:0}.tyquiz button{font:inherit;font-weight:800;border:0;border-radius:10px;padding:8px;background:#ffffff22;color:#fff}
+.lrank{position:absolute;left:10px;right:110px;top:106px;display:flex;align-items:center;gap:10px;pointer-events:none}.lrank b{background:#000b;color:#ffd93d;font-size:20px;padding:4px 12px;border-radius:12px;white-space:nowrap}#lr-map{position:relative;flex:1;height:12px;border-radius:6px;background:#ffffff55}#lr-map i{position:absolute;top:-4px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#4d8dff;border:2px solid #fff}#lr-map i.me{background:#ffd93d;z-index:2;transform:scale(1.25)}
+#ptag{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));background:#000a;color:#ffd93d;font-size:14px;font-weight:800;padding:4px 12px;border-radius:12px;pointer-events:none;z-index:6}#ptag[hidden],#pexit[hidden]{display:none}
+#pexit{position:absolute;right:10px;top:54px;z-index:7;font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 12px;background:#ff4655;color:#fff}
 .bgimg{background-image:linear-gradient(#0b1020cc,#0b1020ee),url(img/key.webp)}
 h1{font-size:clamp(28px,7vw,54px);font-weight:900;background:linear-gradient(90deg,#ffd93d,#ff6bd2,#5cd5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .card{background:#141b33ee;border:2px solid #ffffff22;border-radius:22px;padding:18px;width:min(520px,100%);box-shadow:0 10px 30px #0008}
@@ -50,12 +56,52 @@ input{font:inherit;font-size:22px;width:100%;padding:12px;border-radius:12px;bor
 .cgslots{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;gap:8px;width:min(720px,94vw)}.cgslots button{flex:1;height:90px;border-radius:14px;border:3px dashed #fff;background:#0005;font-size:24px;font-weight:900}.cgslots button.full{border-style:solid;background:#c58b42aa}
 #rs-icon{font-size:90px}#rs-score,#en-score{font-size:64px;font-weight:900;color:#ffd93d}#rs-tot{font-size:24px}
 #again{position:fixed;bottom:6px;right:6px;opacity:.35;background:#0006;border:1px solid #fff4;border-radius:8px;padding:3px 8px;font-size:12px;z-index:30}
+@media (max-height:720px){#join h1{font-size:30px}#join{gap:6px;padding:8px}#join .card{padding:10px 14px}#ava-pv{width:96px;height:96px}#colors button{width:30px;height:30px}#hats button{width:36px;height:36px;font-size:18px}#colors,#hats{gap:6px;margin:3px 0}input{font-size:18px;padding:8px;margin:3px 0}#join .big{font-size:22px;padding:10px 22px}#j-msg{min-height:0}}
+@media (max-height:720px) and (min-width:700px){#join-form{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:center;width:min(820px,100%)}#ava-pv{grid-row:1;grid-column:1;justify-self:center}#colors{grid-row:2;grid-column:1}#hats{grid-row:3;grid-column:1}#j-no{grid-row:1;grid-column:2;align-self:end}#j-name{grid-row:2;grid-column:2}#j-msg{grid-column:2}#join-form .big{grid-column:2}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style id="skin">
+/* 게임 느낌 꾸미기 (덧씌우기) */
+html,body{font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:.2px}
+h1{font-size:clamp(34px,8vw,64px);filter:drop-shadow(0 4px 0 #2a1460) drop-shadow(0 0 18px #ff6bd288);transform:rotate(-2deg)}
+.card{position:relative;background:linear-gradient(160deg,#2a2f6be8,#16193ee8);border:4px solid #8f7bff;border-radius:28px;box-shadow:0 8px 0 #3a2a8a,0 18px 40px #0009,inset 0 2px 0 #ffffff33}
+.card::before{content:"";position:absolute;inset:6px;border-radius:22px;border:2px dashed #ffffff22;pointer-events:none}
+input{border:3px solid #7b6bff;background:#0b0d2acc;border-radius:16px;box-shadow:inset 0 3px 0 #0006}
+input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
+.big,.tyshop button{position:relative;font-family:inherit;font-size:26px;border-radius:20px;background:linear-gradient(#fff27a,#ffc81f 45%,#ff9f1c);box-shadow:0 6px 0 #b35c00,0 10px 18px #0006,inset 0 3px 0 #fff8;text-shadow:0 1px 0 #fff8;transition:transform .08s,box-shadow .08s}
+.big:active,.tyshop button:active,.pad3 button:active,.kbtns button:active{transform:translateY(5px);box-shadow:0 1px 0 #b35c00,inset 0 3px 0 #fff8}
+#lb-prac{background:linear-gradient(#8ff0ff,#3ccfcf 50%,#1f9aa8);color:#04343a;box-shadow:0 6px 0 #0f5f68,0 10px 18px #0006,inset 0 3px 0 #fff8;font-size:22px}
+#colors button{border-radius:50%;border:4px solid #fff;box-shadow:0 4px 0 #0006;transition:transform .1s}#colors button.on{transform:scale(1.22);box-shadow:0 0 0 4px #ffd93d,0 4px 0 #0006}
+#hats button{border-radius:14px;border:3px solid #ffffff44;background:linear-gradient(#3a3f80,#22265a);box-shadow:0 4px 0 #0008}#hats button.on{border-color:#ffd93d;background:linear-gradient(#ffe680,#ffb020);transform:translateY(-2px)}
+#ava-pv,#lb-ava{filter:drop-shadow(0 8px 0 #0005);animation:bob2 1.6s infinite ease-in-out}@keyframes bob2{50%{transform:translateY(-8px)}}
+#cd-icon{filter:drop-shadow(0 8px 0 #0006)}
+#cd-title{color:#fff;text-shadow:0 4px 0 #5b3bff,0 0 20px #5b3bffaa}
+#cd-badge{background:linear-gradient(#ff6bd2,#b43bff);box-shadow:0 4px 0 #6a1a8a;font-size:20px}
+#cd-how{background:#0b0d2ad0;border:3px solid #ffffff2a;border-radius:20px;padding:14px 18px}#cd-how:empty{display:none}
+#cd-big{width:110px;height:110px;line-height:104px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff27a,#ff9f1c);color:#5a2a00;box-shadow:0 6px 0 #b35c00,0 0 30px #ffd93d88;font-size:60px;animation:pop .4s}
+#hud,#timer{font-family:inherit;font-size:24px;background:linear-gradient(#2c2f6e,#141640);border:3px solid #ffd93d;border-radius:99px;box-shadow:0 4px 0 #0008;color:#ffe66d}
+#timer{border-color:#5cd5ff;color:#bff1ff}
+#barw{height:14px;border:3px solid #ffffff55;background:#0009}#bar{background:linear-gradient(90deg,#5cffb0,#ffd93d,#ff6b6b);box-shadow:inset 0 2px 0 #fff6}
+#banner{font-family:inherit;background:linear-gradient(#7b5bff,#4a2bd6);border:3px solid #c9b8ff;border-radius:16px;box-shadow:0 5px 0 #2a1480,0 10px 20px #0007;text-shadow:0 2px 0 #2a1480}
+#toast{font-family:inherit;background:none;font-size:clamp(30px,7vw,56px);-webkit-text-stroke:2px #1a0b40;paint-order:stroke fill;text-shadow:0 5px 0 #1a0b40,0 0 24px #000;animation:toastpop .35s cubic-bezier(.2,1.6,.4,1)}@keyframes toastpop{from{transform:translateX(-50%) scale(.4)}}
+#toast.good{color:#7dffb8}#toast.bad{color:#ff9a9a}
+.pad3 button,.kbtns button{font-family:inherit;color:#fff;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#7b8cff,#3a46c8 60%,#232b8a);box-shadow:0 6px 0 #141a5a,0 10px 16px #0007,inset 0 3px 0 #fff6;text-shadow:0 2px 0 #0006}
+.pad3 button{border-radius:50%}
+.tyshop button:disabled{background:linear-gradient(#8a90a8,#5a6275);box-shadow:0 4px 0 #333a4a}
+.tyquiz,.gq{border-radius:20px;box-shadow:0 6px 0 #0008,0 12px 24px #0007}
+.tyquiz button,.doors button{font-family:inherit}
+.mcard{font-family:inherit;box-shadow:0 5px 0 #2a1480}
+#mates b,#mates span{font-family:inherit;font-size:13px;border:2px solid #ffffff33}
+#rs-score,#en-score{font-size:clamp(70px,16vw,120px);color:#ffe66d;-webkit-text-stroke:3px #5a2a00;paint-order:stroke fill;text-shadow:0 7px 0 #5a2a00,0 0 30px #ffd93d99;animation:pop .5s}
+#rs-icon{font-size:80px}#res>p:not([id]){font-size:24px}
+#again{font-family:inherit}
+.gearbar{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:0;right:0;display:flex;gap:10px;justify-content:center;pointer-events:none}.gearbar button{pointer-events:auto;font-family:inherit;font-size:24px;border:4px solid #fff;border-radius:20px;padding:8px 16px;min-width:min(28vw,150px);background:linear-gradient(#4a4f9a,#2a2e6a);color:#fff;box-shadow:0 6px 0 #15183f;display:flex;flex-direction:column;align-items:center}.gearbar button small{font-size:13px;opacity:.85}.gearbar button.on{background:linear-gradient(#fff27a,#ff9f1c);color:#5a2a00;box-shadow:0 6px 0 #b35c00;transform:translateY(-3px)}
 </style>
 </head>
 <body>
 <div id="top"><span id="net"></span></div>
 <section id="join" class="scr bgimg" hidden>
-  <h1>🎉 테크 파티</h1>
+  <h1>🎉 기술 파티</h1>
   <form id="join-form" class="card">
     <canvas id="ava-pv" width="160" height="160"></canvas><div id="colors"></div><div id="hats"></div>
     <input id="j-no" type="number" inputmode="numeric" placeholder="번호" min="1" max="99"><input id="j-name" maxlength="12" placeholder="이름">
@@ -63,19 +109,21 @@ input{font:inherit;font-size:22px;width:100%;padding:12px;border-radius:12px;bor
   </form>
 </section>
 <section id="lobby" class="scr bgimg" hidden>
-  <h1>🎉 테크 파티</h1>
+  <h1>🎉 기술 파티</h1>
   <div class="card"><img id="lb-ava" alt=""><p id="lb-name" style="font-size:24px;font-weight:800"></p>
     <p id="lb-wait" class="pulse" style="font-size:20px;margin-top:8px">선생님이 시작하면 미니게임 5판이 이어져요!<br>점수를 모아 <b>오늘의 1등</b>에 도전!</p>
-    <button id="lb-solo" class="big" type="button" hidden style="margin-top:12px">혼자 연습하기 ▶</button></div>
+    <button id="lb-solo" class="big" type="button" hidden style="margin-top:12px">혼자 연습하기 ▶</button>
+    <button id="lb-prac" class="big" type="button" hidden style="margin-top:10px">🎮 기다리는 동안 연습하기</button><small id="lb-prac-note" style="opacity:.75">연습 점수는 순위에 안 들어가요 · 선생님이 시작하면 바로 넘어가요</small></div>
 </section>
 <section id="card" class="scr bgimg" hidden><p id="cd-icon"></p><p id="cd-title"></p><p id="cd-badge"></p><p id="cd-how"></p><p id="cd-big"></p></section>
 <section id="game" class="scr" hidden>
   <canvas id="cv"></canvas><canvas id="cv3" hidden></canvas>
   <div id="hudbar"><span id="hud">⭐ 0</span><div id="barw"><div id="bar"></div></div><span id="timer"></span></div>
   <div id="banner"></div><div id="toast"></div><div id="gui"></div>
+  <div id="mates"></div><div id="ptag" hidden></div><button id="pexit" type="button" hidden>그만하기 ✖</button>
 </section>
 <section id="res" class="scr bgimg" hidden><p id="rs-icon"></p><p>이번 게임 점수</p><p id="rs-score">0</p><p id="rs-tot"></p><p class="pulse">선생님 화면에서 순위를 확인하세요! <b id="rs-left"></b></p></section>
-<section id="end" class="scr bgimg" hidden><h1 id="en-title">🎉 테크 파티 끝!</h1><div class="card"><p>내 누적 점수</p><p id="en-score">0</p></div></section>
+<section id="end" class="scr bgimg" hidden><h1 id="en-title">🎉 기술 파티 끝!</h1><div class="card"><p>내 누적 점수</p><p id="en-score">0</p></div></section>
 <button id="again" type="button">다시 입장</button>
 <script src="../common.js"></script>
 <script type="module" src="mp.js"></script>

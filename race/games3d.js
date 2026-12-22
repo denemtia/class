@@ -1,4 +1,4 @@
-// 테크 파티 3D(1인칭) 미니게임. ctx에 T(three), scene, camera, renderer가 더해진다.
+// 기술 파티 3D(1인칭) 미니게임. ctx에 T(three), scene, camera, renderer가 더해진다.
 import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, FLOW} from "./qs.js";
 import {sky, tree, building, cloud, cone, cockpit} from "./models.js";
 
