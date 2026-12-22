@@ -613,7 +613,12 @@ const W = {
       if (tmp) { const [x1, y1] = pos(tmp.from); const l = document.createElementNS("http://www.w3.org/2000/svg", "line"); Object.entries({x1, y1, x2: tmp.x - r.left, y2: tmp.y - r.top}).forEach(([k, v]) => l.setAttribute(k, v)); l.classList.add("ctmp"); lines.append(l); }
       board.querySelectorAll(".cport").forEach(b => { b.classList.toggle("sel", b.dataset.port === pick); b.classList.toggle("on", [...links].some(k => k.split("|").includes(b.dataset.port))); });
     };
-    const join = (a, b) => { if (a.split(".")[0] === b.split(".")[0]) return; const k = key(a, b); links.has(k) ? links.delete(k) : links.add(k); board.classList.remove("live"); };
+    // 선을 하나 이을 때마다 바로 맞는지 알려 준다(수업 피드백: 다 잇고 나서야 알 수 있어 포기)
+    const want0 = new Set(s.links.map(([a, b]) => key(a, b)));
+    const join = (a, b) => { if (a.split(".")[0] === b.split(".")[0]) return; const k = key(a, b);
+      if (links.has(k)) { links.delete(k); return; }
+      if (!want0.has(k)) { sfx("bad"); say((s.bad && s.bad[k]) || s.why || "그 둘은 이어지지 않는다."); return; }
+      links.add(k); sfx("tap"); say(links.size === want0.size ? "모든 배관과 전선이 이어졌다! 아래 버튼으로 장치를 켜 보자." : `연결 성공! (${links.size} / ${want0.size})`, true); };
     board.addEventListener("click", e => {
       if (performance.now() - dragEnd < 350) return;   // 끌어서 이은 직후의 클릭은 무시
       const port = e.target.closest(".cport"), path = e.target.closest(".clink");
