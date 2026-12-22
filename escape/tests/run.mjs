@@ -11,7 +11,7 @@ function views(h) { const N = 4, mk = () => Array.from({length: N}, () => Array(
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) for (let y = 0; y < h[z][x]; y++) { t[z][x] = 1; f[N - 1 - y][x] = 1; r[N - 1 - y][N - 1 - z] = 1; } return {f, t, r}; }
 process.on("unhandledRejection", async e => { try { await p.screenshot({path: "/tmp/fail.jpg", quality: 60}); } catch {} console.error("FAIL", e); process.exit(1); });
 const b = await chromium.launch({executablePath: process.env.CHROME || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"]});
-const p = await b.newPage({viewport: {width: 1180, height: 820}});
+const p = await b.newPage({viewport: {width: +(process.env.VW || 1180), height: +(process.env.VH || 820)}, hasTouch: !!process.env.VW});
 const errs = []; p.on("pageerror", e => errs.push(String(e))); p.on("console", m => m.type() === "error" && !/Failed to load resource|net::|gstatic|googleapis|FIREBASE/.test(m.text()) && errs.push(m.text()));
 await p.goto(BASE); await p.fill("#j-no", "7"); await p.fill("#j-name", "테스트"); await p.click("#join-form .btn");
 const SET = s => s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["↑", "→", "↓", "←"] : s.set;
@@ -37,7 +37,7 @@ async function fill(s) {
     if (!(await box.locator(".mgrid.lit").count())) throw "반사경 풀이를 못 찾음"; }
   if (s.type === "slidebox") { const D = {left: [-60, 0], right: [60, 0], up: [0, -60], down: [0, 60]};
     const order = s.panels.map((q, i) => [q.order, i]).sort((a, b) => a[0] - b[0]);
-    const drag = async (i, dir) => { const r = await box.locator(`[data-pn="${i}"]`).boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + D[dir][0], y + D[dir][1], {steps: 5}); await p.mouse.up(); };
+    const drag = async (i, dir) => { await box.locator(`[data-pn="${i}"]`).scrollIntoViewIfNeeded(); const r = await box.locator(`[data-pn="${i}"]`).boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + D[dir][0], y + D[dir][1], {steps: 5}); await p.mouse.up(); };
     const last = order[order.length - 1][1]; await drag(last, s.panels[last].dir); if (!/막고/.test(await msg())) throw "비밀 상자 순서 안내 없음";
     for (const [, i] of order) await drag(i, s.panels[i].dir); }
   if (s.type === "signal") for (const i of s.seq) await box.locator(`[data-lamp="${i}"]`).click();
@@ -125,6 +125,10 @@ for (const [key, T] of Object.entries(THEMES)) {
       // 그 자리의 함정 물건으로 한 번 실패해 본다
       if (s.type === "rig" && s.fail) { const bad = Object.keys(s.fail).find(id => (s.tray || []).includes(id)); if (bad) { await fillWrong(s, bad); } }
       await fill(s);
+      if (process.env.VW) { const bad = await p.evaluate(() => { const m = document.getElementById("ov-main"), ok = document.getElementById("ov-ok").getBoundingClientRect(), bd = document.querySelector("#ov .board").getBoundingClientRect();
+        const out = []; if (ok.bottom > innerHeight + 1 || ok.top < 0) out.push("ok-button offscreen"); if (bd.bottom > innerHeight + 1) out.push("board taller than screen " + Math.round(bd.bottom) + ">" + innerHeight);
+        const cs = getComputedStyle(m); if (m.scrollHeight > m.clientHeight + 4 && !/auto|scroll/.test(cs.overflowY)) out.push("main not scrollable"); return out.join(", "); });
+        if (bad) console.log(`VIEW ${process.env.VW}x${process.env.VH} ${key}/${st.id}/${k}: ${bad}`); }
       if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/${key}-${st.id}-${k}.jpg`, quality: 55});
       await p.click("#ov-ok");
       if (await p.locator("#ov").isVisible()) throw `not solved ${key}/${st.id}/${s.type}: ${await msg()}`;
