@@ -808,8 +808,8 @@ function controls(st,k,s) {
   guide.textContent=tips[s.type];
   const facts=el("details","facts");
   const summary=el("summary","","단서 펼치기");
-  clue.before(facts);facts.append(summary,clue);facts.open=!["dial","draw","place","build"].includes(s.type)&&st.id!=="sw";
-  if(st.id==="sw")guide.textContent="길게 늘어나고 전기가 통하는 막대를 전선 사이에 끼우세요."+(challenge?" 두 손가락으로 벌리거나 눈금을 움직이세요.":"");
+  clue.before(facts);facts.append(summary,clue);facts.open=true;   // 설명을 읽고 풀 수 있게 단서는 늘 펼쳐 둔다(선생님 피드백)
+  if(st.id==="sw")guide.textContent="길게 늘어나고 전기가 통하는 막대를 전선 사이에 끼우세요.";
   if(s.type==="dial"){
     guide.textContent=(q(".ask")?"쪽지를 읽고 위의 단서에서 답을 찾은 뒤, ":"")+"바퀴를 위아래로 밀어 맞추세요."+(challenge?" 바퀴를 돌리면 오른쪽 바퀴도 함께 한 칸 돌아가니 왼쪽부터 맞추세요.":"");
     const lock=q(".lock");
@@ -1008,7 +1008,7 @@ function openStation(i) {
     cleanup.forEach(f => f()); cleanup = [];
     const k = S.prog[st.id] || 0, s = st.steps[k];
     $("ov-title").textContent = `${st.name} — ${s.title}`;
-    $("ov-clue").innerHTML = s.clue || ""; $("ov-note").innerHTML = notebook() + bagHtml();
+    $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
     $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
     check = W[s.type](s, $("ov-box"), () => { S.pen = (S.pen || 0) + PEN; save(); });
