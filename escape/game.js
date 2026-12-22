@@ -654,7 +654,7 @@ const W = {
       pal.innerHTML = ""; map.innerHTML = "";
       s.tray.filter(id => !Object.values(at).includes(id)).forEach(id => { const c = itemChip(id); if (id === sel) c.classList.add("sel"); c.onclick = () => { sel = sel === id ? null : id; draw(); }; pal.append(c); });
       cells.forEach((k, i) => {
-        const t = s.land[k], b = el("button", "gcell slot k-" + k, `<i>${t.e}</i>`); b.type = "button"; b.dataset.slot = i; b.title = t.n;
+        const t = s.land[k], b = el("button", "gcell slot k-" + k, `<i>${t.e}</i><small>${t.s || t.n}</small>`); b.type = "button"; b.dataset.slot = i; b.title = t.n;
         if (at[i]) { const c = itemChip(at[i]); c.onclick = e => { e.stopPropagation(); delete at[i]; draw(); }; b.append(c); b.classList.add("full"); }
         b.onclick = () => { info.innerHTML = `<b>${t.n}</b> — ${t.d}`; if (!sel || at[i]) return; at[i] = sel; sel = null; draw(); };
         map.append(b);
@@ -664,7 +664,7 @@ const W = {
     return () => {
       const placed = Object.entries(at);
       const bad = placed.find(([i, id]) => !s.need[id] || cells[i] !== s.need[id]);
-      if (bad) { const [i, id] = bad; delete at[i]; draw(); return (s.fail && s.fail[id]) || s.why[id] || "그 자리에는 맞지 않는다."; }
+      if (bad) { const [i, id] = bad; delete at[i]; draw(); return (s.fail && s.fail[id]) || (cells[i] === "~" && s.sea?.[id]) || s.why[id] || "그 자리에는 맞지 않는다."; }
       const left = Object.keys(s.need).filter(id => !placed.some(([, x]) => x === id));
       if (left.length) return `아직 세우지 않은 발전기가 ${left.length}기 있다. 지도를 눌러 알맞은 곳을 찾아보자.`;
       return true;
