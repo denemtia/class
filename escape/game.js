@@ -307,7 +307,7 @@ const W = {
   // 목공 비밀 상자: 나뭇결을 따라 미는 판만 미끄러진다. 판을 연 순서대로 다음 판 표시가 나온다
   slidebox(s, box) {
     const open = s.panels.map(() => false), wrapEl = el("div", "sbox");
-    box.append(el("p", "guide", "판을 손가락으로 밀어 보세요. 나뭇결을 거슬러 밀면 걸리고, 다른 판이 막고 있으면 덜컥 멈춥니다."), wrapEl);
+    box.append(el("p", "guide", "판을 손가락으로 쭉 밀어 보세요. 나뭇결(줄무늬) 방향으로만 미끄러지고, 다른 판이 막고 있으면 덜컥 멈춥니다."), wrapEl);
     const D = {left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1]};
     s.panels.forEach((pn, i) => {
       const b = el("div", "spanel g-" + (pn.dir === "left" || pn.dir === "right" ? "h" : "v") + " n-" + pn.dir, `<b>${pn.mark}</b>`), under = el("div", "sunder", pn.under);
@@ -320,11 +320,12 @@ const W = {
     });
     function push(i, dir) {
       const pn = s.panels[i], b = wrapEl.querySelector(`[data-pn="${i}"]`);
+      // 나뭇결과 같은 축이면 어느 쪽으로 밀어도 된다(선생님 피드백: 홈을 손잡이로 착각)
       const axisOk = (pn.dir === "left" || pn.dir === "right") === (dir === "left" || dir === "right");
       const blocked = s.panels.findIndex((q, j) => q.order < pn.order && !open[j]);
-      if (dir === pn.dir && blocked < 0) { open[i] = true; b.classList.add("open"); b.style.translate = `${D[dir][0] * 78}% ${D[dir][1] * 78}%`; sfx("take"); return; }
+      if (axisOk && blocked < 0) { open[i] = true; b.classList.add("open"); b.style.translate = `${D[dir][0] * 78}% ${D[dir][1] * 78}%`; sfx("take"); return; }
       b.classList.remove("jig"); void b.offsetWidth; b.classList.add("jig"); sfx("bad");
-      say(!axisOk ? "끼익… 나뭇결을 거슬러 미니 판이 꽉 걸린다." : dir !== pn.dir ? "결 방향은 맞는데 이쪽은 막혀 있다. 손가락 홈이 파인 쪽을 보자." : "덜컥. 다른 판이 안에서 막고 있다. 먼저 열어야 할 판이 있다.");
+      say(!axisOk ? "끼익… 나뭇결을 거슬러 미니 판이 꽉 걸린다. 줄무늬 방향으로 밀어 보자." : "덜컥. 다른 판이 안에서 막고 있다. 먼저 열어야 할 판이 있다.");
     }
     return () => open.every(Boolean) || "아직 닫힌 판이 있다. 모든 판을 열어야 안쪽 열쇠가 나온다.";
   },
