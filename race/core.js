@@ -31,3 +31,15 @@ export async function connect(room) {
   return {db, d, uid, me: db.ref(d, `escape/${room}/${uid}`), all: db.ref(d, `escape/${room}`), now: () => Date.now() + off};
 }
 export const sfx = (() => { const A = {}; return n => { try { const a = (A[n] ||= new Audio(`../escape/audio/sfx/${n}.mp3`)).cloneNode(); a.volume = .6; a.play().catch(() => {}); } catch {} }; })();
+
+// 배경 음악: 한 곡씩 반복. 선생님 화면(교실 스피커)에서 틀고, 학생은 혼자 연습·미리 해보기 때만.
+let bgmA = null, bgmN = "", bgmOff = false; try { bgmOff = localStorage.getItem("party-mute") === "1"; } catch {}
+export function music(n) {
+  if (n === bgmN && bgmA) { if (!bgmOff && bgmA.paused) bgmA.play().catch(() => {}); return; }
+  bgmN = n; if (bgmA) { bgmA.pause(); bgmA = null; } if (!n) return;
+  bgmA = Object.assign(new Audio(`audio/${n}.mp3`), {loop: true, volume: .35}); if (!bgmOff) bgmA.play().catch(() => {});
+}
+export function musicMute(off) { bgmOff = off; try { localStorage.setItem("party-mute", off ? "1" : "0"); } catch {} if (bgmA) off ? bgmA.pause() : bgmA.play().catch(() => {}); return off; }
+export const musicIsOff = () => bgmOff;
+// 브라우저는 첫 터치 전에는 소리를 막으므로, 첫 터치 때 다시 틀어 본다
+addEventListener("pointerdown", () => { if (bgmA && !bgmOff && bgmA.paused) bgmA.play().catch(() => {}); });
