@@ -4,110 +4,78 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src 'self'; img-src 'self' data: blob:; connect-src https://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
-<title>테크 배틀로얄</title>
+<title>테크 파티</title>
 <style>
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:#0b1020;color:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;cursor:pointer}
-.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;overflow:auto;text-align:center}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;overflow:auto;text-align:center;background:center/cover}
 .scr[hidden]{display:none!important}
-.bgimg{background:linear-gradient(#0b1020cc,#0b1020ee),url(img/key.webp) center/cover}
-h1{font-size:clamp(28px,7vw,54px);font-weight:900;letter-spacing:-1px;background:linear-gradient(90deg,#ffd93d,#ff6bd2,#5cd5ff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.bgimg{background-image:linear-gradient(#0b1020cc,#0b1020ee),url(img/key.webp)}
+h1{font-size:clamp(28px,7vw,54px);font-weight:900;background:linear-gradient(90deg,#ffd93d,#ff6bd2,#5cd5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .card{background:#141b33ee;border:2px solid #ffffff22;border-radius:22px;padding:18px;width:min(520px,100%);box-shadow:0 10px 30px #0008}
 input{font:inherit;font-size:22px;width:100%;padding:12px;border-radius:12px;border:2px solid #ffffff33;background:#0006;color:#fff;margin:6px 0;user-select:text;-webkit-user-select:text}
 .big{font-size:24px;font-weight:800;padding:14px 26px;border:0;border-radius:16px;background:linear-gradient(#ffd93d,#ff9f1c);color:#2a1800;box-shadow:0 5px 0 #b35c00}
-.big:active{transform:translateY(3px);box-shadow:0 2px 0 #b35c00}
 #colors,#hats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0}
 #colors button{width:40px;height:40px;border-radius:10px;border:3px solid #fff8}
 #hats button{width:44px;height:44px;border-radius:10px;border:2px solid #fff4;background:#0005;font-size:22px}
-#top{position:fixed;top:6px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;z-index:20;font-size:14px;pointer-events:none}
-#me-badge{padding:3px 10px;border-radius:99px;background:#0008}#me-badge:empty{display:none}#me-badge.ghost{color:#c8b6ff}#me-badge.alive{color:#6bffb0}
-#net{opacity:.8;padding:3px 8px;background:#0006;border-radius:99px}
-#lb-ava{width:128px;height:128px;image-rendering:pixelated}
+#top{position:fixed;top:6px;right:8px;z-index:20;font-size:13px;pointer-events:none}#net{opacity:.8;padding:3px 8px;background:#0006;border-radius:99px}
+#lb-ava{width:128px;height:128px}
 .pulse{animation:pulse 1.4s infinite}@keyframes pulse{50%{opacity:.45}}
-#in-img{width:min(720px,94vw);aspect-ratio:16/9;object-fit:cover;border-radius:18px;border:3px solid #fff3}
-#in-title{font-size:clamp(28px,6vw,44px);font-weight:900}
-#in-how{font-size:clamp(17px,3.6vw,22px);line-height:1.5}
-#in-count{font-size:72px;font-weight:900;color:#ffd93d;min-height:80px}
-#game{padding:0}
-#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#hud{position:absolute;top:34px;right:10px;font-size:22px;font-weight:800;background:#0009;padding:4px 12px;border-radius:12px;z-index:3}
-#barw{position:absolute;top:34px;left:10px;width:40%;height:12px;background:#0009;border-radius:6px;overflow:hidden;z-index:3}#bar{height:100%;width:0;background:linear-gradient(90deg,#5cffb0,#ffd93d)}
-#gui{position:absolute;inset:0;pointer-events:none;z-index:4}
-#gui>*{pointer-events:auto}
-.gq{position:absolute;top:118px;left:50%;transform:translateX(-50%);width:min(680px,94vw);background:#1c2f7aee;border:3px solid #9fb6ff;border-radius:18px;padding:10px 16px;font-size:clamp(18px,3.8vw,26px);font-weight:800}
-.doors{position:absolute;top:200px;left:50%;transform:translateX(-50%);display:flex;gap:10px;width:min(680px,94vw)}
-.doors button{flex:1;min-height:92px;border-radius:16px 16px 6px 6px;border:4px solid #fff;background:linear-gradient(#ffb23d,#ff7a1a);font-size:clamp(16px,3.4vw,24px);font-weight:900;color:#2b1200;box-shadow:0 6px 0 #8a3a00}
-.doors button.bad{background:#555;color:#bbb;box-shadow:none;animation:shake .3s}
-@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
-.pop{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);font-size:clamp(26px,6vw,46px);font-weight:900;background:#000a;padding:14px 26px;border-radius:20px;white-space:nowrap;animation:popin .35s}
-.pop.good{color:#5cffb0}@keyframes popin{from{transform:translate(-50%,-50%) scale(.5)}}
-.kbtns{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 14px}
-.kbtns button{width:min(28vw,150px);height:min(28vw,150px);border-radius:50%;border:4px solid #fff8;background:#0007;font-size:48px}
-#wt-score,#en-score{font-size:56px;font-weight:900;color:#ffd93d}
-#wt-msg{font-size:clamp(18px,4vw,24px);line-height:1.5}
-#final{background:linear-gradient(#0b1020bb,#0b1020ee),url(img/final.webp) center/cover}
-#fn-q{font-size:clamp(22px,5vw,36px);font-weight:900;line-height:1.35}
-#fn-time{font-size:30px;font-weight:800;color:#ffd93d}
-#fn-btns{display:flex;gap:16px;width:min(640px,100%)}
-#fn-btns button{flex:1;aspect-ratio:1;max-height:42vh;border-radius:24px;border:6px solid #fff;font-size:min(22vw,120px);font-weight:900}
-#fn-btns [data-ox=O]{background:#ff5b8a}#fn-btns [data-ox=X]{background:#4d8dff}
-#fn-btns button.on{outline:8px solid #ffd93d;transform:scale(1.04)}#fn-btns button:disabled{opacity:.6}
-#fn-res{font-size:clamp(18px,4vw,26px);font-weight:800;min-height:2em}#fn-res.good{color:#5cffb0}#fn-res.bad{color:#ff8a8a}#fn-res small{font-weight:400;font-size:.8em;color:#ddd}
-#again{position:fixed;bottom:8px;right:8px;opacity:.4;background:#0006;border:1px solid #fff4;border-radius:8px;padding:4px 8px;font-size:12px;z-index:30}
+#cd-icon{font-size:clamp(70px,16vw,130px);animation:pop .5s}@keyframes pop{from{transform:scale(.3)}}
+#cd-title{font-size:clamp(30px,7vw,52px);font-weight:900}
+#cd-badge{font-size:18px;padding:4px 14px;border-radius:99px;background:#ffffff22}#cd-badge:empty{display:none}
+#cd-how{font-size:clamp(18px,3.8vw,26px);line-height:1.5;max-width:720px}
+#cd-big{font-size:64px;font-weight:900;color:#ffd93d}
+#game{padding:0;background:#000}
+#cv,#cv3{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}#cv[hidden],#cv3[hidden]{display:none}
+#hudbar{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:8px;align-items:center;z-index:5;pointer-events:none}
+#hud,#timer{font-size:22px;font-weight:900;background:#000a;padding:4px 12px;border-radius:12px}
+#barw{flex:1;height:10px;background:#000a;border-radius:5px;overflow:hidden}#bar{height:100%;width:0;background:linear-gradient(90deg,#5cffb0,#ffd93d)}
+#banner{position:absolute;top:56px;left:50%;transform:translateX(-50%);max-width:94vw;font-size:clamp(18px,3.6vw,26px);font-weight:900;background:#5b3bffdd;padding:8px 18px;border-radius:14px;z-index:5;pointer-events:none}#banner:empty{display:none}
+#toast{position:absolute;top:34%;left:50%;transform:translateX(-50%);font-size:clamp(22px,5vw,40px);font-weight:900;padding:10px 22px;border-radius:18px;background:#000b;z-index:6;pointer-events:none;white-space:nowrap}#toast:empty{display:none}#toast.good{color:#5cffb0}#toast.bad{color:#ff8a8a}
+#gui{position:absolute;inset:0;pointer-events:none;z-index:4}#gui>*{pointer-events:auto}
+.gq{position:absolute;top:110px;left:50%;transform:translateX(-50%);width:min(680px,94vw);background:#1c2f7aee;border:3px solid #9fb6ff;border-radius:18px;padding:10px 16px;font-size:clamp(18px,3.8vw,26px);font-weight:800}
+.doors{position:absolute;top:190px;left:50%;transform:translateX(-50%);display:flex;gap:10px;width:min(680px,94vw)}
+.doors button{flex:1;min-height:88px;border-radius:16px 16px 6px 6px;border:4px solid #fff;background:linear-gradient(#ffb23d,#ff7a1a);font-size:clamp(16px,3.4vw,24px);font-weight:900;color:#2b1200;box-shadow:0 6px 0 #8a3a00}
+.doors button.bad{background:#555;color:#bbb;box-shadow:none}
+.kbtns{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}.kbtns button{pointer-events:auto;width:min(26vw,140px);height:min(26vw,140px);border-radius:50%;border:4px solid #fff8;background:#0007;font-size:46px}
+.pad3{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;pointer-events:none}.pad3 button{pointer-events:auto;width:min(20vw,96px);height:min(20vw,96px);border-radius:22px;border:3px solid #fff8;background:#0008;font-size:38px}
+.mgrid{position:absolute;inset:110px 12px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mcard{border-radius:16px;border:3px solid #fff6;background:repeating-linear-gradient(45deg,#7b4dff 0 10px,#5a33d6 10px 20px);font-size:clamp(14px,2.6vw,22px);font-weight:800}
+.mcard span{visibility:hidden}.mcard.up span,.mcard.got span{visibility:visible}.mcard.up{background:#fffbe6;color:#222}.mcard.got{background:#5cffb0;color:#123}
+.mbtn{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:min(56vw,280px);height:min(56vw,280px);border-radius:50%;border:8px solid #7dff9b;background:radial-gradient(#2d6b45,#123b26);font-size:34px;font-weight:900}.mbtn.on{background:radial-gradient(#7dff9b,#2d6b45);transform:translateX(-50%) scale(.95)}
+.cgslots{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;gap:8px;width:min(720px,94vw)}.cgslots button{flex:1;height:90px;border-radius:14px;border:3px dashed #fff;background:#0005;font-size:24px;font-weight:900}.cgslots button.full{border-style:solid;background:#c58b42aa}
+#rs-icon{font-size:90px}#rs-score,#en-score{font-size:64px;font-weight:900;color:#ffd93d}#rs-tot{font-size:24px}
+#again{position:fixed;bottom:6px;right:6px;opacity:.35;background:#0006;border:1px solid #fff4;border-radius:8px;padding:3px 8px;font-size:12px;z-index:30}
 </style>
 </head>
 <body>
-<div id="top"><span id="me-badge"></span><span id="net"></span></div>
-
+<div id="top"><span id="net"></span></div>
 <section id="join" class="scr bgimg" hidden>
-  <h1>⚡ 테크 배틀로얄</h1>
+  <h1>🎉 테크 파티</h1>
   <form id="join-form" class="card">
-    <canvas id="ava-pv" width="160" height="160"></canvas>
-    <div id="colors"></div><div id="hats"></div>
-    <input id="j-no" type="number" inputmode="numeric" placeholder="번호" min="1" max="99">
-    <input id="j-name" maxlength="12" placeholder="이름">
-    <p id="j-msg" style="color:#ff9b9b;min-height:1.2em"></p>
-    <button class="big" type="submit">입장!</button>
+    <canvas id="ava-pv" width="160" height="160"></canvas><div id="colors"></div><div id="hats"></div>
+    <input id="j-no" type="number" inputmode="numeric" placeholder="번호" min="1" max="99"><input id="j-name" maxlength="12" placeholder="이름">
+    <p id="j-msg" style="color:#ff9b9b;min-height:1.2em"></p><button class="big" type="submit">입장!</button>
   </form>
 </section>
-
 <section id="lobby" class="scr bgimg" hidden>
-  <h1>⚡ 테크 배틀로얄</h1>
+  <h1>🎉 테크 파티</h1>
   <div class="card"><img id="lb-ava" alt=""><p id="lb-name" style="font-size:24px;font-weight:800"></p>
-    <p id="lb-wait" class="pulse" style="font-size:20px;margin-top:8px">선생님이 라운드를 시작하면 출발해요!<br>미니 게임을 거치며 살아남는 <b>최후의 1인</b>은 누구?</p>
+    <p id="lb-wait" class="pulse" style="font-size:20px;margin-top:8px">선생님이 시작하면 미니게임 5판이 이어져요!<br>점수를 모아 <b>오늘의 1등</b>에 도전!</p>
     <button id="lb-solo" class="big" type="button" hidden style="margin-top:12px">혼자 연습하기 ▶</button></div>
 </section>
-
-<section id="intro" class="scr bgimg" hidden>
-  <img id="in-img" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''">
-  <p id="in-title"></p><p id="in-how"></p>
-  <button id="in-go" class="big" type="button">준비 완료!</button>
-  <p id="in-count"></p>
-</section>
-
+<section id="card" class="scr bgimg" hidden><p id="cd-icon"></p><p id="cd-title"></p><p id="cd-badge"></p><p id="cd-how"></p><p id="cd-big"></p></section>
 <section id="game" class="scr" hidden>
-  <canvas id="cv"></canvas><div id="barw"><div id="bar"></div></div><div id="hud"></div><div id="gui"></div>
+  <canvas id="cv"></canvas><canvas id="cv3" hidden></canvas>
+  <div id="hudbar"><span id="hud">⭐ 0</span><div id="barw"><div id="bar"></div></div><span id="timer"></span></div>
+  <div id="banner"></div><div id="toast"></div><div id="gui"></div>
 </section>
-
-<section id="wait" class="scr bgimg" hidden>
-  <p>내 점수</p><p id="wt-score">0</p><p id="wt-msg" class="pulse"></p>
-</section>
-
-<section id="final" class="scr" hidden>
-  <p id="fn-no" style="font-weight:800;color:#ffd93d"></p>
-  <p id="fn-q"></p><p id="fn-time"></p>
-  <div id="fn-btns"><button type="button" data-ox="O">O</button><button type="button" data-ox="X">X</button></div>
-  <p id="fn-res"></p>
-</section>
-
-<section id="end" class="scr bgimg" hidden>
-  <h1 id="en-title">🏁 배틀로얄 끝!</h1>
-  <div class="card"><p>내 점수</p><p id="en-score">0</p><p>결승 정답 <b id="en-ok">0</b>개</p></div>
-</section>
-
-<button id="again" type="button">처음부터</button>
+<section id="res" class="scr bgimg" hidden><p id="rs-icon"></p><p>이번 게임 점수</p><p id="rs-score">0</p><p id="rs-tot"></p><p class="pulse">선생님 화면에서 순위를 확인하세요! <b id="rs-left"></b></p></section>
+<section id="end" class="scr bgimg" hidden><h1 id="en-title">🎉 테크 파티 끝!</h1><div class="card"><p>내 누적 점수</p><p id="en-score">0</p></div></section>
+<button id="again" type="button">다시 입장</button>
 <script src="../common.js"></script>
-<script type="module" src="play.js"></script>
+<script type="module" src="mp.js"></script>
 </body>
 </html>
