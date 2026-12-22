@@ -28,6 +28,7 @@ th{white-space:nowrap}.off td{background:#ffe1dc}.away td{background:#fff1c4}.fi
 .dots{letter-spacing:2px;color:#b0452f}
 #tabs{display:flex;gap:8px;flex-wrap:wrap}#tabs button[aria-pressed=true]{outline:4px solid #ffe66d}
 small{color:#666}.board small{color:#f3f2e6cc}
+.act button{border:0;background:none;font-size:18px;cursor:pointer;padding:2px 4px}#hid{margin-top:8px}
 </style>
 </head>
 <body>
@@ -51,8 +52,9 @@ small{color:#666}.board small{color:#f3f2e6cc}
     </div>
   </div>
   <div class="paper" style="margin-top:18px;overflow:auto">
-    <table><thead><tr><th>번호</th><th>이름</th><th>테마</th><th>진행</th><th>상태</th><th>힌트</th><th>기록</th></tr></thead><tbody id="rows"></tbody></table>
+    <table><thead><tr><th>번호</th><th>이름</th><th>테마</th><th>진행</th><th>상태</th><th>힌트</th><th>기록</th><th>관리</th></tr></thead><tbody id="rows"></tbody></table>
     <p id="empty"><small>아직 들어온 학생이 없어요.</small></p>
+    <p id="hid" hidden><button class="btn ghost" type="button" id="unhide"></button> <small>이름 고치기·지우기는 이 선생님 화면에만 적용돼요(학생 기기에는 그대로).</small></p>
     <p style="margin-top:8px"><small>🟢 접속 중 · 🟡 다른 화면을 보는 중(탭·앱 전환, 화면 꺼짐) · 🔴 접속 끊김(창 닫음·인터넷 끊김) · 🏁 탈출 완료. 끊김은 최대 1분쯤 늦게 표시될 수 있어요.</small></p>
   </div>
 </section>
@@ -101,15 +103,33 @@ async function monitor() {
   $("code").textContent = code;
   $("copy").onclick = () => navigator.clipboard.writeText(url).then(() => $("m-msg").textContent = "주소를 복사했어요.", () => $("m-msg").textContent = url);
   $("new").onclick = () => { try { localStorage.setItem("escape-code", newCode()); } catch {} stop(); monitor(); };
-  render({});
+  edits = loadEdits(code); last = {}; render({});
+  $("unhide").onclick = () => { for (const u in edits) delete edits[u].gone; saveEdits(); render(last); };
   try {
     const {db, au, auth, d} = await fb();
     if (!auth.currentUser) await au.signInAnonymously(auth);
     stop = db.onValue(db.ref(d, "escape/" + code), s => { $("m-msg").textContent = ""; render(s.val() || {}); }, () => $("m-msg").textContent = "접속 현황을 읽지 못했어요. Firebase 규칙에 escape 항목이 있는지 확인해 주세요.");
   } catch { $("m-msg").textContent = "Firebase에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."; }
 }
+// 선생님 화면에서만 쓰는 이름 고치기·지우기(숨기기). 학생 기록은 학생만 쓸 수 있으므로 이 기기에 따로 기억한다
+let edits = {}, last = {}, editKey = "";
+const loadEdits = code => { editKey = "escape-edit-" + code; try { return JSON.parse(localStorage.getItem(editKey)) || {}; } catch { return {}; } };
+const saveEdits = () => { try { localStorage.setItem(editKey, JSON.stringify(edits)); } catch {} };
+$("rows").onclick = e => {
+  const b = e.target.closest("button[data-u]"); if (!b) return;
+  const u = b.dataset.u, v = last[u]; if (!v) return; const cur = edits[u]?.name || v.name;
+  if (b.dataset.act === "name") {
+    const n = prompt(`${+v.no || ""}번 학생 이름을 고쳐 주세요.`, cur); if (n === null) return;
+    const t = n.trim().slice(0, 12); (edits[u] ||= {}).name = t || undefined; if (!t) delete edits[u].name;
+  } else { if (!confirm(`'${cur}' 학생을 목록에서 지울까요?\n(나중에 '숨긴 학생 다시 보기'로 되살릴 수 있어요)`)) return; (edits[u] ||= {}).gone = 1; }
+  saveEdits(); render(last);
+};
 function render(all) {
-  const list = Object.values(all).filter(v => v && typeof v.name === "string").sort((a, b) => (a.no || 0) - (b.no || 0));
+  last = all;
+  const gone = Object.keys(all).filter(u => edits[u]?.gone && all[u]).length;
+  $("hid").hidden = false; $("unhide").hidden = !gone; $("unhide").textContent = `숨긴 학생 ${gone}명 다시 보기`;
+  const list = Object.entries(all).filter(([u, v]) => v && typeof v.name === "string" && !edits[u]?.gone)
+    .map(([u, v]) => ({...v, u, name: edits[u]?.name || v.name})).sort((a, b) => (a.no || 0) - (b.no || 0));
   const kind = v => v.done ? "fin" : !v.on ? "off" : v.away ? "away" : "on";
   const cnt = {on: 0, away: 0, off: 0, fin: 0}; list.forEach(v => cnt[kind(v)]++);
   $("stat").innerHTML = `<b>전체 ${list.length}명</b><b>🟢 접속 ${cnt.on}</b><b>🟡 다른 화면 ${cnt.away}</b><b>🔴 끊김 ${cnt.off}</b><b>🏁 탈출 ${cnt.fin}</b>`;
@@ -119,7 +139,7 @@ function render(all) {
     const at = ts => ts ? new Date(ts).toLocaleTimeString("ko-KR", {hour: "2-digit", minute: "2-digit"}) : "";
     const state = {fin: "🏁 탈출 완료" + (v.on ? "" : " (나감)"), off: `🔴 끊김 ${at(v.left)}`, away: "🟡 다른 화면 보는 중", on: "🟢 접속 중"}[k];
     return `<tr class="${k}"><td>${esc(+v.no || "")}</td><td>${esc(v.name.slice(0, 12))}</td><td>${t ? t.emoji + " " + esc(t.title) : "<small>고르는 중</small>"}</td>` +
-      `<td><span class="dots">${"●".repeat(step)}${"○".repeat(n - step)}</span>${t && step < n && typeof v.at === "string" ? " " + esc(v.at.slice(0, 20)) : ""}</td><td>${state}</td><td>${esc(+v.hints || 0)}</td><td>${v.done ? mmss(+v.done) : ""}</td></tr>`;
+      `<td><span class="dots">${"●".repeat(step)}${"○".repeat(n - step)}</span>${t && step < n && typeof v.at === "string" ? " " + esc(v.at.slice(0, 20)) : ""}</td><td>${state}</td><td>${esc(+v.hints || 0)}</td><td>${v.done ? mmss(+v.done) : ""}</td><td class="act"><button type="button" data-act="name" data-u="${esc(v.u)}" title="이름 고치기">✏️</button><button type="button" data-act="del" data-u="${esc(v.u)}" title="목록에서 지우기">🗑️</button></td></tr>`;
   }).join("");
 }
 </script>
