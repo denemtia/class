@@ -20,6 +20,7 @@ export function banner(g, W, text, y = 60, col = "#000b") {
 }
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
 
+const SHIP_DECK = .62; // 배 그림에서 갑판 높이(위에서부터 비율)
 export const G2D = {
   // 📦 분류 컨베이어: 카드가 내려오면 왼쪽/오른쪽 상자로 밀기
   conveyor: {name: "분류 컨베이어", icon: "📦", view: "2D", bg: "key", how: "카드가 내려와요! 화면 <b>왼쪽·오른쪽 상자를 탭</b>하거나 그쪽으로 <b>밀어서</b> 분류해요. 15초마다 분류 기준이 바뀌어요.", start(c) {
@@ -40,8 +41,8 @@ export const G2D = {
       if (sets.indexOf(S) !== si) { si = sets.indexOf(S); card = null; c.toast(`기준이 바뀌었어요: ${S.l} / ${S.r}`, true); } // 기준이 바뀌면 내려오던 카드는 치운다
       if (!card) card = {...pick(S.pool), y: -60};
       card.y += dt * h * .22 * speed; if (card.y > h * .72) { c.add(-20); c.toast("놓쳤다!", false); card = null; }
-      scene2(g, "key", w, h, .35); g.fillStyle = "#596480"; g.fillRect(w * .29, 0, w * .42, h); g.fillStyle = "#2b3a5e"; g.fillRect(w * .3, 0, w * .4, h);
-      for (let i = 0; i < 12; i++) { g.fillStyle = "#3a4d78"; g.fillRect(w * .3, ((i * 60 + el * 120 * speed) % (h + 60)) - 60, w * .4, 6); }
+      scene2(g, "factory", w, h, .1);
+      for (let i = 0; i < 12; i++) { g.fillStyle = "#ffffff22"; g.fillRect(w * .3, ((i * 60 + el * 120 * speed) % (h + 60)) - 60, w * .4, 6); }
       [["l", -1], ["r", 1]].forEach(([k, d]) => { const bx = d < 0 ? 10 : w - w * .28 - 10; g.fillStyle = d < 0 ? "#ff5b8acc" : "#4d8dffcc"; roundRect(g, bx, h * .74, w * .28, h * .22, 18); g.fill(); text(g, S[k], bx + w * .14, h * .85, Math.min(40, w / 12)); });
       banner(g, w, `분류: ${S.l} ◀ ▶ ${S.r}`, 58, "#5b3bffdd");
       if (card) { g.fillStyle = "#fffbe6"; roundRect(g, w * .32, card.y, w * .36, 70, 14); g.fill(); text(g, card.t, w * .5, card.y + 35, Math.min(24, w / 18), "#222", w * .34); }
@@ -74,7 +75,7 @@ export const G2D = {
     btn.addEventListener("pointerdown", e => { e.preventDefault(); press(); }); c.on(window, "pointerup", release);
     c.on(window, "keydown", e => { if (e.code === "Space" && !down) press(); }); c.on(window, "keyup", e => { if (e.code === "Space") release(); });
     return {update() {
-      const g = c.g, w = c.W(), h = c.H(); scene2(g, "key", w, h, .6);
+      const g = c.g, w = c.W(), h = c.H(); scene2(g, "telegraph", w, h, .3); g.fillStyle = "#0008"; roundRect(g, w * .14, h * .1, w * .72, h * .46, 24); g.fill();
       text(g, "보낼 단어", w / 2, h * .16, 18, "#7dff9b");
       [...word].forEach((ch, i) => { const x = w / 2 + (i - (word.length - 1) / 2) * Math.min(120, w / (word.length + 1)); text(g, ch, x, h * .26, 52, i < li ? "#5cffb0" : i === li ? "#ffd93d" : "#557"); text(g, MORSE[ch], x, h * .36, 34, i === li ? "#fff" : "#557"); });
       text(g, typed || " ", w / 2, h * .48, 48, "#ffd93d"); if (down) { const k = Math.min(1, (performance.now() - down) / 260); g.fillStyle = k >= 1 ? "#ff9b3d" : "#5cd5ff"; g.fillRect(w * .3, h * .54, w * .4 * k, 10); }
@@ -82,7 +83,7 @@ export const G2D = {
   }},
 
   // ⚖️ 화물선 균형: 상자를 놓을 자리를 골라 배가 뒤집히지 않게
-  cargo: {name: "화물선 균형 잡기", icon: "⚖️", view: "2D", bg: "sea", how: "상자가 오면 <b>갑판 칸을 눌러</b> 실어요. 한쪽으로 너무 기울면 짐이 쏟아져요! 5칸을 다 채우면 출항 보너스.", start(c) {
+  cargo: {name: "화물선 균형 잡기", icon: "⚖️", view: "2D", bg: "harbor", how: "상자가 오면 <b>갑판 칸을 눌러</b> 실어요. 한쪽으로 너무 기울면 짐이 쏟아져요! 5칸을 다 채우면 출항 보너스.", start(c) {
     let slots, box, tilt = 0, sink = 0; const reset = () => { slots = [0, 0, 0, 0, 0]; box = 1 + Math.floor(Math.random() * 3); };
     reset(); const tq = () => slots.reduce((a, w, i) => a + w * (i - 2), 0);
     c.ui.innerHTML = `<div class="cgslots">${[0, 1, 2, 3, 4].map(i => `<button type="button" data-cg="${i}"></button>`).join("")}</div>`;
@@ -95,14 +96,11 @@ export const G2D = {
     draw();
     return {update(dt, t) {
       const g = c.g, w = c.W(), h = c.H(); tilt += (Math.max(-4, Math.min(4, tq())) * .07 - tilt) * Math.min(1, dt * 6);
-      const sk = g.createLinearGradient(0, 0, 0, h * .62); sk.addColorStop(0, "#4fb6ff"); sk.addColorStop(1, "#d8f2ff"); g.fillStyle = sk; g.fillRect(0, 0, w, h);
-      g.fillStyle = "#fff6a8"; g.beginPath(); g.arc(w * .85, h * .16, 40, 0, 7); g.fill(); g.fillStyle = "#fff"; for (const [cx, cy, r] of [[.15, .2, 30], [.45, .12, 24], [.7, .28, 20]]) for (const [dx, dy, k] of [[0, 0, 1], [-1, .3, .7], [1, .3, .75]]) { g.beginPath(); g.arc(cx * w + dx * r, cy * h + dy * r, r * k, 0, 7); g.fill(); }
-      g.fillStyle = "#e8a23a"; g.fillRect(w * .04, h * .3, 10, h * .32); g.fillRect(w * .04, h * .3, w * .14, 10); g.fillStyle = "#555"; g.fillRect(w * .16, h * .32, 2, h * .1);
-      g.fillStyle = "#2a6fd1"; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * .62 + Math.sin(x / 40 + t / 400) * 6); g.lineTo(w, h); g.fill();
+      scene2(g, "harbor", w, h);
       g.save(); g.translate(w / 2, h * .6 + Math.sin(t / 500) * 4 + (sink ? 30 : 0)); g.rotate(tilt + (sink ? .3 : 0));
-      g.fillStyle = "#b5402f"; g.beginPath(); g.moveTo(-w * .38, -10); g.lineTo(w * .38, -10); g.lineTo(w * .3, 50); g.lineTo(-w * .3, 50); g.fill(); g.fillStyle = "#fff"; g.fillRect(-w * .37, 4, w * .74, 6);
-      g.fillStyle = "#f2f2f2"; g.fillRect(w * .3, -60, w * .07, 50); g.fillStyle = "#9fd8ff"; g.fillRect(w * .31, -52, w * .05, 10); g.fillStyle = "#ff4655"; g.fillRect(w * .33, -80, 12, 20);
-      slots.forEach((s, i) => { if (s) { g.fillStyle = "#c58b42"; const bw = w * .12, bh = 18 + s * 14; g.fillRect(-w * .36 + i * w * .145, -10 - bh, bw, bh); text(g, s, -w * .36 + i * w * .145 + bw / 2, -10 - bh / 2, 18, "#3a2200"); } });
+      const sim = img("ship"), sw = w * .86, sh = sim.naturalWidth ? sw * sim.naturalHeight / sim.naturalWidth : sw * .3; if (sim.naturalWidth) g.drawImage(sim, -sw / 2, -sh * SHIP_DECK, sw, sh); else { g.fillStyle = "#b5402f"; g.fillRect(-w * .38, -10, w * .76, 60); }
+      slots.forEach((s, i) => { if (!s) return; const bw = w * .105, x0 = -w * .37 + i * w * .118; for (let k = 0; k < s; k++) { const y0 = -6 - (k + 1) * 26; g.fillStyle = ["#e0563a", "#3a8fe0", "#e0b13a"][(i + k) % 3]; roundRect(g, x0, y0, bw, 24, 3); g.fill(); g.strokeStyle = "#0004"; g.lineWidth = 2; for (let r = 1; r < 6; r++) { g.beginPath(); g.moveTo(x0 + bw * r / 6, y0 + 3); g.lineTo(x0 + bw * r / 6, y0 + 21); g.stroke(); } } text(g, s, x0 + bw / 2, -6 - s * 26 - 14, 18, "#fff"); });
+      g.restore(); g.fillStyle = "#1f6fd0aa"; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * .66 + Math.sin(x / 40 + t / 400) * 5); g.lineTo(w, h); g.fill(); g.save();
       g.restore();
       banner(g, w, `다음 상자 무게: ${"📦".repeat(box)} (${box})`, 58, "#0b4a7acc");
       text(g, Math.abs(tq()) <= 1 ? "⚖️ 수평" : tq() < 0 ? "↙ 왼쪽으로 기울어짐" : "↘ 오른쪽으로 기울어짐", w / 2, h * .2, 22, Math.abs(tq()) > 2 ? "#ffef5c" : "#0b2a4a");

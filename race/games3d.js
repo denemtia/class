@@ -1,6 +1,6 @@
 // 기술 파티 3D(1인칭) 미니게임. ctx에 T(three), scene, camera, renderer가 더해진다.
 import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, FLOW} from "./qs.js";
-import {sky, tree, building, cloud, cone, cockpit} from "./models.js";
+import {sky, tree, building, cloud, cone, cockpit, backdrop, overlay} from "./models.js";
 import {COLORS, sfx} from "./core.js";
 import {asset} from "./assets.js";
 
@@ -127,15 +127,15 @@ export const G3D = {
 
   // 🛸 1인칭 드론 링: 네 개의 링 중 정답 링으로 비행
   drone: {name: "1인칭 드론 링 통과", icon: "🛸", view: "3D", bg: "run", how: "<b>⬆⬇⬅➡</b>(또는 화면을 끌어서)로 드론을 움직여요. 질문의 <b>정답이 적힌 링</b>으로 통과!", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, "#4fb6ff", "#e2f6ff", [20, 90]); const cp = cockpit(T, camera, scene, "drone");
+    const {T, scene, camera} = c; sky(T, scene, "#4fb6ff", "#e2f6ff", [20, 90]);
     const clouds = []; for (let i = 0; i < 40; i++) { const m = cloud(T, .8 + Math.random() * 1.6); m.position.set((Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 14), (Math.random() - .5) * 20, -Math.random() * 100); scene.add(m); clouds.push(m); }
     const P = [[-2, 1.5], [2, 1.5], [-2, -1.5], [2, -1.5]]; let z = 0, px = 0, py = 0, tx = 0, ty = 0, rings = null;
     const mk = () => { const q = pick(MCQ), grp = new T.Group(), rz = z - 32;
       const list = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)), pick(["모름", "글쎄", "패스"])]).slice(0, 4);
-      list.forEach((o, j) => { const r = new T.Mesh(new T.TorusGeometry(1.3, .12, 8, 24), new T.MeshLambertMaterial({color: [0xff5b8a, 0x5b8dff, 0xffb23d, 0x6bdc5a][j]})); r.position.set(P[j][0], P[j][1], 0);
+      list.forEach((o, j) => { const r = new T.Mesh(new T.TorusGeometry(1.3, .16, 8, 28), new T.MeshBasicMaterial({color: [0xff5b8a, 0x5b8dff, 0xffb23d, 0x6bdc5a][j]})); r.position.set(P[j][0], P[j][1], 0);
         const l = label(T, o, {w: 2.4, h: .8, font: 72}); l.position.set(P[j][0], P[j][1], .05); grp.add(r, l); });
       grp.position.z = rz; scene.add(grp); rings = {z: rz, ans: list.indexOf(q.opts[0]), grp, q}; c.banner(`❓ ${q.q}`); };
-    steerUI(c, [["U", "⬆"], ["L", "⬅"], ["R", "➡"], ["D", "⬇"]]);
+    steerUI(c, [["U", "⬆"], ["L", "⬅"], ["R", "➡"], ["D", "⬇"]]); c.ui.insertAdjacentHTML("afterbegin", `<img class="cockpit" src="img/cockpit-drone.webp" alt="">`);
     const mv = k => { if (k === "U") ty = 1.5; if (k === "D") ty = -1.5; if (k === "L") tx = -2; if (k === "R") tx = 2; };
     c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); mv(b.dataset.k); });
     c.on(window, "keydown", e => mv({ArrowUp: "U", ArrowDown: "D", ArrowLeft: "L", ArrowRight: "R"}[e.key]));
@@ -143,7 +143,7 @@ export const G3D = {
     mk();
     return {update(dt, t) {
       z -= 9 * dt; px += (tx - px) * Math.min(1, dt * 5); py += (ty - py) * Math.min(1, dt * 5);
-      camera.position.set(px, py, z); camera.rotation.set(-(ty - py) * .1, 0, -(tx - px) * .12); cp.userData.props.forEach(p => p.rotation.y += dt * 40);
+      camera.position.set(px, py, z); camera.rotation.set(-(ty - py) * .1, 0, -(tx - px) * .12);
       clouds.forEach(m => { if (m.position.z > z + 5) m.position.z -= 100; });
       if (rings && z < rings.z) { const j = P.findIndex(([x, y]) => Math.hypot(px - x, py - y) < 1.4), ok = j === rings.ans;
         c.add(ok ? 120 : 0); c.toast(ok ? "✨ 정답 링 통과!" : `❌ 정답: ${rings.q.opts[0]}`, ok); scene.remove(rings.grp); rings = null; setTimeout(mk, 300); }
@@ -152,7 +152,7 @@ export const G3D = {
 
   // 🎯 1인칭 네온 사격장: 미션에 맞는 표적만
   shoot: {name: "네온 사격장", icon: "🎯", view: "3D", bg: "shoot", how: "위에 나온 <b>미션에 맞는 표적만</b> 탭해서 맞혀요. 틀린 표적은 점수가 깎여요. 15초마다 미션이 바뀌어요.", start(c) {
-    const {T, scene, camera, renderer} = c; scene.background = new T.Color(0x0b1020); scene.fog = new T.Fog(0x0b1020, 10, 40);
+    const {T, scene, camera, renderer} = c; scene.background = new T.Color(0x0b1020); scene.fog = new T.Fog(0x0b1020, 10, 40); backdrop(T, scene, "shoot");
     scene.add(new T.AmbientLight(0xffffff, 1.2)); const pl = new T.PointLight(0xff4655, 30, 30); pl.position.set(0, 4, -4); scene.add(pl);
     const floor = new T.GridHelper(40, 40, 0xff4655, 0x224455); floor.position.y = -1.6; scene.add(floor);
     for (const x of [-7, 7]) { const w = new T.Mesh(new T.BoxGeometry(.3, 6, 40), new T.MeshLambertMaterial({color: 0x1c2b3a})); w.position.set(x, 1, -15); scene.add(w); }
@@ -178,8 +178,8 @@ export const G3D = {
       kick = Math.max(0, kick - dt); gun.position.z = -.9 + kick * .5; gun.rotation.x = kick * 1.5; flash.visible = kick > .1;
       el += dt; const m = Math.floor(el / 15) % missions.length; if (m !== mi) { mi = m; c.banner(`🎯 ${missions[m].q}`); targets.forEach(o => scene.remove(o.grp)); targets = []; }
       spawn -= dt; if (spawn <= 0) { spawn = .8; const pool = missions[m].pool, goods = pool.filter(p => p[1]), bads = pool.filter(p => !p[1]), [txt, good] = Math.random() < .55 ? pick(goods) : pick(bads);
-        const grp = new T.Group(), disc = new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshBasicMaterial({color: 0xff4655})), ring = new T.Mesh(new T.RingGeometry(.55, .75, 28), new T.MeshBasicMaterial({color: 0xffffff}));
-        ring.position.z = .01; const l = label(T, txt, {w: 3.2, h: .9, bg: "#0f1923ee", fg: "#fff", font: 70}); l.position.set(0, -1.5, .02); grp.add(disc, ring, l);
+        const grp = new T.Group(), disc = new T.Mesh(new T.CircleGeometry(1.15, 20), new T.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false})), bot = asset(T, "fps/enemy-flying", {size: 3, fallback: new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshBasicMaterial({color: 0xff4655}))}), ring = new T.Mesh(new T.RingGeometry(.55, .75, 28), new T.MeshBasicMaterial({color: 0xffffff}));
+        ring.position.z = .01; const l = label(T, txt, {w: 3.2, h: .9, bg: "#0f1923ee", fg: "#fff", font: 70}); l.position.set(0, -1.5, .02); bot.position.set(0, -1.5, -.4); l.position.y = -1.9; grp.add(bot, disc, l);
         grp.position.set((Math.random() - .5) * 8, (Math.random() - .2) * 3, -4 - Math.random() * 6); grp.scale.setScalar(.01); scene.add(grp); targets.push({grp, disc, good, txt, life: 3.2, dead: false}); }
       targets.forEach(o => { o.life -= dt; const s = Math.min(1, (3.2 - o.life) * 5) * (o.life < .3 ? o.life / .3 : 1); o.grp.scale.setScalar(Math.max(.01, s)); o.grp.lookAt(camera.position); if (o.life <= 0) scene.remove(o.grp); });
       targets = targets.filter(o => o.life > 0 && !o.dead);

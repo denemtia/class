@@ -97,7 +97,7 @@ async function play(i, gid, endAt) {
   const ui = $("gui"), cv = $("cv"), cv3 = $("cv3"), g = cv.getContext("2d"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let toastT = 0;
   const ctx = {g, ui, ava: S.ava, W: () => innerWidth, H: () => innerHeight,
-    add: n => { cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
+    add: n => { fx(n); cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
     toast: (t, good) => { const e = $("toast"); e.textContent = t; e.className = good ? "good" : "bad"; clearTimeout(toastT); toastT = setTimeout(() => e.textContent = "", 1300); },
     banner: t => $("banner").textContent = t, now,
     // 실시간 게임용: 같은 게임 중인 친구들 / 내 위치 보내기(0.4초마다)
@@ -127,6 +127,8 @@ async function play(i, gid, endAt) {
   mates();
 }
 
+// 점수 효과: 크게 얻으면 +N이 떠오르고, 잃으면 화면이 흔들린다
+function fx(n) { const g = $("game"); if (n >= 20) { const e = document.createElement("i"); e.className = "pop"; e.textContent = "+" + n; g.appendChild(e); setTimeout(() => e.remove(), 850); } else if (n < 0) { g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); } }
 // 시작
 $("pexit").onclick = () => stopGame && stopGame();
 $("net").textContent = room ? "연결 중…" : "혼자 연습";
