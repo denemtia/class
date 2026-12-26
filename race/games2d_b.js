@@ -1,6 +1,6 @@
 // 기술 파티 2D 미니게임 2차
 import {roundRect, avatar} from "./core.js";
-import {scene2, topCar, img} from "./games2d.js";
+import {scene2, topCar, img, quizPop} from "./games2d.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW} from "./qs.js";
 
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
@@ -82,7 +82,7 @@ export const G2B = {
     gen(); let flash = 0;
     c.on(window, "pointerdown", e => { const w = c.W(), h = c.H(), s = Math.min(w * .8, h * .62) / N, x0 = (w - s * N) / 2, y0 = h * .25, j = Math.floor((e.clientX - x0) / s), i = Math.floor((e.clientY - y0) / s);
       if (i >= 0 && i < N && j >= 0 && j < N && !flash) { rot[i][j] = (rot[i][j] + 1) % 4; if (lit().done) { c.add(100 + N * 10); c.toast("💡 빛이 집까지!", true); flash = .8; } } });
-    return {update(dt) {
+    const quiz = quizPop(c, 14); return {update(dt) { quiz(dt);
       const g = c.g, w = c.W(), h = c.H(), s = Math.min(w * .8, h * .62) / N, x0 = (w - s * N) / 2, y0 = h * .25, {seen} = lit();
       if (flash) { flash -= dt; if (flash <= 0) { flash = 0; N = Math.min(6, N + (Math.random() < .5 ? 1 : 0)); gen(); } }
       scene2(g, "key", w, h, .5); c.banner?.("빛을 집까지 이어라!");
@@ -136,20 +136,22 @@ export const G2B = {
   }},
 
   // 🚲 자전거 변속 언덕 레이스: 길에 맞는 기어를 골라 멀리 가기
-  gear: {name: "자전거 변속 레이스", icon: "🚲", view: "2D", bg: "run", how: "언덕길을 달려요! <b>오르막 ⛰️ = 1단(가벼운 기어, 힘↑)</b>, <b>평지 = 2단</b>, <b>내리막 = 3단(무거운 기어, 속도↑)</b>. 아래 버튼으로 기어를 바꿔 길에 맞추면 쌩쌩, 틀리면 헉헉!", start(c) {
+  gear: {name: "자전거 기어 레이스", icon: "🚲", view: "2D", bg: "run", how: "봇 3명과 자전거 경주! <b>길이 바뀔 때마다 맞는 기어</b>를 눌러요 — <b>⛰️ 주황 오르막 = 1단</b>(가벼운 기어, 힘↑), <b>➖ 초록 평지 = 2단</b>, <b>⬇ 파란 내리막 = 3단</b>(무거운 기어, 속도↑). 표지판이 다음 길을 미리 알려 줘요. 기어가 맞으면 쌩쌩 달려 추월!", start(c) {
     // 길: 구간마다 오르막/평지/내리막
     const segs = []; let gx = 0, gy = 0; const addSeg = () => { const k = pick(["up", "flat", "down", "up", "flat", "down"]), len = 380 + Math.random() * 260, sl = k === "up" ? -.32 : k === "down" ? .3 : 0; segs.push({k, x0: gx, x1: gx + len, y0: gy, sl}); gx += len; gy += sl * len; };
     for (let i = 0; i < 6; i++) addSeg(); segs[0].k = "flat"; segs[0].sl = 0; { let y = 0; for (const sg of segs) { sg.y0 = y; y += sg.sl * (sg.x1 - sg.x0); } gy = y; }
     const at = x => { while (gx < x + 2000) addSeg(); const sg = segs.find(sg => x >= sg.x0 && x < sg.x1) || segs[segs.length - 1]; return {sg, y: sg.y0 + sg.sl * (x - sg.x0)}; };
     const IDEAL = {up: 1, flat: 2, down: 3}, NAME = {up: "⛰️ 오르막", flat: "➖ 평지", down: "⛷️ 내리막"};
     let gear = 2, x = 0, v = 120, crank = 0, gave = 0, lastK = "", hintT = 0;
-    c.ui.innerHTML = `<div class="gearbar">${[1, 2, 3].map(n => `<button type="button" data-g="${n}">${n}단<small>${["가벼움 · 힘↑", "보통", "무거움 · 속도↑"][n - 1]}</small></button>`).join("")}</div>`;
+    const KCOL = {up: "#ff8a3d", flat: "#5bbf4f", down: "#4db8ff"}, KICON = {up: "⛰️", flat: "➖", down: "⬇"}, rivals = ["번개봇", "질주봇", "터보봇"].map((n, i) => ({n, x: 40 + i * 50, v: 150 + i * 14, ava: {c: i * 4 + 1, h: i + 1}}));
+    c.ui.innerHTML = `<div class="gearbar">${[1, 2, 3].map(n => `<button type="button" data-g="${n}">${n}단<small>${["⛰️ 오르막", "➖ 평지", "⬇ 내리막"][n - 1]}</small></button>`).join("")}</div>`;
     const mark = () => c.ui.querySelectorAll("[data-g]").forEach(b => b.classList.toggle("on", +b.dataset.g === gear));
     c.ui.querySelectorAll("[data-g]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); gear = +b.dataset.g; mark(); }); mark();
     c.on(window, "keydown", e => { if ("123".includes(e.key)) { gear = +e.key; mark(); } });
-    return {update(dt, t) {
+    const quiz = quizPop(c, 14); return {update(dt, t) { quiz(dt);
       const g = c.g, w = c.W(), h = c.H(), {sg} = at(x), off = Math.abs(gear - IDEAL[sg.k]);
-      if (sg.k !== lastK) { lastK = sg.k; c.banner?.(`${NAME[sg.k]} — ${IDEAL[sg.k]}단이 딱!`); }
+      if (sg.k !== lastK) { lastK = sg.k; c.banner?.(`지금 길: ${NAME[sg.k]} → ${IDEAL[sg.k]}단!`); }
+      rivals.forEach(r => { r.x += (r.v + Math.sin(t / 900 + r.v) * 25) * dt; });
       const target = (off === 0 ? 230 : off === 1 ? 130 : 60) + (sg.k === "down" ? 40 : sg.k === "up" ? -30 : 0);
       v += (target - v) * Math.min(1, dt * 1.5); x += v * dt; crank += v * dt / (14 * gear);
       hintT -= dt; if (off === 2 && hintT <= 0) { hintT = 3; c.toast(sg.k === "up" ? "헉헉… 오르막엔 가벼운 1단!" : "다리가 헛돌아요! 3단으로!", false); }
@@ -158,7 +160,11 @@ export const G2B = {
       scene2(g, "run", w, h, .1, (x * .1) % w);
       const sx = w * .3, base = h * .66, Y = xx => base + (at(xx).y - at(x).y);
       g.fillStyle = "#6b4a2e"; g.beginPath(); g.moveTo(0, h); for (let px = 0; px <= w + 20; px += 16) g.lineTo(px, Y(x + px - sx)); g.lineTo(w, h); g.fill();
-      g.strokeStyle = "#5bbf4f"; g.lineWidth = 10; g.beginPath(); for (let px = 0; px <= w + 20; px += 16) px ? g.lineTo(px, Y(x + px - sx) + 3) : g.moveTo(px, Y(x - sx) + 3); g.stroke();
+      for (const s2 of segs) { const a = s2.x0 - x + sx, e2 = s2.x1 - x + sx; if (e2 < -20 || a > w + 20) continue; g.strokeStyle = KCOL[s2.k]; g.lineWidth = 14; g.lineCap = "round"; g.beginPath(); g.moveTo(a, Y(s2.x0) + 4); g.lineTo(e2, Y(s2.x1 - 1) + 4); g.stroke();
+        for (let ix = s2.x0 + 60; ix < s2.x1 - 30; ix += 110) { const px = ix - x + sx; if (px > -20 && px < w + 20) text(g, KICON[s2.k], px, Y(ix) + 34, 22); }
+        if (a > -40 && a < w + 40 && s2.x0 > 0) { const py = Y(s2.x0); g.fillStyle = "#555"; g.fillRect(a - 3, py - 96, 6, 96); g.fillStyle = KCOL[s2.k]; roundRect(g, a - 58, py - 150, 116, 58, 12); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 4; g.stroke(); text(g, `${KICON[s2.k]} ${IDEAL[s2.k]}단`, a, py - 121, 26, "#fff"); } }
+      for (const r of rivals) { const px = r.x - x + sx; if (px < -40 || px > w + 40) continue; const py = Y(r.x); g.strokeStyle = "#222"; g.lineWidth = 4; for (const wx of [-22, 22]) { g.beginPath(); g.arc(px + wx, py - 16, 16, 0, 7); g.stroke(); } g.strokeStyle = "#4d8dff"; g.beginPath(); g.moveTo(px - 22, py - 16); g.lineTo(px, py - 40); g.lineTo(px + 22, py - 16); g.stroke(); avatar(g, px, py - 60, 36, r.ava); text(g, r.n, px, py - 92, 12, "#fff"); }
+      const rank = 1 + rivals.filter(r => r.x > x).length; g.fillStyle = "#000b"; roundRect(g, 10, 54, 150, 36, 14); g.fill(); text(g, `🏁 ${rank}등 / 4명`, 85, 72, 20, rank === 1 ? "#ffd93d" : "#fff");
       for (let k = Math.floor((x - sx) / 300); k < (x - sx + w) / 300 + 1; k++) { const px = k * 300 - x + sx; if (px < -40 || px > w + 40) continue; const ty = Y(k * 300); g.fillStyle = "#3fae49"; g.beginPath(); g.moveTo(px - 18, ty - 20); g.lineTo(px + 18, ty - 20); g.lineTo(px, ty - 70); g.fill(); g.fillStyle = "#6b4a2e"; g.fillRect(px - 4, ty - 22, 8, 22); }
       const y0 = Y(x), ang = Math.atan(sg.sl), R = 26;
       g.save(); g.translate(sx, y0); g.rotate(ang);
@@ -194,30 +200,42 @@ export const G2B = {
   }},
 
   // ⭕ O/X 점프: 문장을 보고 O 발판이나 X 발판으로
-  oxjump: {name: "O/X 점프 서바이벌", icon: "⭕", view: "2D", bg: "final", live: false, how: "모두 <b>같은 문제</b>를 동시에 풀어요! <b>O 발판이나 X 발판</b>을 탭해서 뛰고, 친구들이 어느 발판에 섰는지도 보여요. 시간이 끝나면 틀린 발판이 떨어져요!", start(c) {
+  oxjump: {name: "O/X 점프 서바이벌", icon: "⭕", view: "2D", bg: "final", how: "모두 <b>같은 문제</b>를 동시에 풀어요! <b>O 섬이나 X 섬</b>을 탭하면 내 캐릭터가 폴짝 뛰어가요. 친구들이 어느 섬에 모이는지도 보여요. 시간이 끝나면 <b>틀린 섬이 물에 빠져요!</b>", start(c) {
     // 문제와 시간은 서버 시각으로 맞춰서 모든 학생이 같은 문제를 같은 때 본다
-    const RT = 6400, FALL = 1400, qOf = r => OX[((r * 7919) % OX.length + OX.length) % OX.length];
-    let side = 0, x = .5, round = -1, judged = false, bots = [];
-    c.on(window, "pointerdown", e => { if ((c.now() % RT) < RT - FALL) side = e.clientX < c.W() / 2 ? "O" : "X"; });
+    const RT = 6400, FALL = 1400, qOf = r => OX[((r * 7919) % OX.length + OX.length) % OX.length], BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇", "바람봇", "별똥봇", "구름봇", "파도봇"];
+    let side = 0, round = -1, judged = false, bots = [], streak = 0; const pos = new Map();
+    c.on(window, "pointerdown", e => { if ((c.now() % RT) < RT - FALL) { const s = e.clientX < c.W() / 2 ? "O" : "X"; if (s !== side) sfxHop(); side = s; } });
+    const sfxHop = () => {};
+    const island = (g, cx, cy, rx, ry, col, dark, ch, glow) => { g.fillStyle = "#0003"; g.beginPath(); g.ellipse(cx, cy + ry * 1.5, rx * .95, ry * .7, 0, 0, 7); g.fill();
+      g.fillStyle = dark; g.beginPath(); g.ellipse(cx, cy + ry * .55, rx, ry, 0, 0, Math.PI); g.lineTo(cx - rx, cy); g.lineTo(cx + rx, cy); g.fill(); g.fillRect(cx - rx, cy, rx * 2, ry * .55);
+      g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); if (glow) { g.strokeStyle = "#fff"; g.lineWidth = 8; g.stroke(); }
+      g.save(); g.globalAlpha = .35; text(g, ch, cx, cy + ry * .05, ry * 1.7, "#fff"); g.restore(); };
     return {update(dt, t) {
       const g = c.g, w = c.W(), h = c.H(), now = c.now(), r = Math.floor(now / RT), ph = now % RT, q = qOf(r), falling = ph >= RT - FALL, k = falling ? (ph - (RT - FALL)) / FALL : 0;
-      if (r !== round) { round = r; side = 0; judged = false; c.banner?.(q.q); bots = ["번개봇", "질주봇", "터보봇", "로켓봇"].map((n, i) => ({name: n, ava: {c: i * 3 + 1}, at: .5 + Math.random() * 3, s: Math.random() < .7 ? q.a : q.a === "O" ? "X" : "O"})); }
-      if (falling && !judged) { judged = true; const ok = side === q.a; c.add(ok ? 80 : 0); c.toast(ok ? "🎉 정답 발판!" : `💦 정답은 ${q.a}`, ok); }
+      if (r !== round) { round = r; side = 0; judged = false; c.banner?.(`⭕❌ ${q.q}`); bots = BOTS.map((n, i) => ({key: "b" + i, name: n, ava: {c: (i * 3 + 1) % 12, h: i % 4}, at: .4 + Math.random() * 3.6, s: Math.random() < .65 ? q.a : q.a === "O" ? "X" : "O"})); }
+      if (falling && !judged) { judged = true; const ok = side === q.a; streak = ok ? streak + 1 : 0; c.add(ok ? 70 + streak * 10 : 0); c.toast(ok ? (streak > 1 ? `🎉 ${streak}연속 생존!` : "🎉 정답 섬!") : side ? `💦 풍덩! 정답은 ${q.a}` : `⏰ 못 골랐어요! 정답은 ${q.a}`, ok); }
       c.send && c.send({side, r, t: now});
-      x += ((side === "O" ? .27 : side === "X" ? .73 : .5) - x) * Math.min(1, dt * 8);
-      scene2(g, "final", w, h); g.fillStyle = "#3ccfff"; g.fillRect(0, h * .82, w, h);
-      const drop = kk => falling && q.a !== kk ? k * h * .6 : 0;
-      [["O", .27, "#ff5b8a"], ["X", .73, "#4d8dff"]].forEach(([kk, px, col]) => { g.fillStyle = col; roundRect(g, px * w - w * .2, h * .58 + drop(kk), w * .4, h * .22, 24); g.fill(); text(g, kk, px * w, h * .69 + drop(kk), h * .14); });
-      // 친구들(없으면 연습 봇)
-      let ps = c.peers ? c.peers().filter(p => p.rp && p.rp.r === r) : [];
-      const sec = (RT - FALL - ph) / 1000;
-      if (!(c.peers && c.peers().length)) ps = bots.map(b => ({name: b.name, ava: b.ava, rp: {side: ph / 1000 > b.at ? b.s : 0}}));
-      const cnt = {O: [], X: [], 0: []}; ps.forEach(p => (cnt[p.rp.side || 0] || cnt[0]).push(p));
-      ["O", "X", 0].forEach(sd => cnt[sd].forEach((p, j) => { const cx = (sd === "O" ? .27 : sd === "X" ? .73 : .5) * w + ((j % 6) - 2.5) * Math.min(46, w * .045), cy = h * (sd ? .55 : .4) - Math.floor(j / 6) * 34 + (sd ? drop(sd) : 0), sz = Math.min(44, h * .065);
-        avatar(g, cx, cy, sz, p.ava || {}); text(g, p.name, cx, cy + sz * .55, 12, "#fff"); }));
-      text(g, `O ${cnt.O.length}명 · X ${cnt.X.length}명`, w / 2, h * .9, 20, "#fff");
-      avatar(g, x * w, h * .5 + (falling && side !== q.a ? k * h * .6 : 0), Math.min(90, h * .13), c.ava); text(g, "나", x * w, h * .5 - Math.min(90, h * .13) * .75, 16, "#ffd93d");
-      text(g, !falling ? `⏱ ${Math.ceil(sec)}` : "", w / 2, h * .3, 40, "#5b3bff");
+      // 참가자: 나 + 친구들(없으면 연습 봇)
+      let ps = c.peers ? c.peers().filter(p => p.rp && p.rp.r === r).map(p => ({key: p.uid, name: p.name, ava: p.ava || {}, side: p.rp.side || 0})) : [];
+      if (!(c.peers && c.peers().length)) ps = bots.map(b => ({key: b.key, name: b.name, ava: b.ava, side: ph / 1000 > b.at ? b.s : 0}));
+      ps.push({key: "me", name: "나", ava: c.ava, side, me: true});
+      // 배경 · 물 · 섬
+      scene2(g, "final", w, h, .15); const wy = h * .78; g.fillStyle = "#2bb8f0"; g.fillRect(0, wy, w, h); g.fillStyle = "#7fdcff"; for (let x = -40; x < w + 40; x += 80) { g.beginPath(); g.ellipse(x + (t / 30) % 80, wy + 2, 40, 7, 0, Math.PI, 0); g.fill(); }
+      const rx = Math.min(w * .21, 230), ry = rx * .3, iy = h * .62, IX = {O: w * .27, X: w * .73}, drop = s => falling && q.a !== s ? k * k * h * .5 : 0, sz = Math.max(40, Math.min(70, h * .095));
+      island(g, IX.O, iy + drop("O"), rx, ry, "#ff5b8a", "#b9305a", "O", falling && q.a === "O"); island(g, IX.X, iy + drop("X"), rx, ry, "#4d8dff", "#2a56b9", "X", falling && q.a === "X");
+      // 자리: 섬 위에 줄 맞춰 모이고, 아직 안 고른 친구는 가운데 무대에
+      const G = {O: [], X: [], 0: []}; ps.forEach(p => G[p.side || 0].push(p)); const draw = [];
+      for (const s of ["O", "X", 0]) G[s].forEach((p, j) => { const per = s ? 5 : 4, row = Math.floor(j / per), n = Math.min(per, G[s].length - row * per), col = j % per, bx = s ? IX[s] : w * .5, by = s ? iy - ry * .15 : h * .46, sc = Math.pow(.9, row);
+        const tx = bx + (col - (n - 1) / 2) * sz * .95 * sc, ty = by - row * sz * .5; let st = pos.get(p.key); if (!st) pos.set(p.key, st = {x: tx, y: ty, hop: 0, s});
+        if (st.s !== s) { st.s = s; st.hop = 1; } st.x += (tx - st.x) * Math.min(1, dt * 7); st.y += (ty - st.y) * Math.min(1, dt * 7); st.hop = Math.max(0, st.hop - dt * 2.2);
+        draw.push({p, st, sc, fall: s && drop(s), spin: s && falling && q.a !== s ? k * 2 : 0}); });
+      draw.sort((a, b) => a.st.y - b.st.y).forEach(({p, st, sc, fall, spin}) => { const y = st.y - Math.sin(st.hop * Math.PI) * sz * 1.1 + (fall || 0), s2 = sz * sc * (p.me ? 1.2 : 1);
+        g.fillStyle = "#0003"; g.beginPath(); g.ellipse(st.x, st.y + (fall || 0) + s2 * .1, s2 * .35 * (1 - Math.sin(st.hop * Math.PI) * .4), s2 * .1, 0, 0, 7); g.fill();
+        avatar(g, st.x, y - s2 * .45, s2, p.ava, {tilt: spin + (st.hop ? Math.sin(st.hop * 6) * .2 : 0)}); if (p.me) { g.fillStyle = "#ffd93d"; roundRect(g, st.x - 22, y - s2 * 1.25, 44, 22, 8); g.fill(); text(g, "나", st.x, y - s2 * 1.25 + 11, 15, "#222"); } else text(g, p.name, st.x, y + s2 * .2, 12, "#fff"); });
+      // 인원 배지 · 남은 시간
+      [["O", "#ff5b8a"], ["X", "#4d8dff"]].forEach(([s, col]) => { g.fillStyle = "#000a"; roundRect(g, IX[s] - 50, iy + ry + 18 + drop(s), 100, 32, 16); g.fill(); text(g, `${s} · ${G[s].length}명`, IX[s], iy + ry + 34 + drop(s), 18, "#fff"); });
+      const left = Math.max(0, (RT - FALL - ph) / (RT - FALL)), cx = w / 2, cy = h * .24; g.fillStyle = "#0b0d2acc"; g.beginPath(); g.arc(cx, cy, 34, 0, 7); g.fill();
+      if (!falling) { g.strokeStyle = left < .3 ? "#ff4655" : "#ffd93d"; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); g.stroke(); text(g, Math.ceil(left * (RT - FALL) / 1000), cx, cy, 28, "#fff"); } else text(g, q.a, cx, cy, 34, q.a === "O" ? "#ff8ab0" : "#8ab8ff");
     }};
   }},
 
