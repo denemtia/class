@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src 'self'; img-src 'self' data: blob:; connect-src https://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebasedatabase.app https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
 <title>기술 파티</title>
 <style>
 *{box-sizing:border-box;margin:0}
@@ -95,6 +95,15 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 #rs-score,#en-score{font-size:clamp(70px,16vw,120px);color:#ffe66d;-webkit-text-stroke:3px #5a2a00;paint-order:stroke fill;text-shadow:0 7px 0 #5a2a00,0 0 30px #ffd93d99;animation:pop .5s}
 #rs-icon{font-size:80px}#res>p:not([id]){font-size:24px}
 #again{font-family:inherit}
+.cockpit{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none!important;z-index:0}
+@media (orientation:portrait){.cockpit{object-fit:cover;object-position:50% 100%}}
+.swheel{position:absolute;left:50%;bottom:-9vh;width:min(36vw,46vh);transform:translateX(-50%);transform-origin:50% 50%;pointer-events:none!important;z-index:1;filter:drop-shadow(0 8px 12px #000a)}
+#gui .pad3,#gui .speedo,#gui .depth,#gui .warnlamp{z-index:2}
+.pad3.side{justify-content:space-between;padding:0 max(18px,4vw);bottom:calc(18px + env(safe-area-inset-bottom))}.pad3.side button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}.pad3.side small{font-size:13px}
+.pad3.side~.speedo{right:12px;top:56px;bottom:auto;width:92px;height:92px}.pad3.side~.speedo b{font-size:30px}
+.depth{position:absolute;left:12px;top:56px;background:#021626cc;border:2px solid #2ee6ff;border-radius:12px;padding:4px 14px;color:#bff1ff;font-size:18px;pointer-events:none!important}.depth b{color:#ffd93d;font-size:22px}
+.warnlamp{position:absolute;left:50%;transform:translateX(-50%);top:120px;background:#3a0b0bcc;border:3px solid #ff4655;border-radius:12px;padding:5px 16px;color:#ffb3b3;font-size:18px;opacity:.15;pointer-events:none!important}.warnlamp.on{opacity:1;animation:blink .4s infinite}@keyframes blink{50%{filter:brightness(1.8)}}
+.speedo{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2c2f6e,#0b0d2a);border:5px solid #2ee6ff;box-shadow:0 0 18px #2ee6ff88,0 6px 0 #0008;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#fff}.speedo b{font-size:38px;line-height:1}.speedo small{font-size:13px;opacity:.8}.speedo i{font-style:normal;font-size:14px;color:#ffd93d;height:16px}.speedo.hot{border-color:#ff6b3d;box-shadow:0 0 26px #ff6b3dcc,0 6px 0 #0008}.speedo.hot b{color:#ffd93d}
 #lb-prac[hidden],#lb-prac-note[hidden]{display:none!important}
 .gearbar{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:0;right:0;display:flex;gap:10px;justify-content:center;pointer-events:none}.gearbar button{pointer-events:auto;font-family:inherit;font-size:24px;border:4px solid #fff;border-radius:20px;padding:8px 16px;min-width:min(28vw,150px);background:linear-gradient(#4a4f9a,#2a2e6a);color:#fff;box-shadow:0 6px 0 #15183f;display:flex;flex-direction:column;align-items:center}.gearbar button small{font-size:13px;opacity:.85}.gearbar button.on{background:linear-gradient(#fff27a,#ff9f1c);color:#5a2a00;box-shadow:0 6px 0 #b35c00;transform:translateY(-3px)}
 </style>

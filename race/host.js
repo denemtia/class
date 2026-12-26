@@ -1,5 +1,6 @@
 // 기술 파티 — 선생님(프로젝터) 화면. 미니게임 5개를 무작위로 뽑아 같은 시간표로 진행하고, 게임마다 순위 점수를 매겨 1등을 정한다.
-import {avatarURL, connect, sfx, music, musicMute, musicIsOff} from "./core.js";
+import {avatarURL, connect, sfx, music as playMusic, musicMute, musicIsOff} from "./core.js";
+let trying = false; const music = n => playMusic(trying ? "" : n);
 import {GAMES, TL, CYCLE, makePlan} from "./party.js";
 
 const $ = id => document.getElementById(id);
@@ -94,8 +95,8 @@ $("mng-list").onclick = e => { const r = e.target.closest("[data-ren]"), k = e.t
   if (k) { const p = players().find(x => x.uid === k.dataset.kick); if (!p || !confirm(`${p.no}번 ${p.name}을(를) 내보낼까요?\n(학생 화면이 입장 화면으로 돌아가요. 다시 들어올 수는 있어요.)`)) return;
     H.ctl = {...H.ctl, [p.uid]: {k: net.now()}}; delete H.tot[p.uid]; push(); $("mng-list").dataset.sig = ""; mngList(players()); } };
 // ── 게임 미리 해보기(점검용): 선생님 화면 위에 학생 화면을 띄워 한 게임만 혼자 해 본다 ──
-$("b-try").onclick = () => { $("try").hidden = false; $("try-list").innerHTML = Object.entries(GAMES).map(([id, g]) => `<button type="button" data-try="${id}" style="background-image:linear-gradient(#0b1020aa,#0b1020ee),url(img/${g.bg || "key"}.webp)"><span>${g.icon}</span><b>${g.name}</b><small>${g.view === "3D" ? "🕶️ 3D" : "🖼️ 2D"}${g.live ? " · 실시간" : ""}</small></button>`).join(""); $("try-frame").hidden = true; $("try-list").hidden = false; };
+$("b-try").onclick = () => { trying = true; music(""); $("try").hidden = false; $("try-list").innerHTML = Object.entries(GAMES).map(([id, g]) => `<button type="button" data-try="${id}" style="background-image:linear-gradient(#0b1020aa,#0b1020ee),url(img/${g.bg || "key"}.webp)"><span>${g.icon}</span><b>${g.name}</b><small>${g.view === "3D" ? "🕶️ 3D" : "🖼️ 2D"}${g.live ? " · 실시간" : ""}</small></button>`).join(""); $("try-frame").hidden = true; $("try-list").hidden = false; };
 $("try-list").onclick = e => { const b = e.target.closest("[data-try]"); if (!b) return; const f = $("try-frame"); f.src = "./?try=" + b.dataset.try + (location.hash === "#test" ? "#test" : ""); f.hidden = false; $("try-list").hidden = true; $("try-back").hidden = false; };
 $("try-back").onclick = () => { $("try-frame").src = "about:blank"; $("try-frame").hidden = true; $("try-list").hidden = false; $("try-back").hidden = true; };
-$("try-x").onclick = () => { $("try-frame").src = "about:blank"; $("try").hidden = true; $("try-back").hidden = true; };
+$("try-x").onclick = () => { trying = false; $("try-frame").src = "about:blank"; $("try").hidden = true; $("try-back").hidden = true; };
 start();

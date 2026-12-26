@@ -12,3 +12,6 @@
 
 - 선생님 👥 학생 관리: 이름 바꾸기·내보내기·딴짓(다른 화면) 감시. 학생은 대기 중 연습 게임 가능(점수 미반영).
 - 실시간 게임(`live`): ctx.peers()/ctx.send(rp)/ctx.now()로 같은 게임 친구 위치를 주고받는다.
+
+- 3D 모델: `assets/`(Kenney CC0, `assets/NOTICE.md`)를 `assets.js`의 `asset(T, "racing/vehicle-truck-red", {size, rotY, fallback})`로 쓴다. 1인칭 조종석은 `img/cockpit-*.webp`를 `#gui`에 겹친다(`.cockpit`, `.swheel`).
+- 한 게임만 찍어 보기: `node tests/one.mjs <게임id> <초,초> [초:키,...]`.

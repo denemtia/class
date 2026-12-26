@@ -3,6 +3,9 @@ import {label} from "./games3d.js";
 import {COLORS} from "./core.js";
 import {pick, shuffle, VEH, COMM, FLOW, DATA} from "./qs.js";
 import * as M from "./models.js";
+import {asset} from "./assets.js";
+const TRUCKS = ["racing/vehicle-truck-red", "racing/vehicle-truck-yellow", "racing/vehicle-truck-green", "racing/vehicle-truck-purple", "racing/vehicle-motorcycle"];
+const ride = (T, i, col) => { const fb = M.car(T, col); fb.rotation.y = Math.PI; const n = TRUCKS[i % TRUCKS.length]; return asset(T, n, {size: n.includes("motor") ? 2.2 : 3.4, rotY: Math.PI, fallback: fb}); };
 
 const MISSIONS = [
   {q: "🚗 육상 수송", pool: VEH, ok: v => v.c === "육상", t: v => `${v.e} ${v.n}`},
@@ -27,11 +30,11 @@ export const GLIVE = {
       const lines = []; for (let i = 0; i < 50; i++) for (const x of [-1.3, 1.3]) { const m = new T.Mesh(new T.PlaneGeometry(.12, 2), new T.MeshBasicMaterial({color: 0xffffff})); m.rotation.x = -Math.PI / 2; m.position.set(x, .02, -i * 5); scene.add(m); lines.push(m); }
       const curbs = []; for (let i = 0; i < 60; i++) for (const x of [-4.7, 4.7]) { const m = new T.Mesh(new T.BoxGeometry(.4, .15, 2), new T.MeshLambertMaterial({color: i % 2 ? 0xff3b3b : 0xffffff})); m.position.set(x, .07, -i * 2); scene.add(m); curbs.push(m); }
       const deco = []; for (let i = 0; i < 40; i++) { const side = i % 2 ? -1 : 1, m = i % 3 ? M.tree(T, 1 + Math.random()) : M.building(T, 6 + Math.random() * 14, new T.Color().setHSL(.6 + Math.random() * .25, .35, .55).getHex()); m.position.set(side * (7 + Math.random() * 10), 0, -i * 6); scene.add(m); deco.push(m); }
-      const myCol = COLORS[c.ava?.c || 0], me = M.car(T, new T.Color(myCol).getHex()); me.rotation.y = Math.PI; scene.add(me);
+      const myCol = COLORS[c.ava?.c || 0], me = ride(T, c.ava?.c || 0, new T.Color(myCol).getHex()); scene.add(me);
       const meTag = label(T, "나", {w: 1.2, h: .5, bg: "#ffd93dee", font: 60}); meTag.position.y = 2.1; me.add(meTag);
       let d = 0, lane = 1, lx = 0, sp = BASE, boostT = 0, slowT = 0, el = 0, mi = 0, gave = 0, nextRow = 40, rows = [];
       const mission = () => MISSIONS[mi % MISSIONS.length]; let order = shuffle(MISSIONS.map((_, i) => i)); mi = order[0];
-      const newMission = () => { mi = order[(order.indexOf(mi) + 1) % order.length]; c.banner(`🎯 미션: ${mission().q} 아이템을 먹어라!`); };
+      const newMission = () => { rows.forEach(r => scene.remove(r.grp)); rows = []; nextRow = d + 35; /* 앞에 깔린 옛 미션 아이템은 치운다 */ mi = order[(order.indexOf(mi) + 1) % order.length]; c.banner(`🎯 미션: ${mission().q} 아이템을 먹어라!`); };
       newMission();
       const row = z => { const M0 = mission(), good = pick(M0.pool.filter(M0.ok)), bad = shuffle(M0.pool.filter(v => !M0.ok(v))).slice(0, 2), items = shuffle([{v: good, ok: true}, ...bad.map(v => ({v, ok: false}))]), grp = new T.Group();
         items.forEach((it, j) => { const box = new T.Mesh(new T.BoxGeometry(1.1, 1.1, 1.1), new T.MeshLambertMaterial({color: 0xffd93d, emissive: 0x664400, transparent: true, opacity: .9})); box.position.set(LX[j], 1, 0);
@@ -40,7 +43,7 @@ export const GLIVE = {
         grp.position.z = -z; scene.add(grp); rows.push({z, items, grp, done: false}); };
       // 친구들(또는 연습용 봇)
       const rivals = new Map(), bots = BOTS.map((n, k) => ({uid: "bot" + k, name: n, ava: {c: (k * 3 + 1) % COLORS.length}, bot: {d: -2 - k * 3, x: k % 3, v: BASE * (.85 + Math.random() * .2)}}));
-      const rivalObj = p => { let r = rivals.get(p.uid); if (r) return r; const car = M.car(T, new T.Color(COLORS[p.ava?.c || 0]).getHex()); car.rotation.y = Math.PI; const tag = label(T, p.name, {w: 2, h: .55, bg: "#ffffffdd", font: 56}); tag.position.y = 2.1; car.add(tag); scene.add(car); r = {car, d: 0, x: 0}; rivals.set(p.uid, r); return r; };
+      const rivalObj = p => { let r = rivals.get(p.uid); if (r) return r; const car = ride(T, p.ava?.c || 0, new T.Color(COLORS[p.ava?.c || 0]).getHex()); const tag = label(T, p.name, {w: 2, h: .55, bg: "#ffffffdd", font: 56}); tag.position.y = 2.1; car.add(tag); scene.add(car); r = {car, d: 0, x: 0}; rivals.set(p.uid, r); return r; };
       const steer = k => { lane = Math.max(0, Math.min(2, lane + k)); };
       c.ui.innerHTML = `<div class="pad3"><button type="button" data-k="-1">◀</button><button type="button" data-k="1">▶</button></div><div class="lrank"><b id="lr-rank">-</b><div id="lr-map"></div></div>`;
       c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); steer(+b.dataset.k); });
@@ -48,7 +51,7 @@ export const GLIVE = {
       c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); });
       const rankEl = c.ui.querySelector("#lr-rank"), mapEl = c.ui.querySelector("#lr-map"); let uiT = 0;
       return {update(dt, t) {
-        el += dt; if (el > 12 * (mi === order[0] ? 1 : 1) && Math.floor(el / 12) !== Math.floor((el - dt) / 12)) newMission();
+        el += dt; if (Math.floor(el / 12) !== Math.floor((el - dt) / 12)) newMission();
         boostT = Math.max(0, boostT - dt); slowT = Math.max(0, slowT - dt); const want = boostT ? BOOST : slowT ? SLOW : BASE; sp += (want - sp) * Math.min(1, dt * 3);
         d += sp * dt; lx += (LX[lane] - lx) * Math.min(1, dt * 10);
         me.position.set(lx, 0, -d); me.rotation.z = slowT ? Math.sin(t / 60) * .15 : 0;

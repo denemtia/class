@@ -7,7 +7,8 @@ const IMG = {}; export const img = n => IMG[n] ||= (() => { const i = new Image(
 export function cover(g, im, W, H, ox = 0) {
   if (!im.complete || !im.naturalWidth) { g.fillStyle = "#1b2440"; g.fillRect(0, 0, W, H); return; }
   const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s, x = -((ox % w) + w) % w;
-  g.drawImage(im, x, (H - h) / 2, w, h); if (x + w < W) g.drawImage(im, x + w, (H - h) / 2, w, h);
+  const k = Math.floor(ox / w), y = (H - h) / 2, tile = (px, flip) => { if (!flip) return g.drawImage(im, px, y, w, h); g.save(); g.translate(px + w, 0); g.scale(-1, 1); g.drawImage(im, 0, y, w, h); g.restore(); };
+  tile(x, k & 1); if (x + w < W) tile(x + w - 1, !(k & 1)); // 한 장 걸러 좌우로 뒤집어 이음매를 없앤다
 }
 // 배경 그림 + 어둡게 덮기
 export function scene2(g, name, W, H, dim = 0, ox = 0) { cover(g, img(name), W, H, ox); if (dim) { g.fillStyle = `rgba(5,10,25,${dim})`; g.fillRect(0, 0, W, H); } }
@@ -20,34 +21,8 @@ export function banner(g, W, text, y = 60, col = "#000b") {
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
 
 export const G2D = {
-  // 🧱 블록 오비 런: 탭 점프, 정답 문 부수기
-  run: {name: "블록 오비 런", icon: "🧱", view: "2D", bg: "run", how: "탭하면 점프! 주황 블록을 넘고, 문이 나오면 <b>정답 문</b>을 눌러 부수며 달려요.", start(c) {
-    const bg = img("run"); let x = 0, y = 0, vy = 0, slow = 0, freeze = 0, gate = null, nextGate = 10; const obs = [];
-    for (let i = 6; i < 400; i += 4 + Math.random() * 3) obs.push({x: i, hit: false});
-    const jump = () => { if (y <= .001 && !freeze) vy = 11; };
-    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) jump(); }); c.on(window, "keydown", e => (e.code === "Space" || e.key === "ArrowUp") && jump());
-    const ask = () => { const q = pick(MCQ), opts = shuffle(q.opts); gate = {x: nextGate, q, ans: opts.indexOf(q.opts[0]), wrong: 0};
-      c.ui.innerHTML = `<div class="gq">🚪 ${q.q}</div><div class="doors">${opts.map((o, j) => `<button type="button" data-door="${j}">${o}</button>`).join("")}</div>`;
-      c.ui.querySelectorAll("[data-door]").forEach(b => b.onclick = () => { if (+b.dataset.door === gate.ans) { c.add(gate.wrong ? 50 : 100); c.toast("💥 문 부수기!", true); c.ui.innerHTML = ""; obs.forEach(o => { if (Math.abs(o.x - gate.x) < 3) o.hit = true; }); gate = null; nextGate = x + 14; }
-        else { b.disabled = true; b.classList.add("bad"); gate.wrong++; freeze = 1; c.toast("쿵! 틀린 문", false); } }); };
-    return {update(dt, t) {
-      const g = c.g, w = c.W(), h = c.H(), u = h / 9, gy = h * .78;
-      freeze = Math.max(0, freeze - dt); slow = Math.max(0, slow - dt);
-      if (!gate && nextGate - x < 7) ask();
-      const sp = freeze ? 0 : slow ? 1.6 : 4.5; let nx = x + sp * dt; if (gate && nx > gate.x - .7) nx = Math.max(x, gate.x - .7); c.add(Math.round((nx - x) * 2)); x = nx;
-      vy -= 32 * dt; y = Math.max(0, y + vy * dt); if (!y) vy = Math.max(0, vy);
-      for (const o of obs) if (!o.hit && Math.abs(o.x - x) < .55 && y < .9) { o.hit = true; slow = 1; c.toast("앗! 걸려 넘어짐", false); }
-      cover(g, bg, w, h, x * u * .25); g.fillStyle = "#3f9b3a"; g.fillRect(0, gy, w, h - gy); g.fillStyle = "#6b4a2e"; g.fillRect(0, gy + u * .35, w, h);
-      const sx = X => w * .25 + (X - x) * u;
-      for (let i = Math.floor(x) - 4; i < x + w / u; i++) { g.fillStyle = i % 2 ? "#4fb547" : "#46a640"; g.fillRect(sx(i), gy, u, u * .35); }
-      for (const o of obs) { const ox = sx(o.x); if (ox < -u || ox > w + u || o.hit) continue; g.fillStyle = "#ff8a1f"; g.fillRect(ox - u * .45, gy - u * .9, u * .9, u * .9); g.strokeStyle = "#7a3b00"; g.lineWidth = 3; g.strokeRect(ox - u * .45, gy - u * .9, u * .9, u * .9); }
-      if (gate) { const gx = sx(gate.x); g.fillStyle = "#5b6cff"; g.fillRect(gx, gy - u * 3.4, u * .5, u * 3.4); text(g, "🚪", gx + u * .25, gy - u * 1.6, u * .5); }
-      avatar(g, w * .25, gy - u * .62 - y * u, u * 1.1, c.ava, {tilt: slow ? Math.sin(t / 60) * .3 : y > 0 ? -.15 : 0});
-    }};
-  }},
-
   // 📦 분류 컨베이어: 카드가 내려오면 왼쪽/오른쪽 상자로 밀기
-  conveyor: {name: "분류 컨베이어", icon: "📦", view: "2D", bg: "key", how: "카드가 내려와요! 화면 <b>왼쪽·오른쪽 상자를 탭</b>하거나 그쪽으로 <b>밀어서</b> 분류해요. 20초마다 분류 기준이 바뀌어요.", start(c) {
+  conveyor: {name: "분류 컨베이어", icon: "📦", view: "2D", bg: "key", how: "카드가 내려와요! 화면 <b>왼쪽·오른쪽 상자를 탭</b>하거나 그쪽으로 <b>밀어서</b> 분류해요. 15초마다 분류 기준이 바뀌어요.", start(c) {
     const sets = shuffle([
       {l: "자료", r: "정보", pool: DATA.map(d => ({t: d.t, c: d.c}))},
       {l: "유선", r: "무선", pool: COMM.map(d => ({t: `${d.e} ${d.n}`, c: d.c}))},
@@ -55,13 +30,14 @@ export const G2D = {
       {l: "항공", r: "우주", pool: VEH.filter(v => v.c === "항공" || v.c === "우주").map(v => ({t: `${v.e} ${v.n}`, c: v.c}))},
     ]);
     let el = 0, card = null, fly = [], speed = 1;
-    const set = () => sets[Math.floor(el / 20) % sets.length];
+    let si = 0; const set = () => sets[Math.floor(el / 15) % sets.length];
     const send = dir => { if (!card) return; const S = set(), ok = (dir < 0 ? S.l : S.r) === card.c; c.add(ok ? 50 : -20); c.toast(ok ? "딱 맞아!" : `${card.t} → ${card.c}`, ok); fly.push({...card, dir, k: 0, ok}); card = null; speed = Math.min(2.4, speed + .06); };
     let sx0 = null; c.on(window, "pointerdown", e => { sx0 = e.clientX; });
     c.on(window, "pointerup", e => { if (sx0 == null) return; const d = e.clientX - sx0; send(Math.abs(d) > 40 ? Math.sign(d) : e.clientX < c.W() / 2 ? -1 : 1); sx0 = null; });
     c.on(window, "keydown", e => { if (e.key === "ArrowLeft") send(-1); if (e.key === "ArrowRight") send(1); });
     return {update(dt) {
       el += dt; const g = c.g, w = c.W(), h = c.H(), S = set();
+      if (sets.indexOf(S) !== si) { si = sets.indexOf(S); card = null; c.toast(`기준이 바뀌었어요: ${S.l} / ${S.r}`, true); } // 기준이 바뀌면 내려오던 카드는 치운다
       if (!card) card = {...pick(S.pool), y: -60};
       card.y += dt * h * .22 * speed; if (card.y > h * .72) { c.add(-20); c.toast("놓쳤다!", false); card = null; }
       scene2(g, "key", w, h, .35); g.fillStyle = "#596480"; g.fillRect(w * .29, 0, w * .42, h); g.fillStyle = "#2b3a5e"; g.fillRect(w * .3, 0, w * .4, h);
