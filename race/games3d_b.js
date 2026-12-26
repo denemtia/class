@@ -2,6 +2,7 @@
 import {label} from "./games3d.js";
 import {pick, shuffle, VEH, VCAT, COMM, OX, MCQ} from "./qs.js";
 import * as M from "./models.js";
+import {asset} from "./assets.js";
 
 const pad = (c, dirs) => { c.ui.innerHTML = `<div class="pad3">${dirs.map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join("")}</div>`; return [...c.ui.querySelectorAll("[data-k]")]; };
 const sky = (T, scene, col, fog = [20, 120]) => { scene.background = new T.Color(col); scene.fog = new T.Fog(col, ...fog); scene.add(new T.HemisphereLight(0xffffff, 0x445566, 2.3)); };
@@ -32,27 +33,50 @@ export const G3B = {
     }};
   }},
 
-  // 🌊 1인칭 잠수함: 공기·물 탱크로 오르내려 정답 통로로
-  sub: {name: "1인칭 잠수함 탐사", icon: "🌊", view: "3D", bg: "sea", how: "<b>💨 공기 넣기(뜨기)</b> · <b>💧 물 넣기(가라앉기)</b>로 깊이를 바꿔요. 질문의 <b>정답이 적힌 통로</b>로 지나가요. 잠수함은 부력을 조절해 오르내려요!", start(c) {
-    const {T, scene, camera} = c; M.sky(T, scene, "#1a8cc8", "#073a62", [6, 60]); scene.add(new T.AmbientLight(0x66ccff, .8)); const cp = M.cockpit(T, camera, scene, "sub");
-    const deco = []; for (let i = 0; i < 30; i++) { const m = i % 3 ? M.seaweed(T) : M.rock(T); m.position.set((Math.random() - .5) * 20, -6, -i * 2.2); scene.add(m); deco.push(m); }
-    const fishes = []; for (let i = 0; i < 14; i++) { const f = M.fish(T, [0xffd93d, 0xff8a3d, 0x5cffd2, 0xff6bd2][i % 4]); f.position.set((Math.random() - .5) * 16, (Math.random() - .5) * 8, -Math.random() * 60); f.userData.v = 1 + Math.random() * 2; f.rotation.y = Math.random() < .5 ? 0 : Math.PI; scene.add(f); fishes.push(f); }
-    const bub = []; for (let i = 0; i < 60; i++) { const m = new T.Mesh(new T.SphereGeometry(.08, 6, 4), new T.MeshBasicMaterial({color: 0xaee8ff})); m.position.set((Math.random() - .5) * 16, (Math.random() - .5) * 10, -Math.random() * 60); scene.add(m); bub.push(m); }
-    const floor = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshLambertMaterial({color: 0xc2a56b})); floor.rotation.x = -Math.PI / 2; floor.position.y = -6; scene.add(floor);
-    const Y = [3, 0, -3]; let z = 0, y = 0, vy = 0, wall = null;
-    const mk = () => { const q = pick(MCQ), opts = shuffle([q.opts[0], q.opts[1], q.opts[2] || "모름"]), wz = z - 40, grp = new T.Group();
-      opts.forEach((o, j) => { const s = label(T, o, {w: 3, h: .8, bg: "#003a5cee", fg: "#fff"}); s.position.set(0, Y[j], .2); grp.add(s);
-        if (j < 2) { const rock = box(T, 14, .6, .8, 0x6b5a48); rock.material.flatShading = true; rock.position.set(0, (Y[j] + Y[j + 1]) / 2, 0); grp.add(rock); } });
+  // 🌊 심해 잠수정: 해저 동굴을 지나며 공기·물 탱크(부력)로 오르내려 정답 통로로
+  sub: {name: "심해 동굴 잠수정", icon: "🌊", view: "3D", bg: "sea", how: "잠수정을 타고 <b>해저 동굴</b>을 지나가요. <b>💨 공기(뜨기)</b> · <b>💧 물(가라앉기)</b>로 깊이를 바꿔 <b>정답이 적힌 통로</b>로 들어가요. 잠수함은 부력을 조절해 오르내려요!", start(c) {
+    const {T, scene, camera} = c; M.sky(T, scene, "#0f6fa3", "#03203a", [8, 62]); scene.add(camera);
+    const lamp = new T.PointLight(0xbfefff, 60, 38, 1.6); lamp.position.set(0, .5, 1); camera.add(lamp); // 잠수정 조명
+    const rockM = new T.MeshLambertMaterial({color: 0x66708a, flatShading: true, side: T.DoubleSide}), darkM = new T.MeshLambertMaterial({color: 0x475066, flatShading: true});
+    const rough = (geo, k) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + (Math.random() - .5) * k, p.getY(i) + (Math.random() - .5) * k, p.getZ(i) + (Math.random() - .5) * k * .4); geo.computeVertexNormals(); return geo; };
+    // 동굴: 울퉁불퉁한 굴 + 종유석 + 빛나는 수정. 3개를 돌려 쓴다
+    const CAVE = 36, GAP = 30, PERIOD = CAVE + GAP, caves = [];
+    for (let k = 0; k < 3; k++) { const g = new T.Group(), tube = new T.Mesh(rough(new T.CylinderGeometry(9.5, 9.5, CAVE, 12, 8, true), 3.2), rockM); tube.rotation.x = Math.PI / 2; g.add(tube);
+      for (const zz of [-CAVE / 2, CAVE / 2]) { const rim = new T.Mesh(rough(new T.TorusGeometry(11.5, 3.2, 5, 12), 2.4), darkM); rim.position.z = zz; g.add(rim); } // 동굴 입구 바위
+      for (let i = 0; i < 16; i++) { const up = i % 2, h = 1.5 + Math.random() * 3.5, s = new T.Mesh(new T.ConeGeometry(.5 + Math.random() * .6, h, 5), darkM); s.position.set((Math.random() - .5) * 13, up ? 7.6 - h / 2 : -7.6 + h / 2, (Math.random() - .5) * CAVE); if (up) s.rotation.z = Math.PI; g.add(s); }
+      for (let i = 0; i < 7; i++) { const col = [0x2ee6ff, 0xff3df0, 0x5cffb0][i % 3], cr = new T.Mesh(new T.OctahedronGeometry(.35 + Math.random() * .4), new T.MeshBasicMaterial({color: col})); const a = Math.random() * Math.PI * 2; cr.position.set(Math.cos(a) * 7.2, Math.sin(a) * 6.4, (Math.random() - .5) * CAVE); cr.scale.y = 2; g.add(cr); }
+      g.position.z = -(k * PERIOD + 46); scene.add(g); caves.push(g); }
+    // 열린 바다 구간: 모래 바닥 · 해초 · 바위 · 물고기 떼 · 햇살
+    const floor = M.ground(T, scene, 0x8a7a55); floor.position.y = -8;
+    const deco = []; for (let i = 0; i < 26; i++) { const m = i % 3 ? M.seaweed(T) : M.rock(T, 0x4a5260); m.position.set((Math.random() - .5) * 26, -8, -i * 5); m.scale.multiplyScalar(1.6); scene.add(m); deco.push(m); }
+    const rays = []; for (let i = 0; i < 6; i++) { const r = new T.Mesh(new T.ConeGeometry(2.2, 30, 8, 1, true), new T.MeshBasicMaterial({color: 0x9fe8ff, transparent: true, opacity: .07, side: T.DoubleSide, depthWrite: false})); r.position.set((Math.random() - .5) * 24, 9, -i * 22); r.rotation.z = .25; scene.add(r); rays.push(r); }
+    const fishes = []; for (let i = 0; i < 12; i++) { const f = M.fish(T, [0xffd93d, 0xff8a3d, 0x5cffd2, 0xff6bd2][i % 4]); f.position.set((Math.random() - .5) * 14, (Math.random() - .5) * 9, -Math.random() * 60); f.userData.v = 1 + Math.random() * 2; f.rotation.y = Math.random() < .5 ? 0 : Math.PI; scene.add(f); fishes.push(f); }
+    const snowN = 260, snowP = new Float32Array(snowN * 3); for (let i = 0; i < snowN; i++) { snowP[i * 3] = (Math.random() - .5) * 22; snowP[i * 3 + 1] = (Math.random() - .5) * 14; snowP[i * 3 + 2] = -Math.random() * 50; }
+    const snow = new T.Points(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(snowP, 3)), new T.PointsMaterial({color: 0xd8f6ff, size: .09, transparent: true, opacity: .7})); scene.add(snow);
+    // 정답 벽: 바위 벽에 통로 3개(위·가운데·아래), 통로마다 불빛 고리와 답
+    const Y = [3.2, 0, -3.2]; let z = 0, y = 0, vy = 0, wall = null, hurt = 0, uiT = 0;
+    const mk = () => { const q = pick(MCQ), opts = shuffle([q.opts[0], q.opts[1], q.opts[2] || "모름"]), wz = z - 42, grp = new T.Group();
+      [[6.6, 4], [1.6, .9], [-1.6, .9], [-6.6, 4]].forEach(([yy, h]) => { const slab = new T.Mesh(rough(new T.BoxGeometry(24, h, 1.6, 10, 2, 1), .5), darkM); slab.position.y = yy; grp.add(slab); });
+      for (const x of [-9.5, 9.5]) { const side = new T.Mesh(rough(new T.BoxGeometry(6, 16, 1.8, 2, 6, 1), .8), darkM); side.position.x = x; grp.add(side); }
+      opts.forEach((o, j) => { const col = [0x2ee6ff, 0xffd93d, 0xff7ad9][j], ring = new T.Mesh(new T.TorusGeometry(1.25, .09, 6, 24), new T.MeshBasicMaterial({color: col})); ring.scale.set(3, 1, 1); ring.position.set(0, Y[j], .9); grp.add(ring);
+        const s = label(T, o, {w: 6.4, h: 1.7, bg: "#021626e6", fg: "#" + col.toString(16).padStart(6, "0"), font: 64}); s.position.set(0, Y[j], 1.2); grp.add(s); });
       grp.position.z = wz; scene.add(grp); wall = {z: wz, ans: opts.indexOf(q.opts[0]), grp, q}; c.banner(`❓ ${q.q}`); };
-    pad(c, [["up", "💨 공기"], ["down", "💧 물"]]).forEach(b => b.onpointerdown = e => { e.stopPropagation(); vy = b.dataset.k === "up" ? 3.2 : -3.2; });
-    c.on(window, "keydown", e => { if (e.key === "ArrowUp") vy = 3.2; if (e.key === "ArrowDown") vy = -3.2; });
-    mk();
+    c.ui.innerHTML = `<img class="cockpit" src="img/cockpit-sub.webp" alt=""><div class="depth">수심 <b id="dp">200</b> m</div><div class="pad3 side"><button type="button" data-k="up">💨<small>공기</small></button><button type="button" data-k="down">💧<small>물</small></button></div>`;
+    const go = k => { vy = k === "up" ? 3.4 : -3.4; };
+    c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); go(b.dataset.k); });
+    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) go(e.clientY < c.H() / 2 ? "up" : "down"); });
+    c.on(window, "keydown", e => { if (e.key === "ArrowUp") go("up"); if (e.key === "ArrowDown") go("down"); });
+    const dp = c.ui.querySelector("#dp"); mk();
     return {update(dt, t) {
-      z -= 7 * dt; vy *= Math.pow(.25, dt); y = Math.max(-4, Math.min(4, y + vy * dt)); camera.position.set(Math.sin(t / 900) * .3, y, z); camera.rotation.set(vy * .03, 0, 0);
-      bub.forEach(m => { m.position.y += dt * .8; if (m.position.y > 6) m.position.y = -6; if (m.position.z > z + 2) m.position.z -= 60; }); floor.position.z = z - 50;
-      deco.forEach(o => { if (o.position.z > z + 2) o.position.z -= 66; }); fishes.forEach(f => { f.position.x += (f.rotation.y ? -1 : 1) * f.userData.v * dt; if (Math.abs(f.position.x) > 10) f.rotation.y = f.rotation.y ? 0 : Math.PI; if (f.position.z > z + 2) f.position.z -= 60; });
-      cp.userData.needle.rotation.z = -y * .35;
-      if (wall && z < wall.z) { const j = Y.reduce((bi, v, i) => Math.abs(v - y) < Math.abs(Y[bi] - y) ? i : bi, 0), ok = j === wall.ans; c.add(ok ? 120 : 0); c.toast(ok ? "🌊 정답 통로 통과!" : `❌ 정답: ${wall.q.opts[0]}`, ok); scene.remove(wall.grp); wall = null; setTimeout(mk, 300); }
+      hurt = Math.max(0, hurt - dt); z -= (hurt ? 3 : 7) * dt; vy *= Math.pow(.3, dt); y = Math.max(-4.4, Math.min(4.4, y + vy * dt));
+      camera.position.set(Math.sin(t / 1300) * .25 + (hurt ? Math.sin(t / 25) * .12 : 0), y + Math.sin(t / 700) * .08, z); camera.rotation.set(vy * .035, 0, Math.sin(t / 1700) * .015);
+      caves.forEach(g => { if (g.position.z - CAVE / 2 > z + 4) g.position.z -= PERIOD * 3; }); floor.position.z = z - 100;
+      deco.forEach(o => { if (o.position.z > z + 3) o.position.z -= 130; }); rays.forEach(o => { if (o.position.z > z + 3) o.position.z -= 132; });
+      fishes.forEach(f => { f.position.x += (f.rotation.y ? -1 : 1) * f.userData.v * dt; if (Math.abs(f.position.x) > 9) f.rotation.y = f.rotation.y ? 0 : Math.PI; if (f.position.z > z + 2) f.position.z -= 60; });
+      snow.position.z = z - ((t / 1000 * 2) % 6); snow.position.y = Math.sin(t / 2000) * .5;
+      uiT -= dt; if (uiT <= 0) { uiT = .2; dp.textContent = Math.round(200 - y * 12); }
+      if (wall && z < wall.z + 1) { const j = Y.reduce((bi, v, i) => Math.abs(v - y) < Math.abs(Y[bi] - y) ? i : bi, 0), ok = j === wall.ans; if (ok) { c.add(120); c.toast("🌊 정답 통로 통과!", true); } else { hurt = 1; c.toast(`쿵! 정답은 「${wall.q.opts[0]}」`, false); }
+        const g0 = wall.grp; setTimeout(() => scene.remove(g0), 900); wall = null; setTimeout(mk, 500); }
     }};
   }},
 
@@ -95,22 +119,22 @@ export const G3B = {
 
   // 🚙 자율 주행: 센서가 감지한 장애물을 피해 차선 변경
   auto: {name: "자율 주행 장애물 피하기", icon: "🚙", view: "3D", bg: "kart", how: "센서(📡)가 장애물을 <b>감지</b>하면 경고가 떠요. 빨리 <b>판단</b>해서 <b>◀ ▶</b>로 차선을 바꿔 <b>작동</b>! 부딪히지 않고 오래 달릴수록 점수가 올라요.", start(c) {
-    const {T, scene, camera} = c; M.sky(T, scene, "#ffb36b", "#ffe8c8", [20, 110]); const cp = M.cockpit(T, camera, scene, "car");
+    const {T, scene, camera} = c; M.sky(T, scene, "#ffb36b", "#ffe8c8", [20, 110]); const trucks = ["racing/vehicle-truck-red", "racing/vehicle-truck-yellow", "racing/vehicle-truck-green", "racing/vehicle-truck-purple"];
     const deco = []; for (let i = 0; i < 30; i++) { const m = i % 2 ? M.building(T, 6 + Math.random() * 14, new T.Color().setHSL(.65 + Math.random() * .15, .3, .5).getHex()) : M.tree(T, 1.2); m.position.set((i % 4 < 2 ? -1 : 1) * (8 + Math.random() * 8), 0, -i * 4); scene.add(m); deco.push(m); }
     const lines = []; for (let i = 0; i < 40; i++) for (const x of [-1.2, 1.2]) { const m = new T.Mesh(new T.PlaneGeometry(.12, 2), new T.MeshBasicMaterial({color: 0xffffff})); m.rotation.x = -Math.PI / 2; m.position.set(x, .02, -i * 5); scene.add(m); lines.push(m); }
-    const scr = cp.userData.screen.material;
     const road = new T.Mesh(new T.PlaneGeometry(9, 400), new T.MeshLambertMaterial({color: 0x444955})); road.rotation.x = -Math.PI / 2; scene.add(road);
     const grass = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({color: 0x6bb85a})); grass.rotation.x = -Math.PI / 2; grass.position.y = -.01; scene.add(grass);
     const L = [-2.4, 0, 2.4]; let z = 0, lane = 1, lx = 0, obs = [], sp = 0, hurt = 0;
     const steer = d => lane = Math.max(0, Math.min(2, lane + d));
     pad(c, [["-1", "◀"], ["1", "▶"]]).forEach(b => b.onpointerdown = e => { e.stopPropagation(); steer(+b.dataset.k); });
+    c.ui.insertAdjacentHTML("afterbegin", `<img class="cockpit" src="img/cockpit-car.webp" alt=""><img class="swheel" src="img/wheel.webp" alt=""><div class="warnlamp">⚠️ 장애물 감지</div>`); c.ui.querySelector(".pad3").classList.add("side"); const wheel = c.ui.querySelector(".swheel"), warn = c.ui.querySelector(".warnlamp");
     c.on(window, "pointerdown", e => { if (!e.target.closest("button")) steer(e.clientX < c.W() / 2 ? -1 : 1); }); c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); });
     return {update(dt, t) {
       hurt = Math.max(0, hurt - dt); const v = hurt ? 6 : 17; z -= v * dt; c.add(Math.round(v * dt * .5)); lx += (L[lane] - lx) * Math.min(1, dt * 10);
-      camera.position.set(lx, 1.6, z); camera.rotation.set(-.06, 0, hurt ? Math.sin(t / 30) * .05 : 0); road.position.z = grass.position.z = z - 150;
-      sp -= dt; if (sp <= 0) { sp = .9; const j = Math.floor(Math.random() * 3), m = Math.random() < .5 ? new T.Mesh(new T.ConeGeometry(.5, 1.2, 10), new T.MeshLambertMaterial({color: 0xff7a1a})) : box(T, 1.6, 1.2, 1.2, 0x5577ff); m.position.set(L[j], .6, z - 60); scene.add(m); obs.push({m, j}); }
-      const near = obs.find(o => o.m.position.z < z && o.m.position.z > z - 18 && o.j === lane); c.banner(near ? "⚠️ 감지! 차선을 바꿔요" : "📡 센서 정상"); scr.color.setHex(near ? (Math.floor(t / 150) % 2 ? 0xff2a2a : 0x551111) : 0x0a5a3a);
-      deco.forEach(o => { if (o.position.z > z + 8) o.position.z -= 120; }); lines.forEach(o => { if (o.position.z > z + 3) o.position.z -= 200; }); cp.userData.wheel.rotation.z = (L[lane] - lx) * .6;
+      camera.position.set(lx, 1.6, z); camera.rotation.set(-.2, 0, hurt ? Math.sin(t / 30) * .05 : 0); road.position.z = grass.position.z = z - 150;
+      sp -= dt; if (sp <= 0) { sp = .9; const j = Math.floor(Math.random() * 3), r = Math.random(), m = r < .25 ? M.cone(T) : r < .45 ? M.barrier(T) : asset(T, trucks[Math.floor(Math.random() * 4)], {size: 3.4, fallback: M.car(T, 0x4d8dff)}); m.position.set(L[j], 0, z - 60); scene.add(m); obs.push({m, j}); }
+      const near = obs.find(o => o.m.position.z < z && o.m.position.z > z - 18 && o.j === lane); c.banner(near ? "⚠️ 감지! 차선을 바꿔요" : "📡 센서 정상"); warn.classList.toggle("on", !!near);
+      deco.forEach(o => { if (o.position.z > z + 8) o.position.z -= 120; }); lines.forEach(o => { if (o.position.z > z + 3) o.position.z -= 200; }); wheel.style.transform = `translateX(-50%) rotate(${(L[lane] - lx) * -28}deg)`;
       obs = obs.filter(o => { if (o.m.position.z > z + 2) { scene.remove(o.m); return false; } if (Math.abs(o.m.position.z - z) < 1 && o.j === lane && !hurt) { hurt = 1; c.add(-30); c.toast("💥 쿵! 센서를 잘 봐요", false); } return true; });
     }};
   }},

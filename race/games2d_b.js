@@ -224,11 +224,11 @@ export const G2B = {
   // 🧺 바구니 받기: 떨어지는 것 중 미션에 맞는 것만
   catch: {name: "미션 바구니 받기", icon: "🧺", view: "2D", bg: "run", how: "바구니를 <b>좌우로 끌어서</b> 미션에 맞는 것만 받아요. 틀린 걸 받으면 점수가 깎여요!", start(c) {
     const ms = shuffle([{q: "🛳️ 해상 수송만!", f: v => v.c === "해상", pool: VEH}, {q: "📶 무선만!", f: v => v.c === "무선", pool: COMM}, {q: "🚗 육상 수송만!", f: v => v.c === "육상", pool: VEH}, {q: "📥 수신 장치만!", f: v => v.c === "수신", pool: FLOW}]);
-    let el = 0, bx = .5, items = [], sp = 0;
+    let el = 0, bx = .5, items = [], sp = 0, lastM = null;
     c.on(window, "pointermove", e => { if (e.buttons || e.pointerType === "touch") bx = e.clientX / c.W(); }); c.on(window, "pointerdown", e => { bx = e.clientX / c.W(); });
     c.on(window, "keydown", e => { if (e.key === "ArrowLeft") bx -= .08; if (e.key === "ArrowRight") bx += .08; });
     return {update(dt) {
-      el += dt; const g = c.g, w = c.W(), h = c.H(), M = ms[Math.floor(el / 22) % ms.length]; c.banner?.(M.q);
+      el += dt; const g = c.g, w = c.W(), h = c.H(), M = ms[Math.floor(el / 15) % ms.length]; if (M !== lastM) { lastM = M; items = []; c.banner?.(M.q); } // 미션이 바뀌면 떨어지던 것은 치운다
       sp -= dt; if (sp <= 0) { sp = .7; const good = Math.random() < .5, it = pick(M.pool.filter(v => M.f(v) === good)); items.push({x: .08 + Math.random() * .84, y: -.05, it, good}); }
       for (const o of items) o.y += dt * .28;
       items = items.filter(o => { if (o.y > .86 && o.y < .95 && Math.abs(o.x - bx) < .1) { c.add(o.good ? 40 : -25); c.toast(o.good ? "+40" : `✖ ${o.it.n}`, o.good); return false; } return o.y < 1.05; });

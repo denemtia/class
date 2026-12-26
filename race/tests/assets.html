@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#789"><canvas id="c" width="1500" height="800"></canvas>
+<script type="module">
+import * as T from "../../escape/vendor/three.module.min.js"; import {asset} from "../assets.js";
+const names = "racing/vehicle-truck-red racing/vehicle-truck-yellow racing/vehicle-truck-green racing/vehicle-truck-purple racing/vehicle-motorcycle racing/decoration-forest racing/decoration-tents racing/track-finish city/building-small-a city/building-small-b city/building-small-c city/building-small-d city/building-garage city/grass-trees city/grass-trees-tall platformer/character platformer/coin platformer/brick platformer/cloud platformer/flag platformer/platform platformer/platform-medium platformer/block-coin fps/blaster fps/enemy-flying".split(" ");
+const r = new T.WebGLRenderer({canvas: document.getElementById("c"), antialias: true}), s = new T.Scene(), cam = new T.PerspectiveCamera(40, 1500 / 800, .1, 100); s.background = new T.Color(0x8899aa); s.add(new T.HemisphereLight(0xffffff, 0x556677, 2), new T.DirectionalLight(0xffffff, 1.5));
+names.forEach((n, i) => { const a = asset(T, n, {size: 2}); a.position.set((i % 9 - 4) * 3, 0, -Math.floor(i / 9) * 4); s.add(a); const ar = new T.ArrowHelper(new T.Vector3(0, 0, 1), new T.Vector3(a.position.x, .05, a.position.z), 1.6, 0xff0000); s.add(ar); });
+cam.position.set(6, 9, 13); cam.lookAt(0, 0, -4); setInterval(() => r.render(s, cam), 300);
+</script>
