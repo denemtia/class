@@ -95,6 +95,10 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 #rs-score,#en-score{font-size:clamp(70px,16vw,120px);color:#ffe66d;-webkit-text-stroke:3px #5a2a00;paint-order:stroke fill;text-shadow:0 7px 0 #5a2a00,0 0 30px #ffd93d99;animation:pop .5s}
 #rs-icon{font-size:80px}#res>p:not([id]){font-size:24px}
 #again{font-family:inherit}
+.pop{position:absolute;left:70px;top:44px;font-style:normal;font-size:30px;color:#ffe66d;-webkit-text-stroke:1.5px #5a2a00;paint-order:stroke fill;text-shadow:0 3px 0 #5a2a00;pointer-events:none;z-index:9;animation:popup .85s ease-out forwards}@keyframes popup{0%{transform:translateY(30px) scale(.5);opacity:0}25%{transform:translateY(0) scale(1.25);opacity:1}100%{transform:translateY(-34px) scale(1);opacity:0}}
+#game.shake{animation:shake .3s}@keyframes shake{20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+.mcard{background:url(img/cardback.webp) center/cover;border:3px solid #ffd76a;transition:transform .25s}.mcard.up{transform:rotateY(360deg)}.mcard.got{box-shadow:0 0 18px #5cffb0}
+.mbtn{background:radial-gradient(circle at 35% 30%,#ffe9a8,#c9932e 55%,#7a5210)!important;border:6px solid #3a2608!important;color:#3a2608!important;box-shadow:0 10px 0 #2a1a05,0 0 30px #ffb84d88!important}.mbtn{width:min(38vw,190px)!important;height:min(38vw,190px)!important;bottom:5%!important}.mbtn.on{transform:translateX(-50%) translateY(8px);box-shadow:0 2px 0 #2a1a05,0 0 44px #ffd27a!important}
 .cockpit{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none!important;z-index:0}
 @media (orientation:portrait){.cockpit{object-fit:cover;object-position:50% 100%}}
 .swheel{position:absolute;left:50%;bottom:-9vh;width:min(36vw,46vh);transform:translateX(-50%);transform-origin:50% 50%;pointer-events:none!important;z-index:1;filter:drop-shadow(0 8px 12px #000a)}

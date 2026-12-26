@@ -6,6 +6,11 @@
 - 없음. (화면 개선 요청은 Codex가 PR #2~#4로 처리, 도전 모드 테스트 반영 요청은 Claude가 처리했다.)
 
 ## 기록
+### 2026-12-27 · Claude · claude/party-real3d-2
+- 나머지 게임도 같은 방식으로: 열차(운전실 그림 `cockpit-train`, 길가 모델), 드론(FPV 그림 `cockpit-drone`), 위성 안테나(지상국 그림 `cockpit-station`), 로켓·위성·궤도(성운 배경 `nebula`), 사격장(네온 배경 + 로봇 표적 모델), 자율 주행·실시간 레이싱(길가 건물 모델).
+- 2D: 분류 컨베이어(공장 배경 `factory`), 카드 짝(카드 뒷면 `cardback`, 뒤집기), 모스 부호(전신실 배경 `telegraph`, 황동 버튼), 화물선(항구 배경 `harbor` + 배 그림 `ship` + 컨테이너).
+- 모든 게임 공통: 점수를 크게 얻으면 +N이 떠오르고 잃으면 화면이 흔들림(`mp.js` fx). `models.js`에 `backdrop()`·`overlay()` 추가.
+- 확인: 바뀐 13개 화면 확인, run.mjs PARTY PASS. 교통 타이쿤·광케이블·패킷·자전거·연표·O/X·바구니는 그림은 그대로(공통 효과만).
 ### 2026-12-27 · Claude · claude/party-real3d
 - 사용자 요청("플래시 게임 느낌 말고 진짜 게임처럼, 에셋 참고")으로 **race/ 에 한해** 외부 3D 모델을 쓴다: Kenney CC0 모델(`race/assets/`, NOTICE.md) + `race/vendor/GLTFLoader.js`(three r170), 불러오는 틀은 `race/assets.js`(불러오기 전엔 기본 도형). escape/ 의 "외부 모델 금지" 규칙은 그대로다. race/index.html CSP connect-src 에 'self' 추가(모델 fetch).
 - 블록 오비 런: 2D → 위에서 내려다보는 3인칭 3D. 문제는 문 20칸 앞에서 나오고 답은 문 위·바닥에 표시, 틀리면 튕겨서 다른 문으로. 캐릭터(걷기 애니메이션)·벽돌·동전 모델.

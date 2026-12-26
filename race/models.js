@@ -99,3 +99,8 @@ export function cockpit(T, camera, scene, kind) {
     ud.props = props; }
   return g;
 }
+
+// 배경 그림을 3D 장면 뒤에 깐다(img/이름.webp)
+export function backdrop(T, scene, name) { new T.TextureLoader().load(new URL(`img/${name}.webp`, import.meta.url).href, t => { t.colorSpace = T.SRGBColorSpace; scene.background = t; }); }
+// 1인칭 조종석 그림을 화면에 겹친다
+export function overlay(c, name, extra = "") { c.ui.insertAdjacentHTML("afterbegin", `<img class="cockpit" src="img/${name}.webp" alt="">${extra}`); c.ui.querySelector(".pad3")?.classList.add("side"); }
