@@ -99,7 +99,7 @@ async function play(i, gid, endAt) {
   const ctx = {g, ui, ava: S.ava, W: () => innerWidth, H: () => innerHeight,
     add: n => { fx(n); cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
     toast: (t, good) => { const e = $("toast"); e.textContent = t; e.className = good ? "good" : "bad"; clearTimeout(toastT); toastT = setTimeout(() => e.textContent = "", 1300); },
-    banner: t => $("banner").textContent = t, now,
+    banner: t => $("banner").textContent = t, now, live: !!(net && !prac && !solo), // live: 진짜 파티 중(친구들과 경쟁). 혼자 연습·미리 해보기만 봇이 나온다
     // 실시간 게임용: 같은 게임 중인 친구들 / 내 위치 보내기(0.4초마다)
     peers: () => net && !prac && !solo ? Object.entries(roomV).filter(([u, v]) => u !== net.uid && v && v.party && !v.host && v.name && v.gi === i).map(([uid, v]) => ({uid, name: v.name, ava: v.ava, rp: v.rp})) : [],
     send: rp => { const key = JSON.stringify({...rp, t: 0}); if (!net || prac || solo || Date.now() - lastRp < (key === lastKey && !rp.d ? 1500 : 700)) return; lastRp = Date.now(); lastKey = key; net.db.update(net.me, {rp, gi: i}).catch(() => {}); },
