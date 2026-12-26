@@ -136,14 +136,14 @@ export const G2B = {
   }},
 
   // 🚲 자전거 변속 언덕 레이스: 길에 맞는 기어를 골라 멀리 가기
-  gear: {name: "자전거 기어 레이스", icon: "🚲", view: "2D", bg: "run", how: "봇 3명과 자전거 경주! <b>길이 바뀔 때마다 맞는 기어</b>를 눌러요 — <b>⛰️ 주황 오르막 = 1단</b>(가벼운 기어, 힘↑), <b>➖ 초록 평지 = 2단</b>, <b>⬇ 파란 내리막 = 3단</b>(무거운 기어, 속도↑). 표지판이 다음 길을 미리 알려 줘요. 기어가 맞으면 쌩쌩 달려 추월!", start(c) {
+  gear: {name: "자전거 기어 레이스", icon: "🚲", view: "2D", bg: "run", how: "친구들과 자전거 경주! <b>길이 바뀔 때마다 맞는 기어</b>를 눌러요 — <b>⛰️ 주황 오르막 = 1단</b>(가벼운 기어, 힘↑), <b>➖ 초록 평지 = 2단</b>, <b>⬇ 파란 내리막 = 3단</b>(무거운 기어, 속도↑). 표지판이 다음 길을 미리 알려 줘요. 기어가 맞으면 쌩쌩 달려 추월!", start(c) {
     // 길: 구간마다 오르막/평지/내리막
     const segs = []; let gx = 0, gy = 0; const addSeg = () => { const k = pick(["up", "flat", "down", "up", "flat", "down"]), len = 380 + Math.random() * 260, sl = k === "up" ? -.32 : k === "down" ? .3 : 0; segs.push({k, x0: gx, x1: gx + len, y0: gy, sl}); gx += len; gy += sl * len; };
     for (let i = 0; i < 6; i++) addSeg(); segs[0].k = "flat"; segs[0].sl = 0; { let y = 0; for (const sg of segs) { sg.y0 = y; y += sg.sl * (sg.x1 - sg.x0); } gy = y; }
     const at = x => { while (gx < x + 2000) addSeg(); const sg = segs.find(sg => x >= sg.x0 && x < sg.x1) || segs[segs.length - 1]; return {sg, y: sg.y0 + sg.sl * (x - sg.x0)}; };
     const IDEAL = {up: 1, flat: 2, down: 3}, NAME = {up: "⛰️ 오르막", flat: "➖ 평지", down: "⛷️ 내리막"};
     let gear = 2, x = 0, v = 120, crank = 0, gave = 0, lastK = "", hintT = 0;
-    const KCOL = {up: "#ff8a3d", flat: "#5bbf4f", down: "#4db8ff"}, KICON = {up: "⛰️", flat: "➖", down: "⬇"}, rivals = ["번개봇", "질주봇", "터보봇"].map((n, i) => ({n, x: 40 + i * 50, v: 150 + i * 14, ava: {c: i * 4 + 1, h: i + 1}}));
+    const KCOL = {up: "#ff8a3d", flat: "#5bbf4f", down: "#4db8ff"}, KICON = {up: "⛰️", flat: "➖", down: "⬇"}, bots = ["번개봇", "질주봇", "터보봇"].map((n, i) => ({n, x: 40 + i * 50, v: 150 + i * 14, ava: {c: i * 4 + 1, h: i + 1}})), mates = new Map(); let rivals = bots;
     c.ui.innerHTML = `<div class="gearbar">${[1, 2, 3].map(n => `<button type="button" data-g="${n}">${n}단<small>${["⛰️ 오르막", "➖ 평지", "⬇ 내리막"][n - 1]}</small></button>`).join("")}</div>`;
     const mark = () => c.ui.querySelectorAll("[data-g]").forEach(b => b.classList.toggle("on", +b.dataset.g === gear));
     c.ui.querySelectorAll("[data-g]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); gear = +b.dataset.g; mark(); }); mark();
@@ -151,7 +151,9 @@ export const G2B = {
     const quiz = quizPop(c, 14); return {update(dt, t) { quiz(dt);
       const g = c.g, w = c.W(), h = c.H(), {sg} = at(x), off = Math.abs(gear - IDEAL[sg.k]);
       if (sg.k !== lastK) { lastK = sg.k; c.banner?.(`지금 길: ${NAME[sg.k]} → ${IDEAL[sg.k]}단!`); }
-      rivals.forEach(r => { r.x += (r.v + Math.sin(t / 900 + r.v) * 25) * dt; });
+      if (c.live) { c.send({d: Math.round(x), s: Math.round(v), t: c.now()}); // 파티에서는 봇 대신 같은 게임을 하는 친구들
+        rivals = c.peers().filter(p => p.rp && p.rp.d != null).map(p => { let r = mates.get(p.uid); if (!r) mates.set(p.uid, r = {n: p.name, ava: p.ava || {}, x: p.rp.d}); const want = p.rp.d + (p.rp.s || 0) * Math.max(0, Math.min(2, (c.now() - (p.rp.t || c.now())) / 1000)); r.x += (want - r.x) * Math.min(1, dt * 4); return r; }); }
+      else rivals.forEach(r => { r.x += (r.v + Math.sin(t / 900 + r.v) * 25) * dt; });
       const target = (off === 0 ? 230 : off === 1 ? 130 : 60) + (sg.k === "down" ? 40 : sg.k === "up" ? -30 : 0);
       v += (target - v) * Math.min(1, dt * 1.5); x += v * dt; crank += v * dt / (14 * gear);
       hintT -= dt; if (off === 2 && hintT <= 0) { hintT = 3; c.toast(sg.k === "up" ? "헉헉… 오르막엔 가벼운 1단!" : "다리가 헛돌아요! 3단으로!", false); }
@@ -164,7 +166,7 @@ export const G2B = {
         for (let ix = s2.x0 + 60; ix < s2.x1 - 30; ix += 110) { const px = ix - x + sx; if (px > -20 && px < w + 20) text(g, KICON[s2.k], px, Y(ix) + 34, 22); }
         if (a > -40 && a < w + 40 && s2.x0 > 0) { const py = Y(s2.x0); g.fillStyle = "#555"; g.fillRect(a - 3, py - 96, 6, 96); g.fillStyle = KCOL[s2.k]; roundRect(g, a - 58, py - 150, 116, 58, 12); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 4; g.stroke(); text(g, `${KICON[s2.k]} ${IDEAL[s2.k]}단`, a, py - 121, 26, "#fff"); } }
       for (const r of rivals) { const px = r.x - x + sx; if (px < -40 || px > w + 40) continue; const py = Y(r.x); g.strokeStyle = "#222"; g.lineWidth = 4; for (const wx of [-22, 22]) { g.beginPath(); g.arc(px + wx, py - 16, 16, 0, 7); g.stroke(); } g.strokeStyle = "#4d8dff"; g.beginPath(); g.moveTo(px - 22, py - 16); g.lineTo(px, py - 40); g.lineTo(px + 22, py - 16); g.stroke(); avatar(g, px, py - 60, 36, r.ava); text(g, r.n, px, py - 92, 12, "#fff"); }
-      const rank = 1 + rivals.filter(r => r.x > x).length; g.fillStyle = "#000b"; roundRect(g, 10, 54, 150, 36, 14); g.fill(); text(g, `🏁 ${rank}등 / 4명`, 85, 72, 20, rank === 1 ? "#ffd93d" : "#fff");
+      const rank = 1 + rivals.filter(r => r.x > x).length; g.fillStyle = "#000b"; roundRect(g, 10, 54, 150, 36, 14); g.fill(); text(g, `🏁 ${rank}등 / ${rivals.length + 1}명`, 85, 72, 20, rank === 1 ? "#ffd93d" : "#fff");
       for (let k = Math.floor((x - sx) / 300); k < (x - sx + w) / 300 + 1; k++) { const px = k * 300 - x + sx; if (px < -40 || px > w + 40) continue; const ty = Y(k * 300); g.fillStyle = "#3fae49"; g.beginPath(); g.moveTo(px - 18, ty - 20); g.lineTo(px + 18, ty - 20); g.lineTo(px, ty - 70); g.fill(); g.fillStyle = "#6b4a2e"; g.fillRect(px - 4, ty - 22, 8, 22); }
       const y0 = Y(x), ang = Math.atan(sg.sl), R = 26;
       g.save(); g.translate(sx, y0); g.rotate(ang);
@@ -217,7 +219,7 @@ export const G2B = {
       c.send && c.send({side, r, t: now});
       // 참가자: 나 + 친구들(없으면 연습 봇)
       let ps = c.peers ? c.peers().filter(p => p.rp && p.rp.r === r).map(p => ({key: p.uid, name: p.name, ava: p.ava || {}, side: p.rp.side || 0})) : [];
-      if (!(c.peers && c.peers().length)) ps = bots.map(b => ({key: b.key, name: b.name, ava: b.ava, side: ph / 1000 > b.at ? b.s : 0}));
+      if (!c.live) ps = bots.map(b => ({key: b.key, name: b.name, ava: b.ava, side: ph / 1000 > b.at ? b.s : 0}));
       ps.push({key: "me", name: "나", ava: c.ava, side, me: true});
       // 배경 · 물 · 섬
       scene2(g, "final", w, h, .15); const wy = h * .78; g.fillStyle = "#2bb8f0"; g.fillRect(0, wy, w, h); g.fillStyle = "#7fdcff"; for (let x = -40; x < w + 40; x += 80) { g.beginPath(); g.ellipse(x + (t / 30) % 80, wy + 2, 40, 7, 0, Math.PI, 0); g.fill(); }

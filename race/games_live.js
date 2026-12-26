@@ -72,7 +72,7 @@ export const GLIVE = {
         c.send && c.send({d: Math.round(d * 10) / 10, x: lane, s: Math.round(sp), t: c.now()});
         // 상대 위치
         let ps = c.peers ? c.peers().filter(p => p.rp) : [];
-        if (!ps.length) ps = bots.map(b => { b.bot.v += (BASE * (.8 + Math.random() * .45) - b.bot.v) * dt * .5; b.bot.d += b.bot.v * dt; if (Math.random() < dt * .3) b.bot.x = Math.floor(Math.random() * 3); return {...b, rp: {d: b.bot.d, x: b.bot.x, s: b.bot.v, t: c.now()}}; });
+        if (!c.live) ps = bots.map(b => { b.bot.v += (BASE * (.8 + Math.random() * .45) - b.bot.v) * dt * .5; b.bot.d += b.bot.v * dt; if (Math.random() < dt * .3) b.bot.x = Math.floor(Math.random() * 3); return {...b, rp: {d: b.bot.d, x: b.bot.x, s: b.bot.v, t: c.now()}}; });
         const all = [{uid: "me", name: "나", d}];
         for (const p of ps) { const r = rivalObj(p), pd = p.rp.d + (p.rp.s || 0) * Math.max(0, Math.min(2, (c.now() - (p.rp.t || c.now())) / 1000));
           r.d += (pd - r.d) * Math.min(1, dt * 5); r.x += (LX[p.rp.x ?? 1] - r.x) * Math.min(1, dt * 6); r.car.position.set(r.x, 0, -r.d); r.car.visible = Math.abs(r.d - d) < 120; all.push({uid: p.uid, name: p.name, d: r.d}); }
