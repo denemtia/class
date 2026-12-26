@@ -154,15 +154,18 @@ export const G3D = {
   shoot: {name: "네온 사격장", icon: "🎯", view: "3D", bg: "shoot", how: "위에 나온 <b>미션에 맞는 표적만</b> 탭해서 맞혀요. 틀린 표적은 점수가 깎여요. 15초마다 미션이 바뀌어요.", start(c) {
     const {T, scene, camera, renderer} = c; scene.background = new T.Color(0x0b1020); scene.fog = new T.Fog(0x0b1020, 10, 40); backdrop(T, scene, "shoot");
     scene.add(new T.AmbientLight(0xffffff, 1.2)); const pl = new T.PointLight(0xff4655, 30, 30); pl.position.set(0, 4, -4); scene.add(pl);
-    const floor = new T.GridHelper(40, 40, 0xff4655, 0x224455); floor.position.y = -1.6; scene.add(floor);
-    for (const x of [-7, 7]) { const w = new T.Mesh(new T.BoxGeometry(.3, 6, 40), new T.MeshLambertMaterial({color: 0x1c2b3a})); w.position.set(x, 1, -15); scene.add(w); }
+    // 로봇 색 바꾸기: 모델 그림(colormap)의 색조를 돌린 사본을 만들어 입힌다(색조마다 한 번만)
+    const hues = [0, 60, 120, 180, 240, 300], hueTex = {}, tint = (m, deg) => m.traverse(o => { if (!o.isMesh || !o.material.map || !deg) return; const src = o.material.map; let t = hueTex[deg];
+      if (!t) { const cv = document.createElement("canvas"), im = src.image; cv.width = im.width; cv.height = im.height; const g = cv.getContext("2d"); if (!("filter" in g)) return; g.filter = `hue-rotate(${deg}deg)`; g.drawImage(im, 0, 0);
+        t = hueTex[deg] = new T.CanvasTexture(cv); t.flipY = src.flipY; t.colorSpace = src.colorSpace; t.wrapS = src.wrapS; t.wrapT = src.wrapT; t.magFilter = src.magFilter; t.minFilter = src.minFilter; }
+      o.material = o.material.clone(); o.material.map = t; });
     camera.position.set(0, 0, 4); camera.rotation.set(0, 0, 0); scene.add(camera);
     const gun = new T.Group(), gm = c => new T.MeshLambertMaterial({color: c, flatShading: true}); gun.add(new T.Mesh(new T.BoxGeometry(.22, .22, .7), gm(0x2a2f3a)));
     const barrel = new T.Mesh(new T.CylinderGeometry(.05, .05, .5, 10), gm(0x9aa3b5)); barrel.rotation.x = Math.PI / 2; barrel.position.z = -.5; gun.add(barrel);
     const glow = new T.Mesh(new T.BoxGeometry(.24, .05, .5), new T.MeshBasicMaterial({color: 0xff4655})); glow.position.y = .1; gun.add(glow);
     const grip = new T.Mesh(new T.BoxGeometry(.14, .3, .16), gm(0x1a1d24)); grip.position.set(0, -.2, .2); grip.rotation.x = .3; gun.add(grip);
-    const prim = new T.Group(); prim.add(...gun.children); gun.add(asset(T, "fps/blaster", {size: .9, rotY: Math.PI, fallback: prim})); gun.scale.setScalar(.55); gun.position.set(.4, -.42, -.85); camera.add(gun); let kick = 0;
-    const flash = new T.Mesh(new T.SphereGeometry(.08, 8, 6), new T.MeshBasicMaterial({color: 0xffee88})); flash.position.set(.42, -.36, -1.25); flash.visible = false; camera.add(flash);
+    const prim = new T.Group(); prim.add(...gun.children); gun.add(asset(T, "fps/blaster", {size: .9, rotY: Math.PI, fallback: prim})); gun.scale.setScalar(.55); gun.position.set(.6, -.52, -.9); camera.add(gun); let kick = 0;
+    const flash = new T.Mesh(new T.SphereGeometry(.08, 8, 6), new T.MeshBasicMaterial({color: 0xffee88})); flash.position.set(.6, -.4, -1.4); flash.visible = false; camera.add(flash);
     const missions = shuffle([
       {q: "📶 무선 통신만!", pool: COMM.map(x => [`${x.e} ${x.n}`, x.c === "무선"])},
       {q: "🚢 해상 수송만!", pool: VEH.map(x => [`${x.e} ${x.n}`, x.c === "해상"])},
@@ -178,7 +181,7 @@ export const G3D = {
       kick = Math.max(0, kick - dt); gun.position.z = -.9 + kick * .5; gun.rotation.x = kick * 1.5; flash.visible = kick > .1;
       el += dt; const m = Math.floor(el / 15) % missions.length; if (m !== mi) { mi = m; c.banner(`🎯 ${missions[m].q}`); targets.forEach(o => scene.remove(o.grp)); targets = []; }
       spawn -= dt; if (spawn <= 0) { spawn = .8; const pool = missions[m].pool, goods = pool.filter(p => p[1]), bads = pool.filter(p => !p[1]), [txt, good] = Math.random() < .55 ? pick(goods) : pick(bads);
-        const grp = new T.Group(), disc = new T.Mesh(new T.CircleGeometry(1.15, 20), new T.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false})), bot = asset(T, "fps/enemy-flying", {size: 3, fallback: new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshBasicMaterial({color: 0xff4655}))}), ring = new T.Mesh(new T.RingGeometry(.55, .75, 28), new T.MeshBasicMaterial({color: 0xffffff}));
+        const grp = new T.Group(), disc = new T.Mesh(new T.CircleGeometry(1.15, 20), new T.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false})), hue = hues[Math.floor(Math.random() * hues.length)], bot = asset(T, "fps/enemy-flying", {size: 3, onLoad: m => tint(m, hue), fallback: new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshBasicMaterial({color: 0xff4655}))}), ring = new T.Mesh(new T.RingGeometry(.55, .75, 28), new T.MeshBasicMaterial({color: 0xffffff}));
         ring.position.z = .01; const l = label(T, txt, {w: 3.2, h: .9, bg: "#0f1923ee", fg: "#fff", font: 70}); l.position.set(0, -1.5, .02); bot.position.set(0, -1.5, -.4); l.position.y = -1.9; grp.add(bot, disc, l);
         grp.position.set((Math.random() - .5) * 8, (Math.random() - .2) * 3, -4 - Math.random() * 6); grp.scale.setScalar(.01); scene.add(grp); targets.push({grp, disc, good, txt, life: 3.2, dead: false}); }
       targets.forEach(o => { o.life -= dt; const s = Math.min(1, (3.2 - o.life) * 5) * (o.life < .3 ? o.life / .3 : 1); o.grp.scale.setScalar(Math.max(.01, s)); o.grp.lookAt(camera.position); if (o.life <= 0) scene.remove(o.grp); });
