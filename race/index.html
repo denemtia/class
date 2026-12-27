@@ -86,6 +86,9 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 #banner{font-family:inherit;background:linear-gradient(#7b5bff,#4a2bd6);border:3px solid #c9b8ff;border-radius:16px;box-shadow:0 5px 0 #2a1480,0 10px 20px #0007;text-shadow:0 2px 0 #2a1480}
 #toast{font-family:inherit;background:none;font-size:clamp(30px,7vw,56px);-webkit-text-stroke:2px #1a0b40;paint-order:stroke fill;text-shadow:0 5px 0 #1a0b40,0 0 24px #000;animation:toastpop .35s cubic-bezier(.2,1.6,.4,1)}@keyframes toastpop{from{transform:translateX(-50%) scale(.4)}}
 #toast.good{color:#7dffb8}#toast.bad{color:#ff9a9a}
+/* 자막(문제·결과)이 게임 화면을 가리지 않게: 문제는 위쪽에 얇게, 결과는 그 바로 아래 작은 알약 모양 */
+#banner{top:46px;font-size:clamp(14px,2.5vw,20px);padding:4px 14px;border-width:2px;border-radius:12px;box-shadow:0 3px 0 #2a1480;opacity:.94;text-align:center}
+#toast{top:92px;font-size:clamp(17px,3.4vw,26px);padding:4px 16px;border-radius:99px;background:#0d0f2bd9;-webkit-text-stroke:0;text-shadow:none;max-width:92vw;white-space:normal;text-align:center}
 .pad3 button,.kbtns button{font-family:inherit;color:#fff;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#7b8cff,#3a46c8 60%,#232b8a);box-shadow:0 6px 0 #141a5a,0 10px 16px #0007,inset 0 3px 0 #fff6;text-shadow:0 2px 0 #0006}
 .pad3 button{border-radius:50%}
 .tyshop button:disabled{background:linear-gradient(#8a90a8,#5a6275);box-shadow:0 4px 0 #333a4a}
