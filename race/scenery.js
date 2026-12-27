@@ -16,7 +16,7 @@ export function prop(T, name, height, aspect = 1) {
 }
 
 // 길 무늬: 잔 알갱이 + 차선 + 가장자리 선 + 연석(두 색 번갈아)
-function roadTex(T, lanes, color, curb = ["#e23b3b", "#f4f4f4"], line = "#f4f4f4") {
+export function roadTex(T, lanes, color, curb = ["#e23b3b", "#f4f4f4"], line = "#f4f4f4") {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 512; const g = cv.getContext("2d"); g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 5000; i++) { const v = 40 + Math.random() * 60; g.fillStyle = `rgba(${v},${v},${v + 6},${.25 + Math.random() * .3})`; g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 2, 1 + Math.random() * 2); }
   const cw = 30; for (let y = 0; y < 512; y += 128) for (const x of [0, 512 - cw]) { g.fillStyle = curb[0]; g.fillRect(x, y, cw, 64); g.fillStyle = curb[1]; g.fillRect(x, y + 64, cw, 64); }
@@ -75,4 +75,15 @@ export function fields(T, scene, y = -26, size = 1050, tile = 175) {
   const t = tex(T, "aerial").clone(); t.wrapS = t.wrapT = T.MirroredRepeatWrapping; t.repeat.set(size / tile, size / tile); t.anisotropy = 4;
   const m = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshBasicMaterial({map: t})); m.rotation.x = -Math.PI / 2; m.position.y = y; scene.add(m);
   return {mesh: m, follow: z => m.position.z = Math.round(z / (tile * 2)) * tile * 2};
+}
+
+// 둥근 하늘(원통): 차가 한 바퀴 돌아도 끊기지 않게 지평선 그림을 거울 반복으로 빙 둘러 붙인다. follow(x, z)로 카메라를 따라다닌다
+export function skydome(T, scene, name, {horizon = .2, sky = "#ffb36b", r = 420} = {}) {
+  const map = tex(T, name).clone(); map.wrapS = T.MirroredRepeatWrapping; map.repeat.x = 4; const hgt = r * 1.5;
+  const m = new T.Mesh(new T.CylinderGeometry(r, r, hgt, 40, 1, true), new T.MeshBasicMaterial({map, side: T.BackSide, fog: false, depthWrite: false})); m.renderOrder = -1; m.frustumCulled = false; scene.add(m); scene.background = new T.Color(sky);
+  return {mesh: m, follow: (x, z) => m.position.set(x, hgt / 2 - hgt * horizon, z)};
+}
+// 뒤에서 본 카트(운전자 포함) + 바닥 그림자
+export function kart(T, i = 0, h = 2.1) {
+  const g = new T.Group(), s = prop(T, "kart" + ((i % 6) + 6) % 6, h, 1.13), sh = new T.Mesh(new T.CircleGeometry(h * .6, 16), new T.MeshBasicMaterial({color: 0, transparent: true, opacity: .35, depthWrite: false})); sh.rotation.x = -Math.PI / 2; sh.scale.y = .45; sh.position.y = .03; g.add(sh, s); g.spr = s; return g;
 }

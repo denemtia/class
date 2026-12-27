@@ -141,29 +141,6 @@ export const G3B = {
   }},
 
   // 📡 안테나 조준: 움직이는 위성에 조준을 계속 맞추기
-  dish: {topic: "c", name: "위성 관제 센터", icon: "📡", view: "3D", bg: "space", how: "우주 관제 센터예요! 임무를 읽고 하늘을 떠다니는 것 중 <b>알맞은 위성</b>을 찾아요. 조준(⊕)을 <b>손가락으로 끌어</b> 그 위성을 계속 따라가면 <b>자동으로 조준이 잠기고 신호 빔</b>이 나가요. 틀린 위성을 쏘면 감점! 우주 쓰레기는 회수 임무 때만 잡아요.", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, 0x0a1230, [30, 200]); M.backdrop(T, scene, "nebula");
-    const stars = new T.Points(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(Array.from({length: 1200}, () => (Math.random() - .5) * 200), 3)), new T.PointsMaterial({color: 0xffffff, size: .3})); scene.add(stars);
-    const planet = M.earth(T, 44); planet.position.set(0, -44, -40); scene.add(planet);
-    const KINDS = [{n: "GPS 위성", m: "🧭 길 안내에 쓸 위치 신호가 필요해요"}, {n: "기상 위성", m: "🌦 태풍 구름 사진이 필요해요"}, {n: "방송 위성", m: "📺 TV 방송을 전국에 보내야 해요"}, {n: "통신 위성", m: "📞 먼 나라와 통화·인터넷을 이어요"}, {n: "관측 위성", m: "🗺 지도에 쓸 지구 사진이 필요해요"}, {n: "우주 쓰레기", m: "🧹 고장 난 위성 조각을 회수해요", junk: 1}];
-    camera.position.set(0, 0, 0); camera.rotation.set(.12, 0, 0); let objs = [], goal = null, ax = 0, ay = .2, lock = 0, cur = null, streak = 0, t0 = 0, wait = 0; const wide = Math.min(1, c.W() / c.H() * .75);
-    const round = () => { objs.forEach(o => scene.remove(o.g)); const ks = shuffle(KINDS).slice(0, 4); goal = ks[0];
-      objs = shuffle(ks).map((k, i) => { const g = new T.Group(), m = k.junk ? M.asteroid(T) : M.satellite(T); if (k.junk) m.scale.setScalar(1.7); const l = label(T, k.n, {w: 3.8, h: 1, bg: "#0b1230", fg: "#fff", font: 72}); l.position.y = -2; g.add(m, l); g.scale.setScalar(1.5); scene.add(g);
-        return {k, g, m, a: Math.random() * 7, sp: (.35 + Math.random() * .35) * (1 + Math.min(streak, 5) * .12), cx: (i - 1.5) * 6 * wide, cy: 4 + (i % 2) * 3.2, rx: 1.6 + Math.random() * 2, ry: .8 + Math.random() * 1.4}; }); c.banner(`📡 ${goal.m}`); };
-    c.ui.innerHTML = `<div class="tracer"></div><div class="aim"><i></i></div>`; const aim = c.ui.querySelector(".aim"), tracer = c.ui.querySelector(".tracer"); M.overlay(c, "cockpit-station");
-    const setAim = e => { ax = e.clientX / c.W() * 2 - 1; ay = -(e.clientY / c.H() * 2 - 1); };
-    c.on(window, "pointermove", e => { if (e.buttons || e.pointerType === "touch") setAim(e); }); c.on(window, "pointerdown", setAim);
-    const v = new T.Vector3(); round();
-    return {update(dt) {
-      t0 += dt; wait = Math.max(0, wait - dt); let near = null, nd = .11;
-      for (const o of objs) { o.a += o.sp * dt; o.g.position.set(o.cx + Math.sin(o.a) * o.rx, o.cy + Math.cos(o.a * 1.3) * o.ry, -22); if (o.m.spr) o.m.spr.material.rotation = Math.sin(o.a * .7) * .2;
-        v.copy(o.g.position).project(camera); const d = Math.hypot(v.x - ax, (v.y - ay) * c.H() / c.W()); if (d < nd) { nd = d; near = o; } }
-      if (near !== cur) { cur = near; lock = 0; } if (cur && !wait) lock += dt; // 같은 것을 계속 따라가야 조준이 잠긴다
-      aim.style.left = (ax + 1) / 2 * 100 + "%"; aim.style.top = (1 - ay) / 2 * 100 + "%"; aim.classList.toggle("on", !!cur); aim.style.transform = `translate(-50%,-50%) scale(${1.25 - Math.min(1, lock / .9) * .55})`;
-      if (cur && lock >= .9) { const ok = cur.k === goal, W = c.W(), H = c.H(), x1 = (ax + 1) / 2 * W, y1 = (1 - ay) / 2 * H, x0 = W / 2, y0 = H * .6; tracer.style.cssText = `left:${x0}px;top:${y0}px;width:${Math.hypot(x1 - x0, y1 - y0)}px;transform:rotate(${Math.atan2(y1 - y0, x1 - x0)}rad);opacity:1;transition:none`; requestAnimationFrame(() => { tracer.style.transition = "opacity .3s"; tracer.style.opacity = 0; }); zap(ok);
-        streak = ok ? streak + 1 : 0; c.add(ok ? 110 + streak * 15 : -30); c.toast(ok ? (goal.junk ? "🧹 우주 쓰레기 회수!" : `📶 ${goal.n} 연결!` + (streak > 1 ? ` ${streak}연속` : "")) : `❌ 그건 ${cur.k.n}!`, ok); lock = 0; wait = .6; if (ok) { cur = null; round(); } }
-    }};
-  }},
 
   // 🚙 자율 주행: 센서가 감지한 장애물을 피해 차선 변경
 

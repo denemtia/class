@@ -8,66 +8,6 @@ const R = n => Math.floor(Math.random() * n);
 
 export const G2B = {
   // 🚦 교통 타이쿤: 교차로 3곳의 신호를 관리하고, 번 돈으로 센서 신호·ITS를 사서 자동화
-  traffic: {topic: "t", name: "교통 타이쿤", icon: "🚦", view: "2D", bg: "city", how: "교차로 <b>3곳</b>의 신호등을 <b>탭</b>해서 가로·세로 차를 번갈아 보내요. 차가 지나가면 💰! 부딪히거나 오래 기다리면 손해. 💰로 <b>📡 센서 신호</b>(감지→판단→작동 자동 제어)와 <b>🧠 ITS 교통 센터</b>를 사서 도시를 자동으로! 🚨경찰차는 먼저 보내 주세요.", start(c) {
-    const sheet = img("cars"), Q = [
-      {q: "신호등이 차를 감지해 스스로 바뀌는 것은 어떤 원리?", o: ["감지 → 판단 → 작동", "송신 → 전송 → 수신", "자료 → 정보"]},
-      {q: "정보 통신으로 교통을 관리하는 시스템은?", o: ["지능형 교통 시스템(ITS)", "증기 기관", "자기 부상"]},
-      {q: "긴급 차량(경찰차·구급차)이 오면?", o: ["먼저 지나가게 한다", "끝까지 기다리게 한다", "경적을 울린다"]},
-      {q: "버스 도착 시간 안내판은 무엇을 보여 주나?", o: ["정보", "자료", "소음"]},
-      {q: "차 위치를 알려 주는 위성 신호는?", o: ["GPS", "블루투스", "적외선"]},
-      {q: "교통 카메라가 찍은 차량 수는 정리 전엔?", o: ["자료", "정보", "지식"]},
-      {q: "자동차는 어떤 수송 수단?", o: ["육상", "해상", "항공"]},
-      {q: "하이패스 단말기는 어떤 통신?", o: ["무선", "유선", "우편"]}].filter(q => topic() !== "t" || !/정보|자료|통신|GPS|무선/.test(q.q + q.o[0]));
-    if (topic() === "t") Q.push(...MCQ.map(q => ({q: q.q, o: q.opts}))); /* 수송만 하는 학년: 통신 문제는 빼고 수송 문제로 채운다 */
-    const X = [.2, .5, .8], sig = X.map(() => ({g: "h", cool: 0, auto: false})); let cars = [], sh = .5, sv = X.map(() => 1 + Math.random()), money = 0, happy = 100, its = false, qT = 12, quiz = null, el = 0, shopCan = -1;
-    const geo = () => { const w = c.W(), h = c.H(), L = Math.max(26, Math.min(40, h * .05)); return {w, h, L, cy: h * .5, xs: X.map(x => x * w), v: Math.max(80, w * .11), cw: L * 1.5}; };
-    const earn = n => { money += n; if (n > 0) c.add(n); };
-    const shop = () => { const auto = sig.filter(s => s.auto).length; shopCan = -1; c.ui.innerHTML = `<div class="tyshop"><span>💰으로 사기 ▶</span><button type="button" data-buy="s" ${auto >= 3 || its ? "disabled" : ""}>📡 ${Math.min(3, auto + 1)}번 교차로 자동화 <b>💰150</b><small>${auto >= 3 || its ? "모두 자동" : "센서가 알아서 신호를 바꿔요"}</small></button><button type="button" data-buy="i" ${its ? "disabled" : ""}>🧠 ITS 교통 센터 <b>💰400</b><small>${its ? "운영 중 · 수입 ×2" : "3곳 전부 자동 + 수입 2배"}</small></button></div>${quiz ? `<div class="tyquiz"><p>📋 보너스 문제 — 맞히면 💰+80</p><b>${quiz.q}</b>${quiz.opts.map((o, i) => `<button type="button" data-qa="${i}">${o}</button>`).join("")}</div>` : ""}`;
-      c.ui.querySelectorAll("[data-buy]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); const k = b.dataset.buy;
-        if (k === "s") { if (money < 150) return c.toast("💰이 모자라요 (150)", false); const s = sig.find(s => !s.auto); if (!s) return; money -= 150; s.auto = true; c.toast("📡 센서가 차를 감지 → 판단 → 신호 작동! (자동 제어)", true); }
-        if (k === "i") { if (money < 400) return c.toast("💰이 모자라요 (400)", false); money -= 400; its = true; sig.forEach(s => s.auto = true); c.toast("🧠 ITS: 정보 통신으로 도시 교통을 한 번에 관리!", true); }
-        shop(); });
-      c.ui.querySelectorAll("[data-qa]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); const ok = quiz.opts[+b.dataset.qa] === quiz.a; if (ok) { earn(80); c.toast("📋 정답! 💰+80", true); } else c.toast(`정답: ${quiz.a}`, false); quiz = null; qT = 14; shop(); }); };
-    shop();
-    c.on(window, "pointerdown", e => { if (e.target.closest("button")) return; const G = geo(); let k = 0; G.xs.forEach((x, i) => { if (Math.abs(e.clientX - x) < Math.abs(e.clientX - G.xs[k])) k = i; }); const s = sig[k]; if (s.cool > 0) return; s.g = s.g === "h" ? "v" : "h"; s.cool = .25; });
-    const drawCar = (g, x, y, ang, k, cw) => { if (sheet.complete && sheet.naturalWidth) { g.save(); g.translate(x, y); g.rotate(ang); g.drawImage(sheet, k * 200, 0, 200, 125, -cw / 2, -cw * .31, cw, cw * .62); g.restore(); } else topCar(g, x, y, ang, ["#ff5b5b", "#4d8dff", "#ffd93d", "#6bdc5a", "#fff", "#ff8a1f"][k], cw / 44); };
-    return {update(dt, t) {
-      const G = geo(), g = c.g, {w, h, L, cy, xs, v, cw} = G; el += dt;
-      // 차 만들기 (가로 큰길 1줄 + 교차로마다 세로 1줄)
-      sh -= dt; if (sh <= 0) { sh = .9 + Math.random() * .7; if (!cars.some(k => k.d === "h" && k.p < cw * 1.2)) cars.push({d: "h", p: -cw, k: Math.random() < .12 ? 4 : Math.random() < .15 ? 5 : R(4), wait: 0}); }
-      sv.forEach((s, i) => { sv[i] -= dt; if (sv[i] <= 0) { sv[i] = 1.8 + Math.random() * 1.6; if (!cars.some(k => k.d === "v" && k.i === i && k.p < cw * 1.2)) cars.push({d: "v", i, p: -cw, k: Math.random() < .12 ? 4 : Math.random() < .15 ? 5 : R(4), wait: 0}); } });
-      // 센서 자동 신호: 기다리는 차가 많은 쪽으로
-      sig.forEach((s, i) => { s.cool -= dt; if (!s.auto || s.cool > 0) return; const near = d => cars.filter(k => k.d === d && (d === "h" ? k.p < xs[i] - L && k.p > xs[i] - L - cw * 4 : k.i === i && k.p < cy - L && k.p > cy - L - cw * 4));
-        const inside = cars.some(k => (k.d === "h" && Math.abs(k.p - xs[i]) < L + cw / 2) || (k.d === "v" && k.i === i && Math.abs(k.p - cy) < L + cw / 2)); if (inside) return;
-        const nh = near("h"), nv = near("v"), em = d => (d === "h" ? nh : nv).some(k => k.k === 4); const want = em("h") ? "h" : em("v") ? "v" : nh.length > nv.length + 1 ? "h" : nv.length > nh.length + 1 ? "v" : s.g; if (want !== s.g) { s.g = want; s.cool = 1.2; } });
-      // 움직이기
-      for (const k of cars) { const head = k.p + cw / 2; let stop = false;
-        if (k.d === "h") { for (let i = 0; i < 3; i++) if (sig[i].g === "v" && head > xs[i] - L - 14 && head < xs[i] - L + 2) stop = true; if (cars.some(o => o !== k && o.d === "h" && o.p > k.p && o.p - k.p < cw * 1.25)) stop = true; }
-        else { if (sig[k.i].g === "h" && head > cy - L - 14 && head < cy - L + 2) stop = true; if (cars.some(o => o !== k && o.d === "v" && o.i === k.i && o.p > k.p && o.p - k.p < cw * 1.25)) stop = true; }
-        if (stop) { k.wait += dt; if (k.wait > 7 && !k.honk) { k.honk = 1; happy = Math.max(0, happy - 6); earn(-10); c.toast(k.k === 4 ? "🚨 경찰차가 막혔어요! 먼저 보내 주세요" : "빵빵! 너무 오래 기다려요 😠", false); } }
-        else k.p += v * dt * (k.k === 5 ? .8 : 1); }
-      // 부딪힘
-      for (let i = 0; i < 3; i++) { const a = cars.filter(k => k.d === "h" && Math.abs(k.p - xs[i]) < L * .8), b = cars.filter(k => k.d === "v" && k.i === i && Math.abs(k.p - cy) < L * .8);
-        if (a.length && b.length) { earn(-40); happy = Math.max(0, happy - 12); c.toast(`💥 ${i + 1}번 교차로 사고! 신호를 바꿔요`, false); cars = cars.filter(k => !a.includes(k) && !b.includes(k)); } }
-      cars = cars.filter(k => { const end = k.d === "h" ? w + cw : h + cw; if (k.p > end) { const base = k.k === 5 ? 25 : k.k === 4 ? (k.wait < 1 ? 30 : 5) : 10; earn(Math.round(base * (its ? 2 : 1))); happy = Math.min(100, happy + .6); return false; } return true; });
-      qT -= dt; if (qT <= 0 && !quiz) { const q = pick(Q); quiz = {q: q.q, a: q.o[0], opts: shuffle(q.o)}; shop(); }
-      // 그리기
-      scene2(g, "city", w, h); g.fillStyle = "#3b3f4a"; g.fillRect(0, cy - L, w, 2 * L); for (const x of xs) g.fillRect(x - L, 0, 2 * L, h);
-      g.fillStyle = "#ffd93d"; for (let x = 0; x < w; x += 36) if (!xs.some(ix => Math.abs(x + 9 - ix) < L + 10)) g.fillRect(x, cy - 1.5, 18, 3);
-      g.fillStyle = "#fff"; xs.forEach(x => { for (let j = 0; j < 5; j++) { g.fillRect(x - L - 16, cy - L + 6 + j * (2 * L - 8) / 5, 10, (2 * L - 8) / 5 - 4); g.fillRect(x - L + 6 + j * (2 * L - 8) / 5, cy - L - 16, (2 * L - 8) / 5 - 4, 10); } });
-      // 신호: 교차로 한가운데 큰 버튼(지금 가는 방향 화살표) + 멈춤선 색(초록 = 가는 쪽, 빨강 = 멈추는 쪽)
-      sig.forEach((s, i) => { const x = xs[i], hgo = s.g === "h", r = L * .78, pulse = s.auto ? 0 : (Math.sin(t / 220) + 1) / 2;
-        g.fillStyle = hgo ? "#4fe36b" : "#ff4655"; g.fillRect(x - L - 7, cy, 6, L); g.fillStyle = hgo ? "#ff4655" : "#4fe36b"; g.fillRect(x - L, cy - L - 7, L, 6);
-        if (!s.auto) { g.strokeStyle = `rgba(255,255,255,${.25 + pulse * .5})`; g.lineWidth = 4; g.beginPath(); g.arc(x, cy, r + 5 + pulse * 6, 0, 7); g.stroke(); }
-        g.fillStyle = s.auto ? "#2a6fd6ee" : "#12a150ee"; g.beginPath(); g.arc(x, cy, r, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke();
-        g.save(); g.translate(x, cy); if (!hgo) g.rotate(Math.PI / 2); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(-r * .6, -r * .16); g.lineTo(r * .1, -r * .16); g.lineTo(r * .1, -r * .46); g.lineTo(r * .66, 0); g.lineTo(r * .1, r * .46); g.lineTo(r * .1, r * .16); g.lineTo(-r * .6, r * .16); g.closePath(); g.fill(); g.restore();
-        const tw = Math.min(150, w * .26); g.fillStyle = "#000c"; roundRect(g, x + L + 6, cy - L - 34, tw, 28, 10); g.fill(); text(g, s.auto ? `📡 ${i + 1}번 자동` : `👆 ${i + 1}번 · ${hgo ? "가로 ➡" : "세로 ⬇"} 통행`, x + L + 6 + tw / 2, cy - L - 20, 13, "#fff", tw - 8); });
-      for (const k of cars) { if (k.d === "h") drawCar(g, k.p, cy + L * .45, 0, k.k, cw); else drawCar(g, xs[k.i] - L * .45, k.p, Math.PI / 2, k.k, cw); if (k.k === 4 && Math.floor(t / 200) % 2) { g.fillStyle = "#ff2a2a88"; g.beginPath(); g.arc(k.d === "h" ? k.p : xs[k.i] - L * .45, k.d === "h" ? cy + L * .45 : k.p, cw * .45, 0, 7); g.fill(); } }
-      g.fillStyle = "#000b"; roundRect(g, 10, 54, 230, 64, 14); g.fill(); g.textAlign = "left"; g.font = "bold 22px sans-serif"; g.fillStyle = "#ffd93d"; g.fillText(`💰 ${money}`, 24, 76); g.fillStyle = happy > 60 ? "#5cffb0" : happy > 30 ? "#ffd93d" : "#ff6b6b"; g.fillText(`${happy > 60 ? "😊" : happy > 30 ? "😐" : "😠"} 만족도 ${Math.round(happy)}%`, 24, 104);
-      c.banner?.(its ? "🧠 ITS 운영 중 — 수입 2배!" : "👆 교차로 버튼을 눌러 가로·세로 차를 번갈아!");
-      const can = (money >= 150) + 2 * (money >= 400); if (can !== shopCan) { shopCan = can; c.ui.querySelectorAll("[data-buy]").forEach(b => b.classList.toggle("can", money >= (b.dataset.buy === "s" ? 150 : 400))); }
-    }};
-  }},
 
   // 💡 광케이블 잇기: 조각을 돌려 빛을 집까지
   fiber: {topic: "c", name: "광케이블 깔기", icon: "💡", view: "2D", bg: "key", how: "통신국에서 나온 <b>빛</b>을 광케이블로 <b>모든 집</b>까지 보내요! 케이블 조각을 <b>탭해서 돌려</b> 길을 이어요. 갈림(분배기) 조각은 빛을 여러 집으로 나눠 줘요. 집에 불이 다 켜지면 다음 동네! 광케이블은 <b>전기 대신 빛</b>으로 정보를 보내서 빠르고 멀리 가요.", start(c) {
@@ -212,66 +152,108 @@ export const G2B = {
       g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, `🚩 내 땅 ${myN}칸` + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
     }};
   }},
-  orbit: {topic: "c", name: "인공위성 발사 센터", icon: "🛰️", view: "2D", bg: "space", how: "임무에 맞는 <b>궤도</b>에 위성을 올려요! <b>발사 버튼을 누르고 있으면</b> 출력이 오르내려요. 임무 카드의 <b>색 칸</b>에 왔을 때 손을 떼면 발사! 낮은 궤도는 지구 사진, 중간 궤도는 GPS, 높은 정지 궤도는 방송·기상 위성이 써요. <b>우주 쓰레기</b>가 지나갈 때는 기다려요.", start(c) {
-    const ORB = [{n: "낮은 궤도", col: "#5cffb0", z: [.14, .36], fact: "낮은 궤도는 지구와 가까워 사진이 또렷해요"}, {n: "중간 궤도", col: "#ffd93d", z: [.42, .64], fact: "GPS 위성 여러 대가 중간 궤도에서 위치를 알려 줘요"}, {n: "정지 궤도", col: "#ff7ad9", z: [.7, .92], fact: "정지 궤도 위성은 지구와 같이 돌아 늘 같은 하늘에 있어요"}];
-    const JOBS = shuffle([{t: "🗺 지도 사진 위성", o: 0}, {t: "🌐 저궤도 인터넷 위성", o: 0}, {t: "🧭 GPS 위치 위성", o: 1}, {t: "🚗 내비게이션 위성", o: 1}, {t: "📺 방송 위성", o: 2}, {t: "🌦 기상 위성", o: 2}, {t: "📞 통신 위성", o: 2}]);
-    let ji = 0, hold = false, pw = 0, dir = 1, rk = null, sats = [], streak = 0, boom = 0; const junk = [0, 1, 2].map(o => ({o, a: Math.random() * 2 - 1, v: (.25 + Math.random() * .2) * (o % 2 ? -1 : 1)}));
-    const fire = () => { if (!hold || rk) return; hold = false; const o = ORB.findIndex(b => pw >= b.z[0] && pw <= b.z[1]); if (o < 0) { streak = 0; c.add(-10); c.toast(pw < ORB[0].z[0] ? "출력 부족! 궤도에 못 올라갔어요" : "색 칸 밖이에요 — 다시!", false); pw = 0; return; } rk = {o, k: 0}; zap(true); };
-    c.ui.innerHTML = `<button type="button" class="mbtn" data-fire>🚀 누르고 있기</button>`; const btn = c.ui.firstChild; btn.style.cssText = "left:auto;right:18px;transform:none"; // 발사대를 가리지 않게 오른쪽 아래로
-    btn.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (!rk) { hold = true; pw = 0; dir = 1; btn.classList.add("on"); } }); c.on(window, "pointerup", () => { btn.classList.remove("on"); fire(); });
-    c.on(window, "keydown", e => { if (e.code === "Space" && !hold && !rk) { hold = true; pw = 0; dir = 1; } }); c.on(window, "keyup", e => { if (e.code === "Space") fire(); });
+  tug: {name: "줄다리기 팀전", icon: "🪢", view: "2D", bg: "final", how: "반이 <b>🔴 홀수 번호 팀</b>과 <b>🔵 짝수 번호 팀</b>으로 나뉘어 줄다리기를 해요! 문제를 <b>맞힐 때마다 우리 팀이 줄을 당겨요</b>. 연속으로 맞히면 더 세게! 틀리면 잠깐 쉬어요. 깃발을 우리 쪽으로 끌어오면 점수가 계속 쌓여요.", start(c) {
+    // 각자 "내가 당긴 횟수"만 보낸다. 줄 위치 = (빨강 합 − 파랑 합) ÷ 인원에 맞춘 값 — 모든 기기가 같은 식으로 계산
+    const myT = (c.no || 0) % 2 ? 0 : 1, TC = ["#ff5b6b", "#4d8dff"], TN = ["🔴 홀수 팀", "🔵 짝수 팀"]; let pulls = 0, streak = 0, lock = 0, q, opts, btns = [], pos = 0, holdT = 0, tug = 0;
+    const bots = [1, 2, 3, 4, 5, 6, 7].map(k => ({uid: "bot" + k, name: ["번개봇", "질주봇", "터보봇", "로켓봇", "바람봇", "구름봇", "별똥봇"][k - 1], no: k, ava: {c: k}, rp: {p: 0}, next: 2 + Math.random() * 3}));
+    const next = () => { q = pick(MCQ); opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]); };
+    const answer = k => { if (lock > 0 || !opts[k]) return; if (opts[k] === q.opts[0]) { streak++; const n = streak >= 3 ? 2 : 1; pulls += n; tug = 1; c.add(40 + Math.min(streak, 5) * 6); c.toast(n > 1 ? `💪 ${streak}연속! 두 배로 당겼다` : "💪 영차!", true); sfx("take"); c.send({p: pulls}); next(); } else { streak = 0; lock = 1.6; c.toast(`정답: ${q.opts[0]}`, false); sfx("bad"); } };
+    c.on(window, "pointerdown", e => { const k = btns.findIndex(b => e.clientX > b[0] && e.clientX < b[0] + b[2] && e.clientY > b[1] && e.clientY < b[1] + b[3]); if (k >= 0) answer(k); });
+    c.on(window, "keydown", e => { const k = "123".indexOf(e.key); if (k >= 0) answer(k); });
+    next();
     return {update(dt, t) {
-      const g = c.g, w = c.W(), h = c.H(), job = JOBS[ji % JOBS.length], ER = Math.max(w, h) * .55, ex = w / 2, ey = h * .78 + ER, top = h * .78, R3 = [.16, .32, .48].map(k => ER + h * k), sp = .9 + Math.min(streak, 5) * .12;
-      if (hold) { pw += dir * dt * sp; if (pw >= 1) { pw = 1; dir = -1; } if (pw <= 0) { pw = 0; dir = 1; } }
-      scene2(g, "nebula", w, h, .25);
-      // 궤도 3개(지구 둘레의 원호) + 이름
-      R3.forEach((r, i) => { g.strokeStyle = ORB[i].col + (job.o === i ? "ff" : "66"); g.lineWidth = job.o === i ? 5 : 2; g.setLineDash(job.o === i ? [] : [10, 10]); g.beginPath(); g.arc(ex, ey, r, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); g.setLineDash([]); text(g, ORB[i].n, Math.min(w - 60, ex + w * .36), ey - Math.sqrt(Math.max(0, r * r - (w * .36) ** 2)) - 14, 14, ORB[i].col); });
-      const at = (r, a) => [ex + Math.sin(a * .5) * r, ey - Math.cos(a * .5) * r]; // a: -1(왼쪽)~1(오른쪽)
-      sats.forEach(s => { s.a += s.v * dt; if (s.a > 1.2) s.a = -1.2; const [x, y] = at(R3[s.o], s.a); pic(g, "satellite", x, y, h * .06) || text(g, "🛰️", x, y, 26); });
-      junk.forEach(j => { j.a += j.v * dt; if (Math.abs(j.a) > 1.2) j.a = -Math.sign(j.a) * 1.2; const [x, y] = at(R3[j.o], j.a); g.save(); g.translate(x, y); g.rotate(t / 400); pic(g, "asteroid", 0, 0, h * .06) || text(g, "🪨", 0, 0, 26); g.restore(); if (Math.abs(j.a) < .16) { g.strokeStyle = "#ff5b5b"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, h * .045, 0, 7); g.stroke(); } });
-      const eim = img("earth"); if (eim.complete && eim.naturalWidth) g.drawImage(eim, ex - ER, ey - ER, ER * 2, ER * 2); else { g.fillStyle = "#2a6fd6"; g.beginPath(); g.arc(ex, ey, ER, 0, 7); g.fill(); }
-      // 로켓: 발사대에서 곧장 위로. 지나가는 궤도에 쓰레기가 바로 위에 있으면 충돌
-      if (rk) { const targetY = top - (R3[rk.o] - ER), y0 = top, prev = y0 + (targetY - y0) * rk.k; rk.k = Math.min(1, rk.k + dt * 1.5); const y = y0 + (targetY - y0) * rk.k;
-        for (const j of junk) { const jy = top - (R3[j.o] - ER); if (j.o <= rk.o && prev > jy && y <= jy + 1 && Math.abs(j.a) < .16 && !(j.o === rk.o && false)) { boom = .6; rk = null; streak = 0; c.add(-25); c.toast("💥 우주 쓰레기와 충돌! 지나간 뒤에 쏴요", false); sfx("bad"); pw = 0; break; } }
-        if (rk) { g.save(); g.translate(ex, y); g.rotate(-Math.PI / 2); pic(g, "rocket", 0, 0, h * .035) || text(g, "🚀", 0, 0, 30); g.restore();
-          if (rk.k >= 1) { const ok = rk.o === job.o; if (ok) { streak++; sats.push({o: rk.o, a: 0, v: .2 + rk.o * .05}); if (sats.length > 9) sats.shift(); c.add(110 + streak * 15); c.toast(`🛰️ ${ORB[rk.o].n} 안착! ${ORB[rk.o].fact}`, true); sfx("win"); ji++; } else { streak = 0; c.add(-20); c.toast(`❌ ${job.t.slice(2)}은 ${ORB[job.o].n}에 올려야 해요`, false); } rk = null; pw = 0; } } }
-      else { g.save(); g.translate(ex, top - h * .03); g.rotate(-Math.PI / 2); pic(g, "rocket", 0, 0, h * .035); g.restore(); }
-      if (boom > 0) { boom -= dt; g.fillStyle = `rgba(255,160,60,${boom})`; g.beginPath(); g.arc(ex, top - h * .2, 60 * (1 - boom), 0, 7); g.fill(); }
-      // 출력 막대: 궤도 색 칸 3개 + 바늘
-      const gx = Math.max(16, w * .06), gy = h * .2, gh = h * .52, gw = 34; g.fillStyle = "#000c"; roundRect(g, gx - 6, gy - 6, gw + 12, gh + 12, 10); g.fill(); ORB.forEach((b, i) => { g.globalAlpha = job.o === i ? 1 : .35; g.fillStyle = b.col; g.fillRect(gx, gy + gh * (1 - b.z[1]), gw, gh * (b.z[1] - b.z[0])); g.globalAlpha = 1; });
-      const ny = gy + gh * (1 - pw); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(gx + gw + 16, ny - 9); g.lineTo(gx + gw, ny); g.lineTo(gx + gw + 16, ny + 9); g.fill(); g.fillRect(gx, ny - 2, gw, 4); text(g, "출력", gx + gw / 2, gy - 18, 14, "#fff");
-      g.fillStyle = "#0b1230ee"; roundRect(g, w / 2 - Math.min(w * .42, 250), 96, Math.min(w * .84, 500), 46, 14); g.fill(); g.strokeStyle = ORB[job.o].col; g.lineWidth = 3; g.stroke(); text(g, `${job.t} → ${ORB[job.o].n}`, w / 2, 119, 19, ORB[job.o].col, Math.min(w * .8, 480));
-      c.banner?.(rk ? "발사!" : hold ? "색 칸에서 손을 떼요!" : "🚀 버튼을 누르고 있으면 출력이 올라가요");
+      const g = c.g, w = c.W(), h = c.H(); if (lock > 0) { lock -= dt; if (lock <= 0) next(); } tug = Math.max(0, tug - dt * 3);
+      let ps = c.peers ? c.peers() : []; if (!c.live || ps.length < 2) { const bs = bots.slice(0, c.live ? 3 : 7); for (const b of bs) if ((b.next -= dt) <= 0) { b.next = 2.2 + Math.random() * 3.5; if (Math.random() < .7) b.rp.p++; } ps = [...ps, ...bs]; }
+      const team = [[], []]; team[myT].push({name: "나", ava: c.ava, p: pulls, me: true}); for (const p of ps) team[(p.no || 0) % 2 ? 0 : 1].push({name: p.name, ava: p.ava || {}, p: p.rp?.p || 0});
+      const sum = team.map(a => a.reduce((s, p) => s + p.p, 0)), total = team[0].length + team[1].length, want = Math.max(-1, Math.min(1, (sum[0] - sum[1]) / (5 + total * 1.5))); pos += (want - pos) * Math.min(1, dt * 3); // pos: −1(파랑 쪽) ~ +1(빨강 쪽으로 끌려옴). 빨강이 왼쪽
+      const lead = pos > .05 ? 0 : pos < -.05 ? 1 : -1; holdT += dt; if (holdT >= 3) { holdT = 0; if (lead === myT) c.add(6 + Math.round(Math.abs(pos) * 10)); c.send({p: pulls}); }
+      scene2(g, "pano-sky", w, h, 0); g.fillStyle = "#5c9a4c"; g.fillRect(0, h * .5, w, h * .5); g.fillStyle = "#4a8540"; g.fillRect(0, h * .5, w, 6);
+      // 가운데 선·이기는 선, 줄과 깃발
+      const cy = h * .44, flagX = w / 2 - pos * w * .3; g.strokeStyle = "#fff"; g.lineWidth = 4; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(w / 2, h * .3); g.lineTo(w / 2, h * .56); g.stroke(); g.setLineDash([]);
+      [[w / 2 - w * .3, 0], [w / 2 + w * .3, 1]].forEach(([x, k]) => { g.fillStyle = TC[k] + "55"; g.fillRect(k ? x : 0, h * .5, k ? w - x : x, 8); });
+      g.strokeStyle = "#8a5a2b"; g.lineWidth = 8; g.beginPath(); g.moveTo(w * .02, cy); g.lineTo(w * .98, cy); g.stroke(); g.strokeStyle = "#c9995a"; g.lineWidth = 2; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#fff"; g.fillRect(flagX - 3, cy - 44, 6, 60); g.fillStyle = lead < 0 ? "#ffd93d" : TC[lead]; g.beginPath(); g.moveTo(flagX + 3, cy - 44); g.lineTo(flagX + 40, cy - 30); g.lineTo(flagX + 3, cy - 16); g.fill();
+      // 팀원들: 줄을 잡고 뒤로 기울어 당긴다(많으면 앞쪽 6명만)
+      team.forEach((arr, k) => { const dir = k ? 1 : -1, show = [...arr].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0)).slice(0, 6), sz = Math.min(h * .16, w * .1);
+        show.forEach((p, i) => { const x = flagX + dir * (w * .1 + i * sz * .78), lean = -dir * (.12 + (p.me ? tug * .25 : Math.sin(t / 300 + i) * .05)); kid(g, x, cy + sz * .1, sz, p.ava, {tilt: lean}); text(g, p.me ? "나" : p.name.slice(0, 4), x, cy + sz * .82, 12, p.me ? "#ffd93d" : "#fff"); });
+        if (arr.length > 6) text(g, `+${arr.length - 6}명`, flagX + dir * (w * .1 + 6 * sz * .78), cy, 16, "#fff");
+        const bx = k ? w - 150 : 10; g.fillStyle = "#000b"; roundRect(g, bx, 54, 140, 40, 12); g.fill(); g.strokeStyle = TC[k]; g.lineWidth = k === myT ? 4 : 1.5; g.stroke(); text(g, `${TN[k]} ${sum[k]}`, bx + 70, 74, 15, "#fff", 130); });
+      // 문제 + 답 버튼 3개
+      const py = h * .64; g.fillStyle = "#0b1230ee"; roundRect(g, w * .04, py, w * .92, h * .32, 18); g.fill(); g.strokeStyle = TC[myT]; g.lineWidth = 3; g.stroke(); text(g, `우리 팀: ${TN[myT]} · ❓ ${q.q}`, w / 2, py + h * .055, Math.min(22, w / 28), "#fff", w * .86);
+      const bw = w * .27, bh = h * .15, gap = (w * .92 - bw * 3) / 4; btns = opts.map((o, k) => [w * .04 + gap + k * (bw + gap), py + h * .12, bw, bh]);
+      opts.forEach((o, k) => { const [x, y] = btns[k]; g.globalAlpha = lock > 0 && o !== q.opts[0] ? .35 : 1; g.fillStyle = lock > 0 && o === q.opts[0] ? "#2e9b4f" : "#fff"; roundRect(g, x, y, bw, bh, 14); g.fill(); g.strokeStyle = "#ffd93d"; g.lineWidth = 3; g.stroke(); text(g, o, x + bw / 2, y + bh / 2, Math.min(24, bw / 6.5), lock > 0 && o === q.opts[0] ? "#fff" : "#1a2040", bw - 12); g.globalAlpha = 1; });
+      c.banner?.(lead < 0 ? "팽팽해요! 문제를 맞혀 줄을 당겨요" : lead === myT ? "🎉 우리 팀이 이기고 있어요!" : "😤 밀리고 있어요 — 힘내요!");
     }};
   }},
-  cross: {name: "길 건너 퀴즈", icon: "🚸", view: "2D", bg: "city", how: "차를 피해 <b>길을 건너</b> 맞은편 <b>정답 건물</b>로 들어가요! <b>◀ ▲ ▼ ▶</b> 버튼(또는 방향키·화면 밀기)으로 한 칸씩 움직여요. 차에 부딪히면 처음으로! 연속으로 맞히면 차가 빨라져요.", start(c) {
-    const sheet = img("cars"), COLS = 7, LANES = 4, ROWS = LANES + 2; let q, opts, col = 3, row = 0, px = 3, py = 0, cars = [], streak = 0, stun = 0, hop = 0;
-    const next = () => { q = pick(MCQ); opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]); col = 3; row = 0; c.banner?.(`❓ ${q.q}`); };
-    for (let l = 0; l < LANES; l++) for (let k = 0; k < 3; k++) cars.push({l, x: Math.random() * 1.4 - .2, k: R(6), v: (l % 2 ? -1 : 1) * (.16 + l * .035 + Math.random() * .05)});
-    const zone = cc => cc <= 1 ? 0 : cc <= 4 ? 1 : 2; // 맨 윗줄: 왼쪽 2칸·가운데 3칸·오른쪽 2칸이 건물 3채
-    const move = (dx, dy) => { if (stun > 0) return; const nc = Math.max(0, Math.min(COLS - 1, col + dx)), nr = Math.max(0, Math.min(ROWS - 1, row + dy)); if (nc === col && nr === row) return; col = nc; row = nr; hop = 1; sfx("tap");
-      if (row === ROWS - 1) { const ok = opts[zone(col)] === q.opts[0]; streak = ok ? streak + 1 : 0; c.add(ok ? 120 + streak * 20 : -20); c.toast(ok ? (streak > 1 ? `🎉 ${streak}연속 정답!` : "🎉 정답 건물!") : `❌ 정답: ${q.opts[0]}`, ok); sfx(ok ? "ok" : "bad"); stun = .5; setTimeout(next, 450); } };
+  bridge: {name: "다리 놓기", icon: "🌉", view: "2D", bg: "city", how: "강 건너편까지 <b>다리</b>를 놓아요! <b>화면을 누르고 있으면</b> 다리가 길어지고, <b>손을 떼면</b> 건너편으로 넘어가요. 길이가 딱 맞으면 탈것이 건너가요 — 너무 짧거나 길면 풍덩! 기둥 한가운데에 닿으면 보너스. 다리는 길과 길을 이어 <b>수송 시간을 줄여 줘요</b>.", start(c) {
+    const RIDES = [["sidecar", "🚗"], ["sidebus", "🚌"], ["sidetruck", "🚚"], ["biker", "🚲"]]; let gap, pw, len = 0, hold = false, st = 0, k = 0, ride = 0, streak = 0, n = 0, curW = 90; // st: 0 기다림 · 1 늘이는 중 · 2 넘어가는 중 · 3 건너는 중 · 4 빠짐
+    const mk = () => { const w = c.W(); gap = w * (.12 + Math.random() * Math.min(.34, .16 + n * .02)); pw = Math.max(34, w * (.11 - Math.min(.06, n * .006)) * (.7 + Math.random() * .6)); len = 0; st = 0; k = 0; }; mk();
+    const down = e => { if (e?.target?.closest?.("button, .tyquiz")) return; if (st === 0) { st = 1; hold = true; len = 0; } }, up = () => { if (st === 1) { st = 2; k = 0; hold = false; sfx("tap"); } };
+    c.on(window, "pointerdown", down); c.on(window, "pointerup", up); c.on(window, "keydown", e => { if (e.code === "Space") down(); }); c.on(window, "keyup", e => { if (e.code === "Space") up(); });
+    const quiz = quizPop(c, 16);
+    return {update(dt, t) { quiz(dt);
+      const g = c.g, w = c.W(), h = c.H(), gy = h * .62, x0 = w * .16, ok = len >= gap && len <= gap + pw, perfect = Math.abs(len - (gap + pw / 2)) < pw * .14;
+      if (st === 1) { len += dt * w * .42; if (len > w * .8) up(); }
+      if (st === 2) { k += dt * 3; if (k >= 1) { k = 0; st = ok ? 3 : 4; if (!ok) { streak = 0; c.add(-15); c.toast(len < gap ? "다리가 짧아요! 풍덩 💦" : "다리가 너무 길어요! 풍덩 💦", false); sfx("bad"); splash(); } } }
+      else if (st === 3) { k += dt * 1.6; if (k >= 1) { n++; streak = perfect ? streak + 1 : 0; const pts = 50 + (perfect ? 40 + streak * 10 : 0); c.add(pts); c.toast(perfect ? `🎯 한가운데! +${pts}` : `🌉 ${n}번째 다리 완성 +${pts}`, true); sfx(perfect ? "win" : "ok"); ride = (ride + 1) % RIDES.length; curW = pw; mk(); } }
+      else if (st === 4) { k += dt * 1.4; if (k >= 1) { len = 0; st = 0; k = 0; } }
+      const kind = gap < w * .2 ? "짧은 다리 · 거더교" : gap < w * .3 ? "중간 다리 · 아치교" : "긴 다리 · 현수교";
+      // 건널 때는 화면이 옆으로 밀려 다음 기둥이 제자리로 온다
+      const ox = st === 3 ? -Math.max(0, (k - .55) / .45) * (gap + pw) : 0;
+      scene2(g, "pano-sky", w, h, 0); const wg = g.createLinearGradient(0, gy + 30, 0, h); wg.addColorStop(0, "#3d94e6"); wg.addColorStop(1, "#174f9c"); g.fillStyle = wg; g.fillRect(0, gy + 30, w, h); g.fillStyle = "#4f9a46"; for (let x = -60; x < w + 60; x += 180) { g.beginPath(); g.ellipse(x + 60, gy + 32, 130, 26, 0, Math.PI, 0); g.fill(); } /* 강 건너 언덕 */ for (let x = 0; x <= w; x += 60) { g.fillStyle = "#ffffff33"; g.beginPath(); g.ellipse(x + (t / 40) % 60, gy + 46 + Math.sin(x + t / 500) * 4, 22, 4, 0, 0, 7); g.fill(); }
+      const pillar = (x, ww) => { const im = img("rockwall"); g.save(); g.beginPath(); roundRect(g, x, gy, ww, h, 8); g.clip(); if (im.complete && im.naturalWidth) g.drawImage(im, x - 40, gy, Math.max(ww + 80, 260), h - gy + 40); else { g.fillStyle = "#6b6f7a"; g.fillRect(x, gy, ww, h); } g.restore(); g.fillStyle = "#7ac36a"; roundRect(g, x - 3, gy - 6, ww + 6, 12, 5); g.fill(); };
+      g.save(); g.translate(ox, 0); pillar(x0 - curW, curW); pillar(x0 + gap, pw); g.fillStyle = "#ffd93d"; g.fillRect(x0 + gap + pw / 2 - pw * .14, gy - 6, pw * .28, 5);
+      // 다리(늘이는 동안은 서 있고, 떼면 쓰러진다. 실패하면 더 돌아 물에 빠진다)
+      const ang = st === 1 || st === 0 ? -Math.PI / 2 : st === 2 ? -Math.PI / 2 + k * Math.PI / 2 : st === 4 ? k * Math.PI / 2.2 : 0;
+      if (len > 0) { g.save(); g.translate(x0, gy); g.rotate(ang); g.fillStyle = "#7a4a22"; g.fillRect(0, -8, len, 11); g.fillStyle = "#c9995a"; for (let x = 3; x < len - 6; x += 14) g.fillRect(x, -8, 10, 11); g.strokeStyle = "#4a2d14"; g.lineWidth = 2; g.strokeRect(0, -8, len, 11);
+        g.strokeStyle = "#e8d5b0"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -26); g.lineTo(len, -26); g.stroke(); g.lineWidth = 2; for (let x = 0; x <= len; x += 22) { g.beginPath(); g.moveTo(x, -26); g.lineTo(x, -8); g.stroke(); } g.restore(); } // 난간까지 그린 나무 다리
+      const rx = st === 3 ? x0 - 30 + Math.min(1, k / .55) * (gap + pw / 2 + 30) : st === 4 ? x0 - 30 + Math.min(1, k * 2) * Math.min(len + 20, gap * .6) : x0 - 30, ry = st === 4 && k > .5 ? gy + (k - .5) * h * .9 : gy;
+      const rh = Math.min(h * .09, 60), bob = st === 3 && k < .55 ? Math.sin(t / 40) * 1.5 : 0; g.save(); g.translate(rx, ry - rh / 2 - 6 + bob); if (st === 4 && k > .5) g.rotate((k - .5) * 2.4); if (!pic(g, RIDES[ride][0], 0, 0, rh)) { g.scale(-1, 1); text(g, RIDES[ride][1], 0, 0, 40); } g.restore(); g.restore();
+      if (st <= 1) { g.fillStyle = "#000a"; roundRect(g, w / 2 - 130, h * .86, 260, 40, 12); g.fill(); text(g, st ? "손을 떼면 다리가 놓여요!" : "👆 꾹 누르고 있기", w / 2, h * .86 + 20, 18, "#fff"); }
+      g.fillStyle = "#000b"; roundRect(g, 10, 54, 190, 36, 12); g.fill(); text(g, `🌉 놓은 다리 ${n}개` + (streak > 1 ? ` · 🎯×${streak}` : ""), 105, 72, 15, "#ffd93d"); c.banner?.(`${kind} — 건너편 기둥에 딱 닿게!`);
+    }};
+  }},
+  cross: {name: "개구리 길 건너기", icon: "🐸", view: "2D", bg: "city", how: "개구리가 되어 <b>찻길과 강</b>을 건너 <b>정답 연잎</b>까지 가요! <b>▲</b>(또는 화면 탭)으로 앞으로, <b>◀ ▶ ▼</b>나 밀기로 옆·뒤로 폴짝. 찻길에서는 <b>차를 피하고</b>, 강에서는 <b>통나무를 타야</b> 해요 — 물에 빠지면 처음부터! 연속으로 맞히면 차와 통나무가 빨라져요.", start(c) {
+    // 줄(아래→위): 0 출발 풀밭 · 1~2 찻길 · 3 쉬는 풀밭 · 4~5 강(통나무) · 6 정답 연잎
+    const sheet = img("cars"), COLS = 9, ROWS = 7, ROAD = [1, 2], RIVER = [4, 5]; let q, opts, fx = 4, row = 0, vx = 4, vy = 0, face = 0, hop = 0, dead = 0, deadKind = "", streak = 0, ripples = [], best = 0;
+    const cars = [], logs = []; ROAD.forEach((r, i) => { for (let k = 0; k < 3; k++) cars.push({r, x: k * 3.4 + i * 1.3, v: (i ? -1 : 1) * (1.5 + i * .5), k: R(6)}); }); RIVER.forEach((r, i) => { for (let k = 0; k < 3; k++) logs.push({r, x: k * 3.6 + i * 1.8, v: (i ? 1 : -1) * (.9 + i * .35), len: i ? 2.2 : 2.8}); });
+    const next = () => { q = pick(MCQ); opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]); fx = 4; row = 0; best = 0; c.banner?.(`❓ ${q.q}`); };
+    const zone = x => x < 3 ? 0 : x < 6 ? 1 : 2, die = (kind, msg) => { if (dead > 0) return; dead = .9; deadKind = kind; streak = 0; c.add(-10); c.toast(msg, false); kind === "water" ? splash() : sfx("bad"); };
+    const move = (dx, dy) => { if (dead > 0 || hop > .3) return; const nr = Math.max(0, Math.min(ROWS - 1, row + dy)), nx = Math.max(0, Math.min(COLS - 1, fx + dx)); if (nr === row && nx === fx) return; face = dx ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : dy > 0 ? 0 : Math.PI; if (dy && !RIVER.includes(nr)) fx = Math.round(fx); else fx = nx; if (dy) fx = Math.max(0, Math.min(COLS - 1, fx)); row = nr; hop = 1; sfx("tap");
+      if (row > best) { best = row; c.add(5); } // 처음 올라선 줄마다 조금씩
+      if (row === ROWS - 1) { const ok = opts[zone(fx)] === q.opts[0]; streak = ok ? streak + 1 : 0; c.add(ok ? 120 + streak * 20 : -20); c.toast(ok ? (streak > 1 ? `🎉 ${streak}연속 정답 연잎!` : "🎉 정답 연잎!") : `❌ 정답: ${q.opts[0]}`, ok); sfx(ok ? "win" : "bad"); dead = .6; deadKind = ok ? "ok" : "no"; } };
     c.ui.innerHTML = `<div class="pad3"><button type="button" data-d="-1,0">◀</button><button type="button" data-d="0,1">▲</button><button type="button" data-d="0,-1">▼</button><button type="button" data-d="1,0">▶</button></div>`;
     c.ui.querySelectorAll("[data-d]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); const [dx, dy] = b.dataset.d.split(",").map(Number); move(dx, dy); });
-    let s0 = null; c.on(window, "pointerdown", e => { if (!e.target.closest("button")) s0 = [e.clientX, e.clientY]; });
+    let s0 = null; c.on(window, "pointerdown", e => { if (!e.target.closest?.("button")) s0 = [e.clientX, e.clientY]; });
     c.on(window, "pointerup", e => { if (!s0) return; const dx = e.clientX - s0[0], dy = e.clientY - s0[1]; s0 = null; if (Math.hypot(dx, dy) < 24) return move(0, 1); Math.abs(dx) > Math.abs(dy) ? move(Math.sign(dx), 0) : move(0, dy < 0 ? 1 : -1); });
     c.on(window, "keydown", e => { const m = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (m) move(...m); });
     next();
     return {update(dt, t) {
-      const g = c.g, w = c.W(), h = c.H(), y0 = h * .14, rh = (h * .8 - y0) / ROWS, cw = w / COLS, Y = r => y0 + (ROWS - 1 - r + .5) * rh, X = cc => (cc + .5) * cw, sp = 1 + Math.min(streak, 6) * .14;
-      stun = Math.max(0, stun - dt); hop = Math.max(0, hop - dt * 5); px += (col - px) * Math.min(1, dt * 14); py += (row - py) * Math.min(1, dt * 14);
-      scene2(g, "city", w, h, .25);
-      g.fillStyle = "#7ac36a"; g.fillRect(0, Y(0) - rh / 2, w, rh); g.fillStyle = "#3b3f4a"; g.fillRect(0, Y(LANES) - rh / 2, w, rh * LANES); g.fillStyle = "#c9ced8"; g.fillRect(0, Y(ROWS - 1) - rh / 2, w, rh);
-      g.fillStyle = "#ffd93d"; for (let l = 1; l < LANES; l++) for (let x = 0; x < w; x += 44) g.fillRect(x, Y(l) + rh / 2 - 2, 24, 4);
-      g.fillStyle = "#fff"; for (let k = 0; k < 6; k++) g.fillRect(X(3) - cw * .45 + k * cw * .16, Y(LANES) - rh / 2, cw * .09, rh * LANES); // 횡단보도 무늬
-      // 정답 건물 3채
-      [[0, 2], [2, 3], [5, 2]].forEach(([c0, n], j) => { const bx = c0 * cw + 5, bw = n * cw - 10, by = Y(ROWS - 1) - rh / 2; g.fillStyle = ["#ff5b8a", "#4d8dff", "#ffb23d"][j]; roundRect(g, bx, by - rh * .25, bw, rh * 1.2, 14); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke(); text(g, opts[j], bx + bw / 2, by + rh * .32, Math.min(24, bw / 6), "#fff", bw - 12); text(g, "🚪", bx + bw / 2, by + rh * .78, rh * .28); });
-      // 차
-      const cl = Math.min(rh * 1.25, cw * 1.5); for (const k of cars) { k.x += k.v * sp * dt; if (k.x > 1.25) k.x = -.25; if (k.x < -.25) k.x = 1.25; const cx = k.x * w, cy = Y(k.l + 1);
-        if (sheet.complete && sheet.naturalWidth) { g.save(); g.translate(cx, cy); if (k.v < 0) g.scale(-1, 1); g.drawImage(sheet, k.k * 200, 0, 200, 125, -cl / 2, -cl * .31, cl, cl * .62); g.restore(); } else topCar(g, cx, cy, k.v < 0 ? Math.PI : 0, "#ff5b5b", cl / 44);
-        if (!stun && row === k.l + 1 && Math.abs(cx - X(px)) < cl * .42 + cw * .12) { stun = .7; c.add(-10); c.toast("🚗 빵! 처음부터 다시", false); sfx("bad"); col = 3; row = 0; streak = 0; } }
-      const sz = Math.min(rh * 1.05, cw * .9), ky = Y(py) - Math.sin(hop * Math.PI) * rh * .25; g.fillStyle = "#0004"; g.beginPath(); g.ellipse(X(px), Y(py) + sz * .42, sz * .3, sz * .09, 0, 0, 7); g.fill();
-      g.globalAlpha = stun && Math.floor(t / 80) % 2 ? .4 : 1; kid(g, X(px), ky, sz, c.ava); g.globalAlpha = 1;
+      const g = c.g, w = c.W(), h = c.H(), y0 = h * .13, rh = (h * .87 - y0) / ROWS, cw = w / COLS, Y = r => y0 + (ROWS - 1 - r + .5) * rh, X = x => (x + .5) * cw, sp = 1 + Math.min(streak, 6) * .13, wrap = COLS + 3;
+      hop = Math.max(0, hop - dt * 5.5); if (dead > 0) { dead -= dt; if (dead <= 0) { if (deadKind === "ok" || deadKind === "no") next(); else { fx = 4; row = 0; } deadKind = ""; } }
+      for (const k of cars) { k.x += k.v * sp * dt; if (k.x > COLS + 1.5) k.x -= wrap; if (k.x < -1.5) k.x += wrap; } for (const l of logs) { l.x += l.v * sp * dt; if (l.x > COLS + 1.5) l.x -= wrap; if (l.x < -1.5 - l.len) l.x += wrap; }
+      // 강에서는 통나무 위에 있어야 하고, 통나무와 함께 떠내려간다
+      if (!dead && RIVER.includes(row)) { const on = logs.find(l => l.r === row && fx > l.x - .15 && fx < l.x + l.len - .85 + .15); if (on && hop < .35) { fx += on.v * sp * dt; if (fx < -.4 || fx > COLS - .6) die("water", "🌊 화면 밖으로 떠내려갔어요!"); } else if (!on && hop < .2) { ripples.push({x: X(fx), y: Y(row), k: 0}); die("water", "💦 풍덩! 통나무를 타야 해요"); } }
+      if (!dead && ROAD.includes(row)) { const hit = cars.find(k => k.r === row && Math.abs(k.x - fx) < .78); if (hit && hop < .5) die("car", "🚗 빵! 차 조심"); }
+      vx += (fx - vx) * Math.min(1, dt * 16); vy += (row - vy) * Math.min(1, dt * 16);
+      // 바탕: 풀밭 · 찻길 · 강
+      g.fillStyle = "#63b455"; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const gx = (i * 137.5) % w, gy = y0 + ((i * 71.3) % (h * .82 - y0)); g.fillStyle = i % 3 ? "#57a549" : "#7fca6c"; g.fillRect(gx, gy, 5, 3); }
+      g.fillStyle = "#3b3f4a"; g.fillRect(0, Y(2) - rh / 2, w, rh * 2); g.fillStyle = "#e9e9ef"; g.fillRect(0, Y(2) - rh / 2, w, 3); g.fillRect(0, Y(1) + rh / 2 - 3, w, 3); g.fillStyle = "#ffd93d"; for (let x = 0; x < w; x += 46) g.fillRect(x, Y(1) - rh / 2 - 2, 26, 4);
+      const wy = Y(5) - rh / 2; g.fillStyle = "#2f86d8"; g.fillRect(0, wy, w, rh * 2); for (let i = 0; i < 16; i++) { const x = ((i * 97 + t / 30 * (i % 2 ? 1 : -1)) % (w + 80) + w + 80) % (w + 80) - 40, y = wy + ((i * 53) % (rh * 2 - 10)) + 5; g.strokeStyle = "#ffffff55"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y - 4, x + 20, y); g.stroke(); }
+      g.fillStyle = "#c9a45c"; g.fillRect(0, wy - 5, w, 5); g.fillRect(0, wy + rh * 2, w, 5); // 강둑
+      g.fillStyle = "#3b8fd9"; g.fillRect(0, Y(6) - rh / 2 - rh * .2, w, rh * 1.2);
+      // 쉬는 풀밭의 꽃
+      for (let i = 0; i < 7; i++) text(g, i % 2 ? "🌼" : "🌷", (i + .5) * w / 7 + Math.sin(i * 9) * 12, Y(3) + Math.cos(i * 5) * rh * .22, rh * .22);
+      // 정답 연잎 3장
+      [[0, 3], [3, 3], [6, 3]].forEach(([c0, n], j) => { const cx = (c0 + n / 2) * cw, cy = Y(6), pr = Math.min(n * cw * .46, rh * .95); if (!pic(g, "lilypad", cx, cy, pr * 1.5)) { g.fillStyle = "#2e9b4f"; g.beginPath(); g.ellipse(cx, cy, pr, pr * .62, 0, 0, 7); g.fill(); } g.fillStyle = "#0b1230dd"; const tw = n * cw - 14; roundRect(g, cx - tw / 2, cy - rh * .2, tw, rh * .4, 10); g.fill(); g.strokeStyle = ["#ff7ab0", "#7cc4ff", "#ffd27a"][j]; g.lineWidth = 3; g.stroke(); text(g, opts[j], cx, cy, Math.min(22, tw / 6.5), "#fff", tw - 10); });
+      // 통나무
+      for (const l of logs) { const lx = X(l.x) - cw / 2, lw = l.len * cw, ly = Y(l.r); if (!(() => { const im = img("log"); if (!im.complete || !im.naturalWidth) return false; g.drawImage(im, lx, ly - rh * .36, lw, rh * .72); return true; })()) { g.fillStyle = "#8a5a2b"; roundRect(g, lx, ly - rh * .3, lw, rh * .6, rh * .28); g.fill(); g.strokeStyle = "#5a3a1b"; g.lineWidth = 3; g.stroke(); g.strokeStyle = "#a9733a"; g.lineWidth = 2; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(lx + lw * k / 4, ly - rh * .2); g.lineTo(lx + lw * k / 4 + 8, ly + rh * .2); g.stroke(); } } }
+      ripples = ripples.filter(r => (r.k += dt * 1.6) < 1); for (const r of ripples) { g.strokeStyle = `rgba(255,255,255,${1 - r.k})`; g.lineWidth = 3; for (const m of [1, 1.7]) { g.beginPath(); g.ellipse(r.x, r.y, cw * .3 * m * (.4 + r.k), rh * .16 * m * (.4 + r.k), 0, 0, 7); g.stroke(); } }
+      // 개구리(폴짝 뛸 때 커졌다 작아지고, 간 방향을 본다)
+      const sz = Math.min(rh * .82, cw * .82) * (1 + Math.sin(hop * Math.PI) * .28), fxp = X(vx), fyp = Y(vy) - Math.sin(hop * Math.PI) * rh * .22, sunk = deadKind === "water";
+      if (!sunk) { g.fillStyle = "#0004"; g.beginPath(); g.ellipse(X(vx), Y(vy) + sz * .34, sz * .32, sz * .1, 0, 0, 7); g.fill(); g.save(); g.translate(fxp, fyp); g.rotate(face); if (deadKind === "car") g.scale(1.25, .5); g.globalAlpha = dead > 0 && deadKind !== "ok" && Math.floor(t / 80) % 2 ? .45 : 1; if (!pic(g, "frog", 0, 0, sz)) text(g, "🐸", 0, 0, sz * .8); g.restore(); g.globalAlpha = 1; }
+      // 차(개구리 위로 지나가게 나중에 그린다)
+      const cl = Math.min(rh * 1.5, cw * 1.7); for (const k of cars) { const cx = X(k.x), cy = Y(k.r); if (sheet.complete && sheet.naturalWidth) { g.save(); g.translate(cx, cy); if (k.v < 0) g.scale(-1, 1); g.drawImage(sheet, k.k * 200, 0, 200, 125, -cl / 2, -cl * .31, cl, cl * .62); g.restore(); } else topCar(g, cx, cy, k.v < 0 ? Math.PI : 0, "#ff5b5b", cl / 44); }
     }};
   }},
 

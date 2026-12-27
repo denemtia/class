@@ -2,7 +2,7 @@
 // 선생님은 자기 기록의 ctl[uid]로 이름 바꾸기(n)·내보내기(k: 시각)를 보낸다. 학생은 다른 화면으로 가면 away를 올린다.
 import {COLORS, HATS, avatar, avatarURL, connect, sfx, music} from "./core.js";
 import {setTopic} from "./qs.js";
-import {GAMES, TL, CYCLE, makePlan} from "./party.js";
+import {GAMES, TL, CYCLE, makePlan, slot, playLen} from "./party.js";
 const $ = id => document.getElementById(id);
 const room = typeof ROOM === "string" ? ROOM : "";
 const KEY = "party-" + (room || "solo");
@@ -51,7 +51,7 @@ function joinScreen() {
 function lobby() {
   show("lobby"); $("lb-ava").src = avatarURL(S.ava, 128); $("lb-name").textContent = `${S.no}번 ${S.name}`;
   $("lb-solo").hidden = !!room; $("lb-wait").hidden = !room; $("lb-prac").hidden = $("lb-prac-note").hidden = !room;
-  $("lb-prac").onclick = () => { if (running !== -1 || plan()) return; const ids = Object.keys(GAMES); prac = true; play(-1, ids[Math.floor(Math.random() * ids.length)], now() + TL.play * 1000); };
+  $("lb-prac").onclick = () => { if (running !== -1 || plan()) return; const ids = Object.keys(GAMES); prac = true; const g = ids[Math.floor(Math.random() * ids.length)]; play(-1, g, now() + playLen(g) * 1000); };
   $("lb-solo").onclick = () => { const f = new URLSearchParams(location.search).get("g"); solo = {plan: f && GAMES[f] ? [f] : makePlan(new URLSearchParams(location.search).get("topic")), t0: Date.now() + 500}; S.gs = {}; save(); };
 }
 
@@ -63,16 +63,16 @@ function tick() {
   if (!S.name || !$("join").hidden) return;
   if (host && host.phase === "lobby" && running < 0 && $("lobby").hidden && !solo) { S.gs = {}; save(); lobby(); }
   const P = plan(); if (prac) { if (P && stopGame) stopGame(); else return; } if (!P) return;
-  const el = (now() - P.t0) / 1000, i = Math.floor(el / CYCLE), sub = el - i * CYCLE;
+  const el = (now() - P.t0) / 1000, {i, sub, len, cyc} = slot(el, P.plan);
   if (el < 0) return countdown(-el);
   if (i >= P.plan.length || (host && host.phase === "end")) return end(P);
   const gid = P.plan[i], G = GAMES[gid] || GAMES.catch; // 모르는 게임 이름(옛 판)이면 기본 게임으로
   S.gi = i;
   if (sub < TL.ready) return ready(i, G, TL.ready - sub);
   if (sub < TL.ready + TL.how) return how(i, G, TL.ready + TL.how - sub);
-  if (sub < TL.ready + TL.how + TL.play) { if (running !== i && !(i in (S.gs || {}))) play(i, gid, P.t0 + (i * CYCLE + TL.ready + TL.how + TL.play) * 1000); return; }
+  if (sub < TL.ready + TL.how + len) { if (running !== i && !(i in (S.gs || {}))) play(i, gid, P.t0 + (i * CYCLE + TL.ready + TL.how + len) * 1000); return; }
   if (running === i && stopGame) stopGame();
-  result(i, G, CYCLE - sub);
+  result(i, G, cyc - sub);
 }
 function countdown(s) { show("card"); $("cd-big").textContent = Math.ceil(s); $("cd-title").textContent = "곧 시작!"; $("cd-how").textContent = ""; $("cd-badge").textContent = ""; $("cd-icon").textContent = "🎉"; }
 function ready(i, G, left) { if (!$("card").hidden && $("card").dataset.k === "r" + i) return void ($("cd-big").textContent = Math.ceil(left)); show("card"); $("card").dataset.k = "r" + i;
@@ -98,12 +98,12 @@ async function play(i, gid, endAt) {
   running = i; cur = 0; let G = GAMES[gid] || GAMES.catch; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
   const ui = $("gui"), cv = $("cv"), cv3 = $("cv3"), g = cv.getContext("2d"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let toastT = 0;
-  const ctx = {g, ui, ava: S.ava, W: () => innerWidth, H: () => innerHeight,
+  const ctx = {g, ui, ava: S.ava, no: S.no, W: () => innerWidth, H: () => innerHeight,
     add: n => { fx(n); cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
     toast: (t, good) => { const e = $("toast"); e.textContent = t; e.className = good ? "good" : "bad"; clearTimeout(toastT); toastT = setTimeout(() => e.textContent = "", 1300); },
-    banner: t => $("banner").textContent = t, now, seed: Math.floor(endAt / 1000), total: net && !prac && !solo ? host?.n || 1 : 1, live: !!(net && !prac && !solo), // live: 진짜 파티 중(친구들과 경쟁). 혼자 연습·미리 해보기만 봇이 나온다
+    banner: t => $("banner").textContent = t, now, seed: Math.floor(endAt / 1000), len: playLen(gid), left: () => (endAt - now()) / 1000, total: net && !prac && !solo ? host?.n || 1 : 1, live: !!(net && !prac && !solo), // live: 진짜 파티 중(친구들과 경쟁). 혼자 연습·미리 해보기만 봇이 나온다
     // 실시간 게임용: 같은 게임 중인 친구들 / 내 위치 보내기(0.4초마다)
-    peers: () => net && !prac && !solo ? Object.entries(roomV).filter(([u, v]) => u !== net.uid && v && v.party && !v.host && v.name && v.gi === i).map(([uid, v]) => ({uid, name: v.name, ava: v.ava, rp: v.rp})) : [],
+    peers: () => net && !prac && !solo ? Object.entries(roomV).filter(([u, v]) => u !== net.uid && v && v.party && !v.host && v.name && v.gi === i).map(([uid, v]) => ({uid, name: v.name, no: v.no, ava: v.ava, rp: v.rp})) : [],
     send: rp => { const key = JSON.stringify({...rp, t: 0}); if (!net || prac || solo || Date.now() - lastRp < (key === lastKey && !rp.d ? 1500 : 700)) return; lastRp = Date.now(); lastKey = key; net.db.update(net.me, {rp, gi: i}).catch(() => {}); },
     on: (o, ev, fn) => { o.addEventListener(ev, fn); offs.push(() => o.removeEventListener(ev, fn)); }};
   // 예외 처리: 3D를 못 쓰는 기기는 2D 게임으로 바꾸고, 게임이 멈추면 안내만 띄우고 점수·시간표는 그대로 간다
@@ -118,7 +118,7 @@ async function play(i, gid, endAt) {
   let last = performance.now(), done = false, raf = 0;
   const frame = t => { if (done) return; const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = Math.max(last, t);
     try { game && game.update(dt, t); if (is3 && game) ctx.renderer.render(ctx.scene, ctx.camera); } catch (e) { oops(e); }
-    const left = Math.max(0, Math.ceil((endAt - now()) / 1000)); $("timer").textContent = `⏱ ${left}`; $("bar").style.width = Math.min(100, (1 - (endAt - now()) / (TL.play * 1000)) * 100) + "%";
+    const left = Math.max(0, Math.ceil((endAt - now()) / 1000)); $("timer").textContent = left >= 60 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : `⏱ ${left}`; $("bar").style.width = Math.min(100, (1 - (endAt - now()) / (playLen(gid) * 1000)) * 100) + "%";
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
   stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
     if (is3) { ctx.scene.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); }
