@@ -4,6 +4,8 @@ import {avatar, roundRect, COLORS} from "./core.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, HIST, MORSE} from "./qs.js";
 
 const IMG = {}; export const img = n => IMG[n] ||= (() => { const i = new Image(); i.src = `img/${n}.webp`; return i; })();
+// 그림을 가운데(cx, cy) 기준 높이 h로 그린다. 아직 안 불러왔으면 false
+export function pic(g, n, cx, cy, h, flip) { const im = img(n); if (!im.complete || !im.naturalWidth) return false; const w = h * im.naturalWidth / im.naturalHeight; if (flip) { g.save(); g.translate(cx, 0); g.scale(-1, 1); g.drawImage(im, -w / 2, cy - h / 2, w, h); g.restore(); } else g.drawImage(im, cx - w / 2, cy - h / 2, w, h); return true; }
 export function cover(g, im, W, H, ox = 0) {
   if (!im.complete || !im.naturalWidth) { g.fillStyle = "#1b2440"; g.fillRect(0, 0, W, H); return; }
   const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s, x = -((ox % w) + w) % w;
@@ -103,7 +105,7 @@ export const G2D = {
       scene2(g, "harbor", w, h);
       g.save(); g.translate(w / 2, h * .6 + Math.sin(t / 500) * 4 + (sink ? 30 : 0)); g.rotate(tilt + (sink ? .3 : 0));
       const sim = img("ship"), sw = w * .86, sh = sim.naturalWidth ? sw * sim.naturalHeight / sim.naturalWidth : sw * .3; if (sim.naturalWidth) g.drawImage(sim, -sw / 2, -sh * SHIP_DECK, sw, sh); else { g.fillStyle = "#b5402f"; g.fillRect(-w * .38, -10, w * .76, 60); }
-      slots.forEach((s, i) => { if (!s) return; const bw = w * .105, x0 = -w * .37 + i * w * .118; for (let k = 0; k < s; k++) { const y0 = -6 - (k + 1) * 26; g.fillStyle = ["#e0563a", "#3a8fe0", "#e0b13a"][(i + k) % 3]; roundRect(g, x0, y0, bw, 24, 3); g.fill(); g.strokeStyle = "#0004"; g.lineWidth = 2; for (let r = 1; r < 6; r++) { g.beginPath(); g.moveTo(x0 + bw * r / 6, y0 + 3); g.lineTo(x0 + bw * r / 6, y0 + 21); g.stroke(); } } text(g, s, x0 + bw / 2, -6 - s * 26 - 14, 18, "#fff"); });
+      slots.forEach((s, i) => { if (!s) return; const bw = w * .105, x0 = -w * .37 + i * w * .118; for (let k = 0; k < s; k++) { const y0 = -6 - (k + 1) * 26; if (pic(g, "container", x0 + bw / 2, y0 + 12, 30)) continue; g.fillStyle = ["#e0563a", "#3a8fe0", "#e0b13a"][(i + k) % 3]; roundRect(g, x0, y0, bw, 24, 3); g.fill(); g.strokeStyle = "#0004"; g.lineWidth = 2; for (let r = 1; r < 6; r++) { g.beginPath(); g.moveTo(x0 + bw * r / 6, y0 + 3); g.lineTo(x0 + bw * r / 6, y0 + 21); g.stroke(); } } text(g, s, x0 + bw / 2, -6 - s * 26 - 14, 18, "#fff"); });
       g.restore(); g.fillStyle = "#1f6fd0aa"; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * .66 + Math.sin(x / 40 + t / 400) * 5); g.lineTo(w, h); g.fill(); g.save();
       g.restore();
       banner(g, w, `다음 상자 무게: ${"📦".repeat(box)} (${box})`, 58, "#0b4a7acc");
