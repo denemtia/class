@@ -50,6 +50,7 @@ main{position:fixed;inset:62px 0 0 0}
 html,body{font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
 header{background:linear-gradient(#1c1f55f0,#0d0f30e0);border-bottom:4px solid #8f7bff;box-shadow:0 6px 20px #0008}
 header h1{font-size:32px;filter:drop-shadow(0 3px 0 #2a1460)}
+header{gap:8px;padding:0 10px}header h1,header #info,header .btn{white-space:nowrap}header .btn{padding:8px 12px;font-size:15px}header h1{font-size:clamp(18px,2.2vw,32px)}header #info{font-size:13px}#b-one{max-width:13em}#b-topic{max-width:9em}@media(max-width:1180px){header h1{display:none}} /* 버튼이 늘어서 한 줄에 들어가게 줄임 */
 .btn{font-family:inherit;font-size:20px;border-radius:16px;background:linear-gradient(#fff27a,#ffc81f 45%,#ff9f1c);box-shadow:0 5px 0 #b35c00,inset 0 3px 0 #fff8;transition:transform .08s}.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #b35c00}
 .btn.ghost{background:linear-gradient(#4a4f9a,#2a2e6a);box-shadow:0 5px 0 #15183f,inset 0 2px 0 #ffffff33}
 #qrbox{border:6px solid #ffd93d;box-shadow:0 8px 0 #b35c00,0 20px 40px #0009;border-radius:26px}#code{color:#5b3bff;text-shadow:0 3px 0 #ffd93d}
@@ -68,6 +69,7 @@ header h1{font-size:32px;filter:drop-shadow(0 3px 0 #2a1460)}
 <body>
 <div id="bg"></div>
 <header><h1>🎉 기술 파티</h1><span id="info"></span>
+  <select id="b-one" class="btn ghost" title="할 게임 고르기" style="max-width:15em"></select>
   <button id="b-start" class="btn" type="button">▶ 파티 시작 (5게임)</button>
   <select id="b-topic" class="btn ghost" title="문제 범위(학년별)"><option value="all">📚 문제: 전체</option><option value="t">🚗 수송 기술만</option><option value="c">📡 정보 통신만</option></select>
   <button id="b-skip" class="btn ghost" type="button" hidden>다음 단계 ⏭</button>

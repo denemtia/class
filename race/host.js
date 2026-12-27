@@ -30,8 +30,12 @@ async function start() {
   push(); setInterval(tick, 300);
 }
 $("b-new").onclick = () => { if (H.phase === "party" && !confirm("진행 중인 파티를 버리고 새 코드로 시작할까요?")) return; try { localStorage.setItem("party-code", newCode()); } catch {} location.reload(); };
+// 할 게임 고르기: 파티(무작위 4게임 + 카트) 또는 게임 하나만. 문제 범위를 바꾸면 목록도 그 범위에 맞춘다
+let again = false; const label = () => { const g = GAMES[$("b-one").value]; $("b-start").textContent = (again ? "▶ 한 번 더" : "▶ 시작") + (g ? ` (${g.icon} 1게임)` : " (5게임)"); };
+const fillOne = () => { const cur = $("b-one").value; $("b-one").innerHTML = `<option value="">🎉 파티 (5게임)</option>` + Object.entries(GAMES).filter(([, g]) => fits(g, $("b-topic").value)).map(([id, g]) => `<option value="${id}">${g.icon} ${g.name}만</option>`).join(""); $("b-one").value = [...$("b-one").options].some(o => o.value === cur) ? cur : ""; label(); };
+fillOne(); $("b-one").onchange = label; $("b-topic").addEventListener("change", fillOne);
 $("b-start").onclick = () => { if (!players().length) return alert("아직 들어온 학생이 없어요.");
-  H = {phase: "party", topic: $("b-topic").value, plan: makePlan($("b-topic").value), t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
+  H = {phase: "party", topic: $("b-topic").value, plan: $("b-one").value ? [$("b-one").value] : makePlan($("b-topic").value), /* 한 게임만 고르면 그 게임 하나로 끝난다 */ t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
 $("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, {sub, len, cyc} = slot(el, H.plan), marks = [TL.ready, TL.ready + TL.how, TL.ready + TL.how + len, cyc], nx = marks.find(m => m > sub + .5);
   H.t0 -= (nx - sub) * 1000; push(); };
 
@@ -44,7 +48,7 @@ $("b-snd").textContent = musicIsOff() ? "🔇" : "🔊"; $("b-snd").onclick = ()
 function tick() {
   const ps = players(), aw = ps.filter(p => p.away).length; $("info").textContent = `코드 ${code} · 입장 ${ps.length}명` + (aw ? ` · 👀 다른 화면 ${aw}명` : "");
   $("b-mng").textContent = aw ? `👥 학생 관리 (👀${aw})` : "👥 학생 관리"; $("b-mng").classList.toggle("alert", !!aw); if (!$("mng").hidden) mngList(ps);
-  $("b-topic").disabled = H.phase === "party"; $("b-start").hidden = H.phase === "party"; $("b-skip").hidden = H.phase !== "party";
+  $("b-topic").disabled = $("b-one").disabled = H.phase === "party"; $("b-start").hidden = H.phase === "party"; $("b-skip").hidden = H.phase !== "party";
   if (H.phase === "lobby" || H.phase === "end" && false) { music("lobby"); show("lobby"); bg("key"); $("cnt").textContent = ps.length;
     setHTML($("crowd"), ps.sort((a, b) => a.no - b.no).map(p => `<div class="who"><img src="${face(p.ava)}" alt=""><span>${p.no}. ${esc(p.name)}</span>${flag(p)}</div>`).join("")); return; }
   if (H.phase === "end") { music("win"); return endView(ps); }
@@ -78,7 +82,7 @@ function endView(ps) {
   show("end"); bg("final"); const list = ps.sort((a, b) => (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0)), top = [list[1], list[0], list[2]];
   $("podium").innerHTML = top.map((p, k) => p ? `<div class="pod"><img src="${face(p.ava)}" alt=""><span>${esc(p.name)}</span><div style="height:${[150, 220, 110][k]}px">${["🥈", "👑", "🥉"][k]}<br><small>${H.tot[p.uid] || 0}점</small></div></div>` : "").join("");
   $("rest").textContent = list.slice(3, 20).map((p, r) => `${r + 4}. ${p.name} ${H.tot[p.uid] || 0}`).join(" · ");
-  $("b-start").hidden = false; $("b-start").textContent = "▶ 한 번 더 (5게임)";
+  $("b-start").hidden = false; again = true; label();
 }
 // ── 학생 관리: 이름 바꾸기 · 내보내기 · 딴짓 감시 ──
 function mngList(ps) {
