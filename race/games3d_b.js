@@ -3,6 +3,7 @@ import {label} from "./games3d.js";
 import {pick, shuffle, VEH, VCAT, COMM, OX, MCQ} from "./qs.js";
 import * as M from "./models.js";
 import {asset} from "./assets.js";
+import * as S from "./scenery.js";
 import {quizPop} from "./games2d.js";
 import {sfx} from "./core.js";
 
@@ -138,11 +139,9 @@ export const G3B = {
 
   // 🚙 자율 주행: 센서가 감지한 장애물을 피해 차선 변경
   auto: {name: "자율 주행 장애물 피하기", icon: "🚙", view: "3D", bg: "kart", how: "센서(📡)가 장애물을 <b>감지</b>하면 경고가 떠요. 빨리 <b>판단</b>해서 <b>◀ ▶</b>로 차선을 바꿔 <b>작동</b>! 부딪히지 않고 오래 달릴수록 점수가 올라요.", start(c) {
-    const {T, scene, camera} = c; M.sky(T, scene, "#ffb36b", "#ffe8c8", [20, 110]); const trucks = ["racing/vehicle-truck-red", "racing/vehicle-truck-yellow", "racing/vehicle-truck-green", "racing/vehicle-truck-purple"];
-    const deco = []; for (let i = 0; i < 30; i++) { const sd = i % 4 < 2 ? -1 : 1, m = i % 5 === 0 ? asset(T, ["city/building-small-a", "city/building-small-b", "city/building-small-c", "city/building-small-d", "city/building-garage"][(i / 5) % 5], {size: 8, rotY: sd * -Math.PI / 2}) : i % 2 ? M.building(T, 6 + Math.random() * 14, new T.Color().setHSL(.65 + Math.random() * .15, .3, .5).getHex()) : M.tree(T, 1.2); m.position.set(sd * (i % 5 === 0 ? 9.5 : 12 + Math.random() * 8), 0, -i * 4); scene.add(m); deco.push(m); }
-    const lines = []; for (let i = 0; i < 40; i++) for (const x of [-1.2, 1.2]) { const m = new T.Mesh(new T.PlaneGeometry(.12, 2), new T.MeshBasicMaterial({color: 0xffffff})); m.rotation.x = -Math.PI / 2; m.position.set(x, .02, -i * 5); scene.add(m); lines.push(m); }
-    const road = new T.Mesh(new T.PlaneGeometry(9, 400), new T.MeshLambertMaterial({color: 0x444955})); road.rotation.x = -Math.PI / 2; scene.add(road);
-    const grass = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({color: 0x6bb85a})); grass.rotation.x = -Math.PI / 2; grass.position.y = -.01; scene.add(grass);
+    const {T, scene, camera} = c; M.sky(T, scene, "#5aa8ff", "#cfe6f5", [40, 170]);
+    // 배경은 그림: 낮 하늘 지평선 + 아스팔트 길 + 길가 나무·가로등
+    const pano = S.panorama(T, scene, "pano-sky", {horizon: .21, sky: "#3f8fe0"}), flo = S.floor(T, scene, "#5c9a4c"), rd = S.road(T, scene), side = [S.roadside(T, scene, [["tree", 6.5, .99, 2], ["lamp-red", 6, .38], ["tree", 5, .99, 5], ["planter", 1.3, 1.62], ["palm", 9, .67, 3]], {step: 9, count: 32, edge: 7})];
     const L = [-2.4, 0, 2.4]; let z = 0, lane = 1, lx = 0, obs = [], sp = 0, hurt = 0;
     const steer = d => lane = Math.max(0, Math.min(2, lane + d));
     pad(c, [["-1", "◀"], ["1", "▶"]]).forEach(b => b.onpointerdown = e => { e.stopPropagation(); steer(+b.dataset.k); });
@@ -150,10 +149,10 @@ export const G3B = {
     c.on(window, "pointerdown", e => { if (!e.target.closest("button")) steer(e.clientX < c.W() / 2 ? -1 : 1); }); c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); });
     const quiz = quizPop(c, 14); return {update(dt, t) { quiz(dt);
       hurt = Math.max(0, hurt - dt); const v = hurt ? 6 : 17; z -= v * dt; c.add(Math.round(v * dt * .5)); lx += (L[lane] - lx) * Math.min(1, dt * 10);
-      camera.position.set(lx, 1.6, z); camera.rotation.set(-.2, 0, hurt ? Math.sin(t / 30) * .05 : 0); road.position.z = grass.position.z = z - 150;
-      sp -= dt; if (sp <= 0) { sp = .9; const j = Math.floor(Math.random() * 3), r = Math.random(), m = r < .25 ? M.cone(T) : r < .45 ? M.barrier(T) : asset(T, trucks[Math.floor(Math.random() * 4)], {size: 3.4, fallback: M.car(T, 0x4d8dff)}); m.position.set(L[j], 0, z - 60); scene.add(m); obs.push({m, j}); }
+      camera.position.set(lx, 1.6, z); camera.rotation.set(-.2, 0, hurt ? Math.sin(t / 30) * .05 : 0); pano.follow(lx, z); flo.follow(z); rd.follow(z); side.forEach(s => s.follow(z));
+      sp -= dt; if (sp <= 0) { sp = .9; const j = Math.floor(Math.random() * 3), r = Math.random(), m = r < .25 ? M.cone(T) : r < .5 ? S.prop(T, "barrier", 1.2, 1.85) : S.racecar(T, Math.floor(Math.random() * 6)); m.position.set(L[j], 0, z - 60); scene.add(m); obs.push({m, j}); }
       const near = obs.find(o => o.m.position.z < z && o.m.position.z > z - 18 && o.j === lane); c.banner(near ? "⚠️ 감지! 차선을 바꿔요" : "📡 센서 정상"); warn.classList.toggle("on", !!near);
-      deco.forEach(o => { if (o.position.z > z + 8) o.position.z -= 120; }); lines.forEach(o => { if (o.position.z > z + 3) o.position.z -= 200; }); wheel.style.transform = `translateX(-50%) rotate(${(L[lane] - lx) * -28}deg)`;
+      wheel.style.transform = `translateX(-50%) rotate(${(L[lane] - lx) * -28}deg)`;
       obs = obs.filter(o => { if (o.m.position.z > z + 2) { scene.remove(o.m); return false; } if (Math.abs(o.m.position.z - z) < 1 && o.j === lane && !hurt) { hurt = 1; c.add(-30); c.toast("💥 쿵! 센서를 잘 봐요", false); } return true; });
     }};
   }},
