@@ -31,7 +31,7 @@ async function start() {
 }
 $("b-new").onclick = () => { if (H.phase === "party" && !confirm("진행 중인 파티를 버리고 새 코드로 시작할까요?")) return; try { localStorage.setItem("party-code", newCode()); } catch {} location.reload(); };
 $("b-start").onclick = () => { if (!players().length) return alert("아직 들어온 학생이 없어요.");
-  H = {phase: "party", plan: makePlan(), t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl}; sfx("unlock"); push(); };
+  H = {phase: "party", plan: makePlan(), t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
 $("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, i = Math.floor(el / CYCLE), sub = el - i * CYCLE, marks = [TL.ready, TL.ready + TL.how, TL.ready + TL.how + TL.play, CYCLE], nx = marks.find(m => m > sub + .5);
   H.t0 -= (nx - sub) * 1000; push(); };
 

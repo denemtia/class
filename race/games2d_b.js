@@ -1,5 +1,5 @@
 // 기술 파티 2D 미니게임 2차
-import {roundRect, avatar, sfx, splash, COLORS} from "./core.js";
+import {roundRect, avatar, sfx, splash, COLORS, zap} from "./core.js";
 import {scene2, topCar, img, quizPop, pic, kid} from "./games2d.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW, MCQ} from "./qs.js";
 
@@ -182,7 +182,8 @@ export const G2B = {
   }},
   land: {name: "땅따먹기", icon: "🗺️", view: "2D", bg: "city", how: "반 친구들과 <b>한 지도</b>에서 땅을 차지해요! <b>칸을 탭</b>하면 문제가 나오고, 맞히면 그 칸이 <b>내 색</b>이 돼요. 친구 땅도 문제를 맞히면 <b>빼앗을 수</b> 있어요. 틀리면 잠깐 쉬어요. 끝났을 때 땅이 많을수록, 오래 지킬수록 점수가 커요!", start(c) {
     // 각자 "내가 차지한 칸 → 차지한 시각"만 보낸다. 같은 칸은 가장 나중에 차지한 사람 것(모두 같은 규칙으로 계산)
-    const CW = 8, CH = 6, mine = {}, BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇"].map((n, k) => ({uid: "bot" + k, name: n, ava: {c: [0, 3, 6, 7][k]}, rp: {l: {}}, next: 2 + k}));
+    // 지도 크기는 인원에 맞춘다(선생님이 시작할 때 센 학생 수라 모든 기기가 같다): 6명까지 6×4, 16명까지 8×6, 그 이상 10×7
+    const [CW, CH] = !c.live ? [8, 6] : c.total <= 6 ? [6, 4] : c.total <= 16 ? [8, 6] : [10, 7], mine = {}, BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇"].map((n, k) => ({uid: "bot" + k, name: n, ava: {c: [0, 3, 6, 7][k]}, rp: {l: {}}, next: 2 + k}));
     let quiz = null, sel = -1, lock = 0, holdT = 0, owner = [], streak = 0;
     // 세로 화면에서는 지도를 눕혀(가로·세로 바꿔) 그린다. 칸 번호는 그대로라 기기마다 같은 칸을 가리킨다
     const geo = () => { const w = c.W(), h = c.H(), tall = h > w, nx = tall ? CH : CW, ny = tall ? CW : CH, s = Math.min(w * .94 / nx, (h * .8) / ny); return {w, h, s, tall, nx, ny, x0: (w - s * nx) / 2, y0: h * .14 + (h * .82 - s * ny) / 2}; };
@@ -208,6 +209,38 @@ export const G2B = {
         if (o) { if (!o.me || s < 46) text(g, o.me ? "나" : o.name.slice(0, 3), x + s / 2, y + s / 2, Math.min(15, s / 4), "#111", s - 8); else { kid(g, x + s / 2, y + s * .46, s * .62, c.ava); } } }
       if (lock > 0) { g.fillStyle = "#000a"; g.fillRect(x0, y0, s * nx, s * ny); text(g, `⏳ ${lock.toFixed(1)}초`, w / 2, y0 + s * ny / 2, 40, "#fff"); }
       g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, `🚩 내 땅 ${myN}칸` + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
+    }};
+  }},
+  orbit: {name: "인공위성 발사 센터", icon: "🛰️", view: "2D", bg: "space", how: "임무에 맞는 <b>궤도</b>에 위성을 올려요! <b>발사 버튼을 누르고 있으면</b> 출력이 오르내려요. 임무 카드의 <b>색 칸</b>에 왔을 때 손을 떼면 발사! 낮은 궤도는 지구 사진, 중간 궤도는 GPS, 높은 정지 궤도는 방송·기상 위성이 써요. <b>우주 쓰레기</b>가 지나갈 때는 기다려요.", start(c) {
+    const ORB = [{n: "낮은 궤도", col: "#5cffb0", z: [.14, .36], fact: "낮은 궤도는 지구와 가까워 사진이 또렷해요"}, {n: "중간 궤도", col: "#ffd93d", z: [.42, .64], fact: "GPS 위성 여러 대가 중간 궤도에서 위치를 알려 줘요"}, {n: "정지 궤도", col: "#ff7ad9", z: [.7, .92], fact: "정지 궤도 위성은 지구와 같이 돌아 늘 같은 하늘에 있어요"}];
+    const JOBS = shuffle([{t: "🗺 지도 사진 위성", o: 0}, {t: "🌐 저궤도 인터넷 위성", o: 0}, {t: "🧭 GPS 위치 위성", o: 1}, {t: "🚗 내비게이션 위성", o: 1}, {t: "📺 방송 위성", o: 2}, {t: "🌦 기상 위성", o: 2}, {t: "📞 통신 위성", o: 2}]);
+    let ji = 0, hold = false, pw = 0, dir = 1, rk = null, sats = [], streak = 0, boom = 0; const junk = [0, 1, 2].map(o => ({o, a: Math.random() * 2 - 1, v: (.25 + Math.random() * .2) * (o % 2 ? -1 : 1)}));
+    const fire = () => { if (!hold || rk) return; hold = false; const o = ORB.findIndex(b => pw >= b.z[0] && pw <= b.z[1]); if (o < 0) { streak = 0; c.add(-10); c.toast(pw < ORB[0].z[0] ? "출력 부족! 궤도에 못 올라갔어요" : "색 칸 밖이에요 — 다시!", false); pw = 0; return; } rk = {o, k: 0}; zap(true); };
+    c.ui.innerHTML = `<button type="button" class="mbtn" data-fire>🚀 누르고 있기</button>`; const btn = c.ui.firstChild; btn.style.cssText = "left:auto;right:18px;transform:none"; // 발사대를 가리지 않게 오른쪽 아래로
+    btn.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (!rk) { hold = true; pw = 0; dir = 1; btn.classList.add("on"); } }); c.on(window, "pointerup", () => { btn.classList.remove("on"); fire(); });
+    c.on(window, "keydown", e => { if (e.code === "Space" && !hold && !rk) { hold = true; pw = 0; dir = 1; } }); c.on(window, "keyup", e => { if (e.code === "Space") fire(); });
+    return {update(dt, t) {
+      const g = c.g, w = c.W(), h = c.H(), job = JOBS[ji % JOBS.length], ER = Math.max(w, h) * .55, ex = w / 2, ey = h * .78 + ER, top = h * .78, R3 = [.16, .32, .48].map(k => ER + h * k), sp = .9 + Math.min(streak, 5) * .12;
+      if (hold) { pw += dir * dt * sp; if (pw >= 1) { pw = 1; dir = -1; } if (pw <= 0) { pw = 0; dir = 1; } }
+      scene2(g, "nebula", w, h, .25);
+      // 궤도 3개(지구 둘레의 원호) + 이름
+      R3.forEach((r, i) => { g.strokeStyle = ORB[i].col + (job.o === i ? "ff" : "66"); g.lineWidth = job.o === i ? 5 : 2; g.setLineDash(job.o === i ? [] : [10, 10]); g.beginPath(); g.arc(ex, ey, r, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); g.setLineDash([]); text(g, ORB[i].n, Math.min(w - 60, ex + w * .36), ey - Math.sqrt(Math.max(0, r * r - (w * .36) ** 2)) - 14, 14, ORB[i].col); });
+      const at = (r, a) => [ex + Math.sin(a * .5) * r, ey - Math.cos(a * .5) * r]; // a: -1(왼쪽)~1(오른쪽)
+      sats.forEach(s => { s.a += s.v * dt; if (s.a > 1.2) s.a = -1.2; const [x, y] = at(R3[s.o], s.a); pic(g, "satellite", x, y, h * .06) || text(g, "🛰️", x, y, 26); });
+      junk.forEach(j => { j.a += j.v * dt; if (Math.abs(j.a) > 1.2) j.a = -Math.sign(j.a) * 1.2; const [x, y] = at(R3[j.o], j.a); g.save(); g.translate(x, y); g.rotate(t / 400); pic(g, "asteroid", 0, 0, h * .06) || text(g, "🪨", 0, 0, 26); g.restore(); if (Math.abs(j.a) < .16) { g.strokeStyle = "#ff5b5b"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, h * .045, 0, 7); g.stroke(); } });
+      const eim = img("earth"); if (eim.complete && eim.naturalWidth) g.drawImage(eim, ex - ER, ey - ER, ER * 2, ER * 2); else { g.fillStyle = "#2a6fd6"; g.beginPath(); g.arc(ex, ey, ER, 0, 7); g.fill(); }
+      // 로켓: 발사대에서 곧장 위로. 지나가는 궤도에 쓰레기가 바로 위에 있으면 충돌
+      if (rk) { const targetY = top - (R3[rk.o] - ER), y0 = top, prev = y0 + (targetY - y0) * rk.k; rk.k = Math.min(1, rk.k + dt * 1.5); const y = y0 + (targetY - y0) * rk.k;
+        for (const j of junk) { const jy = top - (R3[j.o] - ER); if (j.o <= rk.o && prev > jy && y <= jy + 1 && Math.abs(j.a) < .16 && !(j.o === rk.o && false)) { boom = .6; rk = null; streak = 0; c.add(-25); c.toast("💥 우주 쓰레기와 충돌! 지나간 뒤에 쏴요", false); sfx("bad"); pw = 0; break; } }
+        if (rk) { g.save(); g.translate(ex, y); g.rotate(-Math.PI / 2); pic(g, "rocket", 0, 0, h * .035) || text(g, "🚀", 0, 0, 30); g.restore();
+          if (rk.k >= 1) { const ok = rk.o === job.o; if (ok) { streak++; sats.push({o: rk.o, a: 0, v: .2 + rk.o * .05}); if (sats.length > 9) sats.shift(); c.add(110 + streak * 15); c.toast(`🛰️ ${ORB[rk.o].n} 안착! ${ORB[rk.o].fact}`, true); sfx("win"); ji++; } else { streak = 0; c.add(-20); c.toast(`❌ ${job.t.slice(2)}은 ${ORB[job.o].n}에 올려야 해요`, false); } rk = null; pw = 0; } } }
+      else { g.save(); g.translate(ex, top - h * .03); g.rotate(-Math.PI / 2); pic(g, "rocket", 0, 0, h * .035); g.restore(); }
+      if (boom > 0) { boom -= dt; g.fillStyle = `rgba(255,160,60,${boom})`; g.beginPath(); g.arc(ex, top - h * .2, 60 * (1 - boom), 0, 7); g.fill(); }
+      // 출력 막대: 궤도 색 칸 3개 + 바늘
+      const gx = Math.max(16, w * .06), gy = h * .2, gh = h * .52, gw = 34; g.fillStyle = "#000c"; roundRect(g, gx - 6, gy - 6, gw + 12, gh + 12, 10); g.fill(); ORB.forEach((b, i) => { g.globalAlpha = job.o === i ? 1 : .35; g.fillStyle = b.col; g.fillRect(gx, gy + gh * (1 - b.z[1]), gw, gh * (b.z[1] - b.z[0])); g.globalAlpha = 1; });
+      const ny = gy + gh * (1 - pw); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(gx + gw + 16, ny - 9); g.lineTo(gx + gw, ny); g.lineTo(gx + gw + 16, ny + 9); g.fill(); g.fillRect(gx, ny - 2, gw, 4); text(g, "출력", gx + gw / 2, gy - 18, 14, "#fff");
+      g.fillStyle = "#0b1230ee"; roundRect(g, w / 2 - Math.min(w * .42, 250), 96, Math.min(w * .84, 500), 46, 14); g.fill(); g.strokeStyle = ORB[job.o].col; g.lineWidth = 3; g.stroke(); text(g, `${job.t} → ${ORB[job.o].n}`, w / 2, 119, 19, ORB[job.o].col, Math.min(w * .8, 480));
+      c.banner?.(rk ? "발사!" : hold ? "색 칸에서 손을 떼요!" : "🚀 버튼을 누르고 있으면 출력이 올라가요");
     }};
   }},
   cross: {name: "길 건너 퀴즈", icon: "🚸", view: "2D", bg: "city", how: "차를 피해 <b>길을 건너</b> 맞은편 <b>정답 건물</b>로 들어가요! <b>◀ ▲ ▼ ▶</b> 버튼(또는 방향키·화면 밀기)으로 한 칸씩 움직여요. 차에 부딪히면 처음으로! 연속으로 맞히면 차가 빨라져요.", start(c) {
@@ -260,7 +293,7 @@ export const G2B = {
       c.send && c.send({side, r, t: now});
       // 참가자: 나 + 친구들(없으면 연습 봇)
       let ps = c.peers ? c.peers().filter(p => p.rp && p.rp.r === r).map(p => ({key: p.uid, name: p.name, ava: p.ava || {}, side: p.rp.side || 0})) : [];
-      if (!c.live) ps = bots.map(b => ({key: b.key, name: b.name, ava: b.ava, side: ph / 1000 > b.at ? b.s : 0}));
+      if (!c.live || ps.length < 2) ps = [...ps, ...bots.slice(0, c.live ? 3 : bots.length).map(b => ({key: b.key, name: b.name, ava: b.ava, side: ph / 1000 > b.at ? b.s : 0}))]; // 연습이거나 친구가 1명뿐이면 봇이 같이 뛴다
       ps.push({key: "me", name: "나", ava: c.ava, side, me: true});
       // 배경 · 물 · 섬
       scene2(g, "oxsea", w, h, 0);
