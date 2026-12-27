@@ -130,15 +130,17 @@ export const G2B = {
       g.strokeStyle = "#8a5a2b"; g.lineWidth = 8; g.beginPath(); g.moveTo(w * .02, cy); g.lineTo(w * .98, cy); g.stroke(); g.strokeStyle = "#c9995a"; g.lineWidth = 2; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]);
       g.fillStyle = "#fff"; g.fillRect(flagX - 3, cy - 44, 6, 60); g.fillStyle = lead < 0 ? "#ffd93d" : TC[lead]; g.beginPath(); g.moveTo(flagX + 3, cy - 44); g.lineTo(flagX + 40, cy - 30); g.lineTo(flagX + 3, cy - 16); g.fill();
       // 팀원들: 줄을 잡고 뒤로 기울어 당긴다(많으면 앞쪽 6명만)
-      team.forEach((arr, k) => { const dir = k ? 1 : -1, show = [...arr].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0)).slice(0, 6), sz = Math.min(h * .16, w * .1);
-        show.forEach((p, i) => { const pw = Math.min(5, p.st), tg = p.f.tug, heave = Math.sin(t / (190 - pw * 22) + i * 1.3), x0 = flagX + dir * (w * .1 + i * sz * .78);
+      team.forEach((arr, k) => { const dir = k ? 1 : -1, show = [...arr].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0)).slice(0, 5), sz = Math.min(h * .17, w * .1);
+        show.forEach((p, i) => { const pw = Math.min(5, p.st), tg = p.f.tug, heave = Math.sin(t / (190 - pw * 22) + i * 1.3), x0 = flagX + dir * (w * .09 + i * sz * 1.02);
           /* 열심히 맞히는 사람: 몸을 뒤로 확 젖히고 영차영차(연속일수록 빠르고 크게) · 틀린 사람: 줄에 끌려 비틀비틀 + 머리 위 별 */
           const x = x0 + (p.z ? -dir * sz * .16 + Math.sin(t / 140 + i) * sz * .08 : dir * (tg * sz * .22 + heave * pw * sz * .012)), lean = p.z ? dir * .12 + Math.sin(t / 110 + i) * .32 : -dir * (.12 + pw * .045 + tg * .3 + heave * (.03 + pw * .015));
           if (tg > .15) { g.fillStyle = `rgba(255,255,255,${tg * .6})`; for (let q = 0; q < 3; q++) { g.beginPath(); g.arc(x - dir * sz * (.25 + q * .16) * (1.2 - tg), cy + sz * .68 - q * 3, sz * (.07 + (1 - tg) * .07), 0, 7); g.fill(); } } /* 발밑 흙먼지 */
-          kid(g, x, cy + sz * .1 + (p.z ? 0 : -tg * sz * .06), sz, p.ava, {tilt: lean});
-          if (p.z) { for (let q = 0; q < 3; q++) text(g, "💫", x + Math.cos(t / 160 + q * 2.1) * sz * .36, cy - sz * .62 + Math.sin(t / 160 + q * 2.1) * sz * .1, sz * .26); }
-          else if (tg > .3) text(g, pw >= 3 ? "🔥" : "💪", x, cy - sz * .72 - (1 - tg) * sz * .3, sz * (.3 + pw * .03)); else if (pw >= 3) text(g, "🔥", x, cy - sz * .7 + heave * 2, sz * .3); if (!p.z && pw >= 2 && heave > .6) text(g, "💦", x + dir * sz * .32, cy - sz * .35, sz * .2); text(g, p.me ? "나" : p.name.slice(0, 4), x, cy + sz * .82, 12, p.me ? "#ffd93d" : "#fff"); });
-        if (arr.length > 6) text(g, `+${arr.length - 6}명`, flagX + dir * (w * .1 + 6 * sz * .78), cy, 16, "#fff");
+          /* 줄을 잡고 뒤로 버티는 옆모습 그림(틀리면 눈이 뱅글뱅글 도는 그림). 주먹이 줄 높이에 오게 놓는다 */
+          const im = img(p.z ? "tugd" + ((p.ava.c || 0) + i) % 2 : "tugk" + ((p.ava.c || 0) + i) % 4), hh = sz * 1.4, rot = p.z ? Math.sin(t / 110 + i) * .2 : dir * (pw * .02 + tg * .2 + heave * (.02 + pw * .012));
+          if (im.complete && im.naturalWidth) { const ww = hh * im.naturalWidth / im.naturalHeight; g.save(); g.translate(x, cy + hh * .7); g.rotate(rot); g.scale(dir < 0 ? 1 : -1, 1); g.drawImage(im, -ww / 2, -hh, ww, hh); g.restore(); } else kid(g, x, cy + sz * .1, sz, p.ava, {tilt: lean});
+          if (p.z) { for (let q = 0; q < 3; q++) text(g, "💫", x + Math.cos(t / 160 + q * 2.1) * sz * .36, cy - sz * .5 + Math.sin(t / 160 + q * 2.1) * sz * .1, sz * .26); }
+          else if (tg > .3) text(g, pw >= 3 ? "🔥" : "💪", x, cy - sz * .72 - (1 - tg) * sz * .3, sz * (.3 + pw * .03)); else if (pw >= 3) text(g, "🔥", x, cy - sz * .7 + heave * 2, sz * .3); if (!p.z && pw >= 2 && heave > .6) text(g, "💦", x + dir * sz * .32, cy - sz * .35, sz * .2); text(g, p.me ? "▲ 나" : p.name.slice(0, 4), x, cy + sz * 1.12, p.me ? 15 : 12, p.me ? "#ffd93d" : "#fff"); });
+        if (arr.length > 5) text(g, `+${arr.length - 5}명`, flagX + dir * (w * .09 + 5 * sz * 1.02), cy - 20, 16, "#fff");
         const bx = k ? w - 150 : 10; g.fillStyle = "#000b"; roundRect(g, bx, 54, 140, 40, 12); g.fill(); g.strokeStyle = TC[k]; g.lineWidth = k === myT ? 4 : 1.5; g.stroke(); text(g, `${TN[k]} ${sum[k]}`, bx + 70, 74, 15, "#fff", 130); });
       // 문제 + 답 버튼 3개
       const py = h * .64; g.fillStyle = "#0b1230ee"; roundRect(g, w * .04, py, w * .92, h * .32, 18); g.fill(); g.strokeStyle = TC[myT]; g.lineWidth = 3; g.stroke(); text(g, `우리 팀: ${TN[myT]} · ❓ ${q.q}`, w / 2, py + h * .055, Math.min(22, w / 28), "#fff", w * .86);
@@ -261,19 +263,34 @@ export const G2B = {
   }},
 
   // 🧺 바구니 받기: 떨어지는 것 중 미션에 맞는 것만
-  catch: {name: "미션 바구니 받기", icon: "🧺", view: "2D", bg: "run", how: "바구니를 <b>좌우로 끌어서</b> 미션에 맞는 것만 받아요. 틀린 걸 받으면 점수가 깎여요!", start(c) {
+  catch: {name: "미션 바구니 받기", icon: "🧺", view: "2D", bg: "run", how: "풍선을 타고 물건이 내려와요! <b>좌우로 끌어서</b> 미션에 맞는 것만 바구니로 받아요. <b>5연속</b>이면 🌈 <b>피버 타임</b>(정답만 우수수, 점수 2배)! ⭐는 보너스, ⛈️ 먹구름은 피해요. 틀린 걸 받으면 헤롱헤롱 💫", start(c) {
     const ms = shuffle([{q: "🛳️ 해상 수송만!", f: v => v.c === "해상", pool: VEH}, {q: "📶 무선만!", f: v => v.c === "무선", pool: COMM}, {q: "🚗 육상 수송만!", f: v => v.c === "육상", pool: VEH}, {q: "📥 수신 장치만!", f: v => v.c === "수신", pool: FLOW}, {q: "✈️ 항공 수송만!", f: v => v.c === "항공", pool: VEH}, {q: "🔌 유선만!", f: v => v.c === "유선", pool: COMM}].filter(m => allowed(m.pool)));
-    let el = 0, bx = .5, items = [], sp = 0, lastM = null;
+    let el = 0, bx = .5, px = .5, items = [], sp = 0, lastM = null, combo = 0, bounce = 0, dizzy = 0, face = 1, fever = 0, shake = 0, wind = 0; const parts = [], BAL = ["#ff6b8a", "#4dabff", "#ffd43b", "#63e6be", "#c77dff"];
     c.on(window, "pointermove", e => { if (e.buttons || e.pointerType === "touch") bx = e.clientX / c.W(); }); c.on(window, "pointerdown", e => { bx = e.clientX / c.W(); });
     c.on(window, "keydown", e => { if (e.key === "ArrowLeft") bx -= .08; if (e.key === "ArrowRight") bx += .08; });
-    return {update(dt) {
-      el += dt; const g = c.g, w = c.W(), h = c.H(), M = ms[Math.floor(el / 15) % ms.length]; if (M !== lastM) { lastM = M; items = []; c.banner?.(M.q); } // 미션이 바뀌면 떨어지던 것은 치운다
-      sp -= dt; if (sp <= 0) { sp = .7; const good = Math.random() < .5, it = pick(M.pool.filter(v => M.f(v) === good)); items.push({x: .08 + Math.random() * .84, y: -.05, it, good}); }
-      for (const o of items) o.y += dt * .28;
-      items = items.filter(o => { if (o.y > .86 && o.y < .95 && Math.abs(o.x - bx) < .1) { c.add(o.good ? 40 : -25); c.toast(o.good ? "+40" : `✖ ${o.it.n}`, o.good); return false; } return o.y < 1.05; });
-      scene2(g, "run", w, h);
-      for (const o of items) { text(g, o.it.e, o.x * w, o.y * h, 40); text(g, o.it.n, o.x * w, o.y * h + 28, 14, "#123"); }
-      if (!pic(g, "basket", bx * w, h * .9, 96)) text(g, "🧺", bx * w, h * .9, 64);
+    const burst = (x, y, good) => { for (let i = 0; i < (good ? 12 : 6); i++) parts.push({x, y, vx: (Math.random() - .5) * 320, vy: -80 - Math.random() * 260, t: .7, e: good ? pick(["⭐", "✨", "💛"]) : "💢"}); };
+    return {update(dt, t) {
+      el += dt; const g = c.g, w = c.W(), h = c.H(), M = ms[Math.floor(el / 15) % ms.length], gy = h * .86; if (M !== lastM) { lastM = M; items = []; c.banner?.(M.q); } /* 미션이 바뀌면 떨어지던 것은 치운다 */
+      bx = Math.max(.06, Math.min(.94, bx)); const pv = px; px += (bx - px) * Math.min(1, dt * 12); if (Math.abs(px - pv) > .0008) face = px > pv ? 1 : -1; bounce = Math.max(0, bounce - dt * 4); dizzy = Math.max(0, dizzy - dt); fever = Math.max(0, fever - dt); shake = Math.max(0, shake - dt * 3); wind = Math.sin(el * .5) * .05 * Math.min(1, el / 40); /* 시간이 갈수록 바람이 세져 풍선이 옆으로 밀린다 */
+      const ks = Math.min(h * .2, w * .16), by = gy - ks * 1.32; /* by: 머리 위 바구니 높이 */
+      // 풍선에 매달려 내려오는 물건들(좌우로 살랑살랑). 가끔 ⭐ 보너스
+      sp -= dt; if (sp <= 0) { const fast = 1 + Math.min(.8, el / 90); sp = (fever ? .32 : .75) / fast; const r = Math.random(), star = !fever && r < .08, bomb = !fever && r > .9, good = fever || Math.random() < .5, it = star ? {e: "⭐", n: "보너스!"} : bomb ? {e: "⛈️", n: "먹구름 — 피해요!"} : pick(M.pool.filter(v => M.f(v) === good)); items.push({x: .1 + Math.random() * .8, y: -.12, it, good: !bomb && (star || good), star, bomb, ph: Math.random() * 7, v: (.2 + Math.random() * .1) * fast * (bomb ? 1.5 : 1), col: bomb ? "#495057" : pick(BAL)}); } /* 피버(5연속) 동안은 정답만 우수수 */
+      const R = Math.min(w, h) * .062;
+      items = items.filter(o => { o.y += dt * o.v; o.x = Math.max(.05, Math.min(.95, o.x + wind * dt)); const ox = o.x + Math.sin(el * 1.6 + o.ph) * .025;
+        if (Math.abs(o.y * h - by) < R * 1.3 && Math.abs(ox - px) * w < R + ks * .3) { if (o.good) { combo++; const pt = (o.star ? 100 : 40 + Math.min(combo, 5) * 4) * (fever ? 2 : 1); c.add(pt); bounce = 1; if (combo === 5 && !fever) { fever = 7; c.toast("🌈 피버 타임! 정답만 쏟아져요 ×2", true); zap(true); } else c.toast(o.star ? `⭐ 보너스 +${pt}` : combo > 1 ? `+${pt} · ${combo}연속!` : `+${pt}`, true); }
+          else { combo = 0; fever = 0; dizzy = 1; shake = 1; c.add(o.bomb ? -40 : -25); c.toast(o.bomb ? "⛈️ 번개 맞았다!" : `✖ ${o.it.n}`, false); } burst(ox * w, by, o.good); return false; }
+        if (o.y * h > gy) { if (o.good && !o.star && !fever) combo = 0; if (!o.bomb) parts.push({x: ox * w, y: gy, vx: 0, vy: -60, t: .5, e: "💨"}); return false; } return true; });
+      // 배경: 동화 풍경 + 풀밭
+      g.save(); if (shake) g.translate((Math.random() - .5) * shake * 14, (Math.random() - .5) * shake * 10); scene2(g, "pano-fairy", w, h, .08); if (fever) { g.fillStyle = `hsla(${t / 6 % 360},90%,60%,.16)`; g.fillRect(0, 0, w, h); } g.fillStyle = "#6cc35a"; g.fillRect(0, gy, w, h - gy); g.fillStyle = "#58a84a"; g.fillRect(0, gy, w, 6); for (let i = 0; i < 14; i++) text(g, i % 3 ? "🌼" : "🌷", (i * 83 % 100) / 100 * w, gy + 14 + (i * 37 % (h - gy - 20)), 16);
+      for (const o of items) { const x = (o.x + Math.sin(el * 1.6 + o.ph) * .025) * w, y = o.y * h, sway = Math.sin(el * 1.6 + o.ph) * .12;
+        g.save(); g.translate(x, y); g.rotate(sway); g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -R); g.lineTo(0, -R * 2.1); g.stroke(); g.fillStyle = o.star ? "#ffd43b" : o.col; g.beginPath(); g.ellipse(0, -R * 2.9, R * .72, R * .88, 0, 0, 7); g.fill(); g.fillStyle = "#fff8"; g.beginPath(); g.ellipse(-R * .25, -R * 3.2, R * .16, R * .26, -.5, 0, 7); g.fill();
+        g.fillStyle = "#0003"; g.beginPath(); g.arc(3, 5, R, 0, 7); g.fill(); g.fillStyle = o.star ? "#fff3bf" : "#fff"; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.strokeStyle = o.star ? "#f59f00" : o.col; g.lineWidth = 4; g.stroke(); text(g, o.it.e, 0, 2, R * 1.15); g.restore();
+        const tw = Math.max(R * 2, g.measureText(o.it.n).width * 1.15 + 16); g.fillStyle = "#0b1230dd"; roundRect(g, x - tw / 2, y + R + 4, tw, 24, 12); g.fill(); text(g, o.it.n, x, y + R + 16, 14, "#fff", tw - 8); }
+      // 바구니를 든 아이: 받으면 폴짝, 틀리면 비틀비틀
+      const kx = px * w, jump = Math.sin(bounce * Math.PI) * ks * .18; g.fillStyle = "#0003"; g.beginPath(); g.ellipse(kx, gy + 4, ks * .42, ks * .1, 0, 0, 7); g.fill();
+      kid(g, kx, gy - ks * .55 - jump, ks, c.ava, {tilt: dizzy ? Math.sin(t / 70) * .25 : (bx - px) * 2.2}); if (!pic(g, "basket", kx + face * ks * .04, by - jump + bounce * 5, ks * .6)) text(g, "🧺", kx, gy - ks * 1.1 - jump, ks * .5);
+      if (dizzy) for (let q = 0; q < 3; q++) text(g, "💫", kx + Math.cos(t / 150 + q * 2.1) * ks * .4, gy - ks * 1.5 + Math.sin(t / 150 + q * 2.1) * 6, ks * .22); if (fever) text(g, `🌈 피버 ×2 · ${Math.ceil(fever)}초`, kx, gy + 24, 18, "#fff"); else if (combo >= 2) text(g, `🔥 ${combo}연속 (5연속이면 피버!)`, kx, gy + 24, 15, "#fff");
+      for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; g.globalAlpha = Math.max(0, p.t / .7); text(g, p.e, p.x, p.y, 20); } g.globalAlpha = 1; for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1); g.restore();
     }};
   }},
 };
