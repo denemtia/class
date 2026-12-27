@@ -3,6 +3,7 @@ import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, FLOW} from "./qs.js";
 import {sky, tree, building, cloud, cone, cockpit, backdrop, overlay} from "./models.js";
 import {COLORS, sfx} from "./core.js";
 import {asset} from "./assets.js";
+import * as S from "./scenery.js";
 
 // 글자 판(스프라이트)
 export function label(T, txt, {bg = "#ffffffee", fg = "#111", w = 3, h = .9, font = 64} = {}) {
@@ -76,27 +77,16 @@ export const G3D = {
 
   // 🏎️ 스피드 카트: 노을 진 네온 도시 고속도로. 연속으로 맞출수록 점점 빨라진다
   kart: {name: "스피드 카트 레이스", icon: "🏎️", view: "3D", bg: "kart", how: "<b>◀ ▶</b>로 차선을 바꿔 위에 나온 탈것이 다니는 곳의 <b>관문</b>으로 통과해요. <b>연속으로 맞출수록 🔥 점점 빨라지고</b> 점수도 커져요! 틀리면 속도가 처음으로 돌아가요.", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, "#241a6b", "#ff8a5c", [45, 170]);
+    const {T, scene, camera} = c; sky(T, scene, "#ff9a55", "#e39a6c", [50, 180]);
     const basic = (col, o) => new T.MeshBasicMaterial({color: col, ...o}), lam = col => new T.MeshLambertMaterial({color: col, flatShading: true}), bx = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
-    const flat = (w, l, m, y) => { const p = new T.Mesh(new T.PlaneGeometry(w, l), m); p.rotation.x = -Math.PI / 2; p.position.y = y; scene.add(p); return p; };
-    const follow = [flat(400, 400, lam(0x2a2350), -.02), flat(9.6, 400, lam(0x23252e), 0)];
-    for (const s of [-1, 1]) { const neon = bx(.18, .06, 400, basic(s < 0 ? 0xff3df0 : 0x2ee6ff)); neon.position.set(s * 4.7, .04, 0); const rail = bx(.15, .5, 400, lam(0xc9ced8)); rail.position.set(s * 5.3, .45, 0); scene.add(neon, rail); follow.push(neon, rail); }
-    const sun = new T.Mesh(new T.CircleGeometry(26, 40), basic(0xffd36b, {fog: false})); sun.position.set(0, 14, -168); scene.add(sun);
-    const stripes = []; for (let i = 0; i < 40; i++) for (const x of [-1.2, 1.2]) { const m = flat(.16, 2.4, basic(0xffffff), .01); m.position.set(x, .01, -i * 10); stripes.push(m); }
-    // 길가: 불 켜진 빌딩 · 가로등 · 전광판 · 네온 아치
-    const deco = [], put = (m, x, z) => { m.position.set(x, 0, z); scene.add(m); deco.push(m); };
-    for (let i = 0; i < 24; i++) put(building(T, 8 + Math.random() * 22, new T.Color().setHSL(.62 + Math.random() * .2, .45, .32).getHex()), (i % 2 ? -1 : 1) * (9 + Math.random() * 12), -i * 16);
-    const glowM = basic(0xfff2a8), poleM = lam(0x555b6e);
-    for (let i = 0; i < 14; i++) { const s = i % 2 ? -1 : 1, g = new T.Group(), pole = bx(.14, 5, .14, poleM), arm = bx(1.6, .1, .1, poleM), bulb = new T.Mesh(new T.SphereGeometry(.28, 8, 6), glowM); pole.position.y = 2.5; arm.position.set(-s * .8, 5, 0); bulb.position.set(-s * 1.5, 4.9, 0); g.add(pole, arm, bulb); put(g, s * 5.9, -i * 28 - 6); }
+    // 배경은 그림: 노을 도시 지평선 + 5차선 아스팔트 + 길가 소품. 양옆 차선에는 다른 경주차가 달린다
+    const pano = S.panorama(T, scene, "pano-sunset", {horizon: .25}), flo = S.floor(T, scene, "#3b5234"), rd = S.road(T, scene, {width: 15, lanes: 5}), side = [S.roadside(T, scene, [["barrier", 1.1, 1.85]], {step: 7, count: 40, edge: 9.2}), S.roadside(T, scene, [["palm", 9, .67, 2], ["lamp-flag", 6, .38], ["tree", 6.5, .99, 4], ["lamp-red", 6, .38], ["planter", 1.3, 1.62, .6]], {step: 11, count: 28, edge: 11})]
+    const deco = [], put = (m, x, z) => { m.position.set(x, 0, z); scene.add(m); deco.push(m); }, poleM = lam(0x555b6e);
     [["🚀", "SPEED UP", "#ff3df0"], ["📡", "5G 통신", "#2ee6ff"], ["⚡", "전기차 충전", "#5cffb0"], ["🛰️", "GPS 안내", "#ffd93d"], ["🚄", "KTX 300", "#ff8a5c"], ["🎉", "기술 파티", "#b46bff"]].forEach(([e, tx, col], i) => {
       const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#0b0d2a"; g.fillRect(0, 0, 256, 128); g.strokeStyle = col; g.lineWidth = 8; g.strokeRect(6, 6, 244, 116); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "54px sans-serif"; g.fillText(e, 128, 44); g.fillStyle = col; g.font = "bold 34px sans-serif"; g.fillText(tx, 128, 96, 230);
-      const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; const s = i % 2 ? -1 : 1, grp = new T.Group(), board = bx(6, 3, .2, basic(0xffffff, {map: tex})), post = bx(.3, 5, .3, poleM); board.position.y = 6.5; post.position.y = 2.5; grp.add(board, post); grp.rotation.y = s * -.35; put(grp, s * 9, -i * 65 - 30); });
-    for (let i = 0; i < 3; i++) { const a = new T.Mesh(new T.TorusGeometry(6.4, .22, 6, 24, Math.PI), basic([0xff3df0, 0x2ee6ff, 0xffd93d][i])); put(a, 0, -i * 130 - 70); }
+      const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; const s = i % 2 ? -1 : 1, grp = new T.Group(), board = bx(6, 3, .2, basic(0xffffff, {map: tex})), post = bx(.3, 5, .3, poleM); board.position.y = 6.5; post.position.y = 2.5; grp.add(board, post); grp.rotation.y = s * -.35; put(grp, s * 12, -i * 65 - 30); });
     const lines = []; for (let i = 0; i < 20; i++) { const m = bx(.04, .04, 5, basic(0xffffff, {transparent: true, opacity: 0})); m.position.set((Math.random() < .5 ? -1 : 1) * (2.5 + Math.random() * 5), .6 + Math.random() * 4, -Math.random() * 60); scene.add(m); lines.push(m); }
-    // 길가 건물·숲·관람석(Kenney 모델)과 옆길을 달리는 차들 — 추월하면서 속도감이 난다
-    ["city/building-small-a", "city/building-small-b", "city/building-small-c", "city/building-small-d", "city/building-garage", "racing/decoration-forest", "racing/decoration-tents", "city/grass-trees-tall"].forEach((n, i) => { for (let k = 0; k < 3; k++) { const s = (i + k) % 2 ? -1 : 1; put(asset(T, n, {size: n.includes("building") ? 9 : 8, rotY: s * -Math.PI / 2}), s * (11.5 + (k % 2) * 3), -(i * 3 + k) * 16 - 8); } });
-    const traffic = ["racing/vehicle-truck-red", "racing/vehicle-truck-yellow", "racing/vehicle-truck-green", "racing/vehicle-truck-purple", "racing/vehicle-motorcycle", "racing/vehicle-truck-red"].map((n, i) => { const m = asset(T, n, {size: n.includes("motor") ? 2 : 3.4, rotY: Math.PI}); m.position.set((i % 2 ? -1 : 1) * 7.2, 0, -30 - i * 28); scene.add(m); return m; });
-    for (const s of [-1, 1]) { const side = flat(2.6, 400, lam(0x2c2f3a), .0); side.position.x = s * 7.2; follow.push(side); }
+    const traffic = [0, 1, 2, 3, 4, 5].map(i => { const m = S.racecar(T, i); m.position.set((i % 2 ? -1 : 1) * 6, 0, -30 - i * 28); scene.add(m); return m; });
     let z = 0, lane = 1, lx = 0, sp = 15, streak = 0, best = 0, boost = 0, spin = 0, gate = null, gave = 0;
     const want = () => 15 + Math.min(streak, 8) * 2.7;
     const mk = () => { const v = pick(VEH), cats = shuffle([v.c, ...shuffle(VCAT.filter(x => x !== v.c)).slice(0, 2)]), gz = z - Math.max(60, want() * 3.3), grp = new T.Group();
@@ -118,8 +108,7 @@ export const G3D = {
       camera.position.set(lx + (Math.random() - .5) * fast * .03, 1.9 + Math.sin(t / 90) * .03 + (Math.random() - .5) * fast * .03, z + 1.2); camera.rotation.set(-.2, 0, (lanes3[lane] - lx) * -.05 + (spin ? Math.sin(t / 40) * .2 : 0)); camera.fov = 70 + fast * 22; camera.updateProjectionMatrix();
       wheel.style.transform = `translateX(-50%) rotate(${(lanes3[lane] - lx) * -28 + (spin ? Math.sin(t / 30) * 60 : 0)}deg)`;
       traffic.forEach(m => { m.position.z -= 9 * dt; if (m.position.z > z + 8) m.position.z = z - 150 - Math.random() * 40; });
-      stripes.forEach(s => { if (s.position.z > z + 5) s.position.z -= 400; }); deco.forEach(d => { if (d.position.z > z + 10) d.position.z -= 390; });
-      follow.forEach(m => m.position.z = z - 190); sun.position.z = z - 168;
+      pano.follow(lx, z); flo.follow(z); rd.follow(z); side.forEach(s => s.follow(z)); deco.forEach(d => { if (d.position.z > z + 10) d.position.z -= 390; });
       lines.forEach(m => { m.material.opacity = fast * .7; m.position.z += sp * dt * .6; if (m.position.z > z + 2) m.position.z = z - 40 - Math.random() * 30; });
       uiT -= dt; if (uiT <= 0) { uiT = .15; kmh.textContent = Math.round(sp * 7); combo.textContent = streak > 1 ? `🔥 ${streak}연속` : ""; kmh.parentNode.classList.toggle("hot", streak >= 3); }
       if (gate && z < gate.z) { const ok = lane === gate.ans; if (ok) { streak++; best = Math.max(best, streak); boost = 1.2; c.add(80 + streak * 20); c.toast(streak > 1 ? `🔥 ${streak}연속! 속도 UP` : `🚀 부스터! ${gate.v.n} = ${gate.v.c}`, true); } else { streak = 0; spin = 1; c.toast(`💫 ${gate.v.n}은(는) ${gate.v.c} — 속도 초기화`, false); }
@@ -128,35 +117,39 @@ export const G3D = {
   }},
 
   // 🛸 1인칭 드론 링: 네 개의 링 중 정답 링으로 비행
-  drone: {name: "레이싱 드론 게이트", icon: "🛸", view: "3D", bg: "run", how: "레이싱 드론을 조종해요! <b>⬆⬇⬅➡</b>(또는 화면을 끌어서)로 움직여 질문의 <b>정답이 적힌 게이트</b>를 통과해요. <b>연속으로 맞출수록 점점 빨라져요!</b>", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, "#3fa8ff", "#d6f0ff", [30, 130]);
-    const gnd = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({color: 0x63bf52})); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -9; scene.add(gnd);
-    const strip = new T.Mesh(new T.PlaneGeometry(9, 400), new T.MeshLambertMaterial({color: 0x3b3f4a})); strip.rotation.x = -Math.PI / 2; strip.position.y = -8.98; scene.add(strip);
-    const land = []; ["racing/decoration-forest", "city/building-small-a", "racing/decoration-tents", "city/grass-trees-tall", "city/building-small-c", "racing/decoration-forest", "city/building-garage", "city/grass-trees"].forEach((n, i) => { for (let k = 0; k < 2; k++) { const sd = (i + k) % 2 ? -1 : 1, m = asset(T, n, {size: 10, rotY: sd * -Math.PI / 2}); m.position.set(sd * (9 + k * 12 + Math.random() * 4), -9, -(i * 2 + k) * 11); scene.add(m); land.push(m); } });
-    for (let i = 0; i < 12; i++) for (const sd of [-1, 1]) { const pole = new T.Mesh(new T.BoxGeometry(.18, 9, .18), new T.MeshLambertMaterial({color: 0xffffff})), flag = new T.Mesh(new T.BoxGeometry(.05, .9, 1.6), new T.MeshBasicMaterial({color: i % 2 ? 0xff3df0 : 0x2ee6ff})), g = new T.Group(); pole.position.y = -4.5; flag.position.set(0, -.6, .8); g.add(pole, flag); g.position.set(sd * 5.2, 0, -i * 15); scene.add(g); land.push(g); }
-    const mts = []; for (let i = 0; i < 7; i++) { const mt = new T.Mesh(new T.ConeGeometry(22 + Math.random() * 14, 30 + Math.random() * 22, 6), new T.MeshLambertMaterial({color: 0x8fb3d6, flatShading: true})); mt.position.set(-110 + i * 37, -9, -125); scene.add(mt); mts.push(mt); }
-    let streak = 0, spd = 10;
-    const clouds = []; for (let i = 0; i < 40; i++) { const m = cloud(T, .8 + Math.random() * 1.6); m.position.set((Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 14), (Math.random() - .5) * 20, -Math.random() * 100); scene.add(m); clouds.push(m); }
-    const P = [[-2, 1.5], [2, 1.5], [-2, -1.5], [2, -1.5]]; let z = 0, px = 0, py = 0, tx = 0, ty = 0, rings = null;
-    const mk = () => { const q = pick(MCQ), grp = new T.Group(), rz = z - Math.max(36, spd * 3.4);
-      const list = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)), pick(["모름", "글쎄", "패스"])]).slice(0, 4);
-      list.forEach((o, j) => { const r = new T.Mesh(new T.TorusGeometry(1.3, .16, 8, 28), new T.MeshBasicMaterial({color: [0xff5b8a, 0x5b8dff, 0xffb23d, 0x6bdc5a][j]})); r.position.set(P[j][0], P[j][1], 0);
-        const l = label(T, o, {w: 2.4, h: .8, font: 72}); l.position.set(P[j][0], P[j][1], .05); grp.add(r, l); });
-      grp.position.z = rz; scene.add(grp); rings = {z: rz, ans: list.indexOf(q.opts[0]), grp, q}; c.banner(`❓ ${q.q}`); };
-    steerUI(c, [["U", "⬆"], ["L", "⬅"], ["R", "➡"], ["D", "⬇"]]); c.ui.insertAdjacentHTML("afterbegin", `<img class="cockpit" src="img/cockpit-drone.webp" alt=""><div class="osd"><span>● REC</span><span id="osd-a">ALT 20m</span><span id="osd-s">64 km/h</span><span id="osd-c"></span><span>🔋 87%</span></div><div class="osdx">┼</div>`); const osdA = c.ui.querySelector("#osd-a"), osdS = c.ui.querySelector("#osd-s"), osdC = c.ui.querySelector("#osd-c"); let osdT = 0;
-    const mv = k => { if (k === "U") ty = 1.5; if (k === "D") ty = -1.5; if (k === "L") tx = -2; if (k === "R") tx = 2; };
-    c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); mv(b.dataset.k); });
-    c.on(window, "keydown", e => mv({ArrowUp: "U", ArrowDown: "D", ArrowLeft: "L", ArrowRight: "R"}[e.key]));
-    c.on(window, "pointermove", e => { if (e.buttons && !e.target.closest("button")) { tx = (e.clientX / c.W() - .5) * 5; ty = -(e.clientY / c.H() - .5) * 4; } });
+  drone: {name: "레이싱 드론 게이트", icon: "🛸", view: "3D", bg: "run", how: "레이싱 드론으로 하늘을 <b>자유롭게</b> 날아요! <b>화면을 누른 채 끌면</b>(또는 방향키) 그쪽으로 날아가요. 하늘에 흩어진 게이트 중 <b>정답 게이트</b>를 찾아 통과하고, 가는 길의 <b>🔋 배터리</b>도 모아요. 연속으로 맞출수록 빨라져요!", start(c) {
+    const {T, scene, camera} = c; sky(T, scene, "#3f8fe0", "#cfe6f5", [60, 230]);
+    // 배경은 그림: 구름 낀 하늘 지평선 + 아래로 흐르는 들판 + 사이사이 뭉게구름
+    const pano = S.panorama(T, scene, "pano-sky", {horizon: .3, y: -26, sky: "#3f8fe0"}), land = S.fields(T, scene, -26);
+    const clouds = []; for (let i = 0; i < 26; i++) { const m = S.puff(T, 6 + Math.random() * 10); m.position.set((Math.random() - .5) * 90, -12 + Math.random() * 30, -Math.random() * 200); scene.add(m); clouds.push(m); }
+    const BX = Math.min(11, 2 + 7 * c.W() / c.H()), Y0 = -5, Y1 = 8, COL = [0xff5b8a, 0x5b8dff, 0xffb23d]; let streak = 0, spd = 10, z = 0, px = 0, py = 1, vx = 0, vy = 0, sx = 0, sy = 0, gates = null, cells = [], got = 0;
+    const keys = {}; let drag = null;
+    c.ui.innerHTML = `<img class="cockpit" src="img/cockpit-drone.webp" alt=""><div class="osd"><span>● REC</span><span id="osd-a">ALT 20m</span><span id="osd-s">64 km/h</span><span id="osd-c"></span><span id="osd-b">🔋 0</span></div><div class="osdx">┼</div><div class="stick"><i></i></div>`;
+    const osdA = c.ui.querySelector("#osd-a"), osdS = c.ui.querySelector("#osd-s"), osdC = c.ui.querySelector("#osd-c"), osdB = c.ui.querySelector("#osd-b"), stick = c.ui.querySelector(".stick"), knob = stick.firstChild; let osdT = 0;
+    // 조종: 누른 곳이 조종간 중심, 끈 방향·거리만큼 그쪽으로 난다(손을 떼면 서서히 멈춤)
+    c.on(window, "pointerdown", e => { drag = {x: e.clientX, y: e.clientY}; stick.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; knob.style.transform = ""; });
+    c.on(window, "pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, m = Math.max(1, Math.hypot(dx, dy) / 70); sx = dx / 70 / m; sy = -dy / 70 / m; knob.style.transform = `translate(${sx * 34}px,${-sy * 34}px)`; });
+    const up = () => { drag = null; sx = sy = 0; stick.style.display = "none"; }; c.on(window, "pointerup", up); c.on(window, "pointercancel", up);
+    c.on(window, "keydown", e => keys[e.key] = 1); c.on(window, "keyup", e => keys[e.key] = 0);
+    const mk = () => { const q = pick(MCQ), grp = new T.Group(), gz = z - Math.max(48, spd * 4), list = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]), pos = []; let sep = 7;
+      while (pos.length < list.length) { sep *= .97; const p = [(Math.random() * 2 - 1) * (BX - 2.5), Y0 + 1.5 + Math.random() * (Y1 - Y0 - 3)]; if (pos.every(o => Math.hypot(o[0] - p[0], o[1] - p[1]) > sep)) pos.push(p); }
+      list.forEach((o, j) => { const r = new T.Mesh(new T.TorusGeometry(2.2, .2, 8, 30), new T.MeshBasicMaterial({color: COL[j]})), halo = S.glow(T, "#" + new T.Color(COL[j]).getHexString(), 8); halo.material.opacity = .35; r.position.set(pos[j][0], pos[j][1], 0); halo.position.copy(r.position);
+        const l = label(T, o, {w: 3.9, h: 1.3, font: 76}); l.position.set(pos[j][0], pos[j][1], .05); grp.add(halo, r, l); });
+      grp.position.z = gz; scene.add(grp); gates = {z: gz, ans: list.indexOf(q.opts[0]), grp, q, pos}; c.banner(`❓ ${q.q}`);
+      // 게이트까지 가는 길에 배터리를 흩어 놓는다
+      for (let i = 1; i <= 3; i++) { const b = S.glow(T, "#5cffb0", 1.6), t = label(T, "🔋", {w: .8, h: .8, bg: "#00000000", font: 200}); b.add(t); t.scale.setScalar(.6); b.position.set((Math.random() * 2 - 1) * (BX - 2), Y0 + 1 + Math.random() * (Y1 - Y0 - 2), z + (gz - z) * i / 4); scene.add(b); cells.push(b); } };
     mk();
     return {update(dt, t) {
-      spd += (10 + Math.min(streak, 6) * 2 - spd) * Math.min(1, dt * 2); z -= spd * dt; px += (tx - px) * Math.min(1, dt * 5); py += (ty - py) * Math.min(1, dt * 5);
-      camera.position.set(px, py, z); camera.rotation.set(-.1 - (ty - py) * .1, 0, -(tx - px) * .22); camera.fov = 72 + (spd - 10) * 1.5; camera.updateProjectionMatrix();
-      gnd.position.z = strip.position.z = z - 150; land.forEach(m => { if (m.position.z > z + 8) m.position.z -= 180; }); mts.forEach(m => m.position.z = z - 125);
-      osdT -= dt; if (osdT <= 0) { osdT = .2; osdA.textContent = `ALT ${Math.round(18 + py * 3)}m`; osdS.textContent = `${Math.round(spd * 6.4)} km/h`; osdC.textContent = streak > 1 ? `🔥 ${streak}연속` : ""; }
-      clouds.forEach(m => { if (m.position.z > z + 5) m.position.z -= 100; });
-      if (rings && z < rings.z) { const j = P.findIndex(([x, y]) => Math.hypot(px - x, py - y) < 1.4), ok = j === rings.ans;
-        streak = ok ? streak + 1 : 0; c.add(ok ? 100 + streak * 20 : 0); c.toast(ok ? (streak > 1 ? `🔥 ${streak}연속! 가속` : "✨ 정답 게이트 통과!") : `❌ 정답: ${rings.q.opts[0]}`, ok); scene.remove(rings.grp); rings = null; setTimeout(mk, 300); }
+      spd += (10 + Math.min(streak, 6) * 2 - spd) * Math.min(1, dt * 2); z -= spd * dt;
+      const ix = sx + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), iy = sy + (keys.ArrowUp || keys.w ? 1 : 0) - (keys.ArrowDown || keys.s ? 1 : 0), k = Math.min(1, dt * (ix || iy ? 3.2 : 1.6));
+      vx += (ix * 11 - vx) * k; vy += (iy * 9 - vy) * k; px += vx * dt; py += vy * dt;
+      if (Math.abs(px) > BX) { px = Math.sign(px) * BX; vx = 0; } if (py < Y0) { py = Y0; vy = 0; } if (py > Y1) { py = Y1; vy = 0; }
+      camera.position.set(px, py, z); camera.rotation.set(-.06 + vy * .022, -vx * .012, -vx * .045); camera.fov = 74 + (spd - 10) * 1.5; camera.updateProjectionMatrix();
+      pano.follow(px, z); land.follow(z); clouds.forEach(m => { if (m.position.z > z + 4) { m.position.z -= 200; m.position.x = px + (Math.random() - .5) * 90; } });
+      osdT -= dt; if (osdT <= 0) { osdT = .2; osdA.textContent = `ALT ${Math.round(26 + py * 3)}m`; osdS.textContent = `${Math.round(spd * 6.4)} km/h`; osdC.textContent = streak > 1 ? `🔥 ${streak}연속` : ""; osdB.textContent = `🔋 ${got}`; }
+      cells = cells.filter(b => { b.material.rotation += dt * 2; if (Math.abs(b.position.z - z) < 1.2 && Math.hypot(b.position.x - px, b.position.y - py) < 1.7) { got++; c.add(15); sfx("take"); scene.remove(b); return false; } if (b.position.z > z + 2) { scene.remove(b); return false; } return true; });
+      if (gates && z < gates.z) { const j = gates.pos.findIndex(([x, y]) => Math.hypot(px - x, py - y) < 2.4), ok = j === gates.ans;
+        streak = ok ? streak + 1 : 0; c.add(ok ? 100 + streak * 20 : 0); c.toast(ok ? (streak > 1 ? `🔥 ${streak}연속! 가속` : "✨ 정답 게이트 통과!") : j < 0 ? `💨 게이트를 놓쳤어요! 정답: ${gates.q.opts[0]}` : `❌ 정답: ${gates.q.opts[0]}`, ok); scene.remove(gates.grp); gates = null; setTimeout(mk, 300); }
     }};
   }},
 

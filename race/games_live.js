@@ -3,9 +3,8 @@ import {label} from "./games3d.js";
 import {COLORS} from "./core.js";
 import {pick, shuffle, VEH, COMM, FLOW, DATA} from "./qs.js";
 import * as M from "./models.js";
-import {asset} from "./assets.js";
-const TRUCKS = ["racing/vehicle-truck-red", "racing/vehicle-truck-yellow", "racing/vehicle-truck-green", "racing/vehicle-truck-purple", "racing/vehicle-motorcycle"];
-const ride = (T, i, col) => { const fb = M.car(T, col); fb.rotation.y = Math.PI; const n = TRUCKS[i % TRUCKS.length]; return asset(T, n, {size: n.includes("motor") ? 2.2 : 3.4, rotY: Math.PI, fallback: fb}); };
+import * as S from "./scenery.js";
+const ride = (T, i) => S.racecar(T, i);
 
 const MISSIONS = [
   {q: "🚗 육상 수송", pool: VEH, ok: v => v.c === "육상", t: v => `${v.e} ${v.n}`},
@@ -25,18 +24,13 @@ export const GLIVE = {
   liverace: {name: "실시간 레이싱", icon: "🏁", view: "3D", bg: "kart", live: true,
     how: "친구들과 <b>한 도로</b>에서 동시에 달려요! <b>◀ ▶</b>(또는 화면 왼쪽·오른쪽 탭)으로 차선을 바꿔 <b>미션에 맞는 아이템</b>을 먹으면 🚀 부스터, 틀린 걸 먹으면 🐢 느려져요. 가장 멀리 간 사람이 1등!",
     start(c) {
-      const {T, scene, camera} = c; M.sky(T, scene, "#ffb36b", "#ffe8c8", [30, 150]); M.ground(T, scene, 0x5bbf4f);
-      const road = new T.Mesh(new T.PlaneGeometry(9, 400), new T.MeshLambertMaterial({color: 0x3b3f4a})); road.rotation.x = -Math.PI / 2; road.position.y = .01; scene.add(road);
-      const lines = []; for (let i = 0; i < 50; i++) for (const x of [-1.3, 1.3]) { const m = new T.Mesh(new T.PlaneGeometry(.12, 2), new T.MeshBasicMaterial({color: 0xffffff})); m.rotation.x = -Math.PI / 2; m.position.set(x, .02, -i * 5); scene.add(m); lines.push(m); }
-      const curbs = []; for (let i = 0; i < 60; i++) for (const x of [-4.7, 4.7]) { const m = new T.Mesh(new T.BoxGeometry(.4, .15, 2), new T.MeshLambertMaterial({color: i % 2 ? 0xff3b3b : 0xffffff})); m.position.set(x, .07, -i * 2); scene.add(m); curbs.push(m); }
-      const deco = []; for (let i = 0; i < 40; i++) { const side = i % 2 ? -1 : 1, m = i % 5 === 0 ? asset(T, ["city/building-small-a", "city/building-small-b", "city/building-small-c", "city/building-small-d", "racing/decoration-tents"][(i / 5) % 5], {size: 8, rotY: side * -Math.PI / 2}) : i % 3 ? M.tree(T, 1 + Math.random()) : M.building(T, 6 + Math.random() * 14, new T.Color().setHSL(.6 + Math.random() * .25, .35, .55).getHex()); m.position.set(side * (i % 5 === 0 ? 9.5 : 12 + Math.random() * 8), 0, -i * 6); scene.add(m); deco.push(m); }
-      // 꾸미기: 결승 아치 · 관람석 천막 · 전광판 · 속도선 · 부스터 불꽃
-      for (let i = 0; i < 2; i++) { const arch = asset(T, "racing/track-finish", {size: 13}); arch.position.set(0, 0, -60 - i * 120); scene.add(arch); deco.push(arch); }
-      for (let i = 0; i < 6; i++) { const s = i % 2 ? -1 : 1, tent = asset(T, "racing/decoration-tents", {size: 9, rotY: s * -Math.PI / 2}); tent.position.set(s * 10, 0, -20 - i * 40); scene.add(tent); deco.push(tent); }
+      const {T, scene, camera} = c; M.sky(T, scene, "#ff9a55", "#e39a6c", [45, 175]);
+      // 배경은 그림: 노을 도시 지평선 + 아스팔트 길 + 길가 소품(야자수·가로등·방호벽)
+      const pano = S.panorama(T, scene, "pano-sunset", {horizon: .25}), flo = S.floor(T, scene, "#3b5234"), rd = S.road(T, scene), side = [S.roadside(T, scene, [["barrier", 1.1, 1.85]], {step: 7, count: 40, edge: 6.5}), S.roadside(T, scene, [["palm", 9, .67, 2], ["lamp-flag", 6, .38], ["tree", 6.5, .99, 4], ["lamp-red", 6, .38], ["planter", 1.3, 1.62, .6]], {step: 11, count: 28, edge: 8.2})], deco = [];
       [["🏁", "기술 파티 GP", "#ffd93d"], ["🚀", "BOOST!", "#ff3df0"], ["📡", "정보 통신", "#2ee6ff"], ["🚗", "수송 기술", "#5cffb0"]].forEach(([e, tx, col], i) => { const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#0b0d2a"; g.fillRect(0, 0, 256, 128); g.strokeStyle = col; g.lineWidth = 8; g.strokeRect(6, 6, 244, 116); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "54px sans-serif"; g.fillText(e, 128, 44); g.fillStyle = col; g.font = "bold 34px sans-serif"; g.fillText(tx, 128, 96, 230);
         const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; const s = i % 2 ? -1 : 1, grp = new T.Group(), board = new T.Mesh(new T.BoxGeometry(6, 3, .2), new T.MeshBasicMaterial({map: tex})), post = new T.Mesh(new T.BoxGeometry(.3, 5, .3), new T.MeshLambertMaterial({color: 0x555b6e})); board.position.y = 6.5; post.position.y = 2.5; grp.add(board, post); grp.rotation.y = s * -.4; grp.position.set(s * 8, 0, -45 - i * 60); scene.add(grp); deco.push(grp); });
       const slines = []; for (let i = 0; i < 16; i++) { const m = new T.Mesh(new T.BoxGeometry(.05, .05, 5), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0})); m.position.set((Math.random() < .5 ? -1 : 1) * (3 + Math.random() * 5), .6 + Math.random() * 4, -Math.random() * 50); scene.add(m); slines.push(m); }
-      const fire = new T.Mesh(new T.ConeGeometry(.45, 2.2, 8), new T.MeshBasicMaterial({color: 0xffa31a})); fire.rotation.x = Math.PI / 2; fire.position.set(0, .7, 2.6); fire.visible = false;
+      const fire = S.glow(T, "#ff7a1a", 1.8); fire.position.set(0, .45, .25); fire.visible = false;
       const myCol = COLORS[c.ava?.c || 0], me = ride(T, c.ava?.c || 0, new T.Color(myCol).getHex()); scene.add(me); me.add(fire);
       const meTag = label(T, "나", {w: 1.2, h: .5, bg: "#ffd93dee", font: 60}); meTag.position.y = 2.1; me.add(meTag);
       let d = 0, lane = 1, lx = 0, sp = BASE, boostT = 0, slowT = 0, el = 0, mi = 0, gave = 0, nextRow = 40, rows = [];
@@ -61,10 +55,10 @@ export const GLIVE = {
         el += dt; if (Math.floor(el / 12) !== Math.floor((el - dt) / 12)) newMission();
         boostT = Math.max(0, boostT - dt); slowT = Math.max(0, slowT - dt); const want = boostT ? BOOST : slowT ? SLOW : BASE; sp += (want - sp) * Math.min(1, dt * 3);
         d += sp * dt; lx += (LX[lane] - lx) * Math.min(1, dt * 10);
-        me.position.set(lx, 0, -d); me.rotation.z = slowT ? Math.sin(t / 60) * .15 : 0; fire.visible = boostT > 0; fire.scale.setScalar(.8 + Math.random() * .5);
+        me.position.set(lx, 0, -d); me.spr.material.rotation = slowT ? Math.sin(t / 60) * .15 : 0; fire.visible = boostT > 0; fire.scale.setScalar(1.5 + Math.random() * .8);
         slines.forEach(m => { m.material.opacity = boostT ? .7 : 0; m.position.z += sp * dt * .5; if (m.position.z > -d + 6) m.position.z = -d - 20 - Math.random() * 40; });
         camera.position.set(lx * .6, 4.2, -d + 8); camera.lookAt(lx * .3, 1, -d - 6); camera.fov = 70 + (sp - BASE) * .6; camera.updateProjectionMatrix();
-        road.position.z = -d - 150; lines.forEach(o => { if (o.position.z > -d + 8) o.position.z -= 250; }); curbs.forEach(o => { if (o.position.z > -d + 8) o.position.z -= 120; }); deco.forEach(o => { if (o.position.z > -d + 12) o.position.z -= 240; });
+        pano.follow(lx, -d); flo.follow(-d); rd.follow(-d); side.forEach(s => s.follow(-d)); deco.forEach(o => { if (o.position.z > -d + 12) o.position.z -= 240; });
         while (nextRow < d + 120) { row(nextRow); nextRow += 32 + Math.random() * 12; }
         rows = rows.filter(r => { if (!r.done && d > r.z - .6) { r.done = true; const it = r.items[lane]; if (it) { if (it.ok) { boostT = 2; slowT = 0; c.add(60); c.toast("🚀 부스터!", true); } else { slowT = 1.6; boostT = 0; c.add(-15); c.toast(`🐢 앗! ${mission().q}가 아니야`, false); } it.box.visible = false; } }
           r.items.forEach(it => it.box.rotation.y += dt * 2); if (d > r.z + 1.5) { scene.remove(r.grp); return false; } return true; });

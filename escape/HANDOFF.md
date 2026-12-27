@@ -2,6 +2,13 @@
 
 새 기록은 맨 위에 추가한다. 형식: 날짜 · 누가 · 브랜치/PR · 한 일 · 확인한 것/못 한 것 · 상대에게 요청.
 
+## 2026-12-27 · 레이싱·드론 실사풍 배경 (PR real-scenery)
+- `race/scenery.js` 새로 만듦: 그림 지평선(`panorama`), 아스팔트 길(`road`), 바닥(`floor`), 길가 소품 그림(`roadside`·`prop`), 뒤에서 본 경주차(`racecar`), 구름·빛(`puff`·`glow`), 항공 사진 땅(`fields`). 소품 하나가 사각형 한 장이라 패드에서 가볍다.
+- 실시간 레이싱·스피드 카트·자율 주행: 로우폴리 건물/나무/트럭을 걷어내고 노을 도시(또는 낮 하늘) 지평선 + 야자수·가로등·방호벽 + 실사 경주차 그림으로 바꿈. 카트는 5차선(양옆 차선에 다른 차).
+- 레이싱 드론: 4칸 고정 → 자유 비행. 누른 채 끌기(가상 조종간) 또는 방향키, 관성 있음. 게이트 3개가 하늘에 흩어져 나오고 놓치면 "게이트를 놓쳤어요". 가는 길에 🔋 배터리(+15).
+- 새 그림: `img/pano-sunset, pano-sky, aerial, palm, lamp-red, lamp-flag, planter, barrier, tree, rcar0~5` (ElevenLabs).
+- 확인: `tests/run.mjs` PARTY PASS(로컬), `one.mjs`로 liverace·kart·drone(가로·세로)·auto 화면 확인.
+
 ## 요청 (아직 처리되지 않은 것)
 - 없음. (화면 개선 요청은 Codex가 PR #2~#4로 처리, 도전 모드 테스트 반영 요청은 Claude가 처리했다.)
 
