@@ -49,49 +49,60 @@ export const G3B = {
   }},
 
   // 🌊 심해 잠수정: 해저 동굴을 지나며 공기·물 탱크(부력)로 오르내려 정답 통로로
-  sub: {name: "심해 동굴 잠수정", icon: "🌊", view: "3D", bg: "sea", how: "잠수정을 타고 <b>해저 동굴</b>을 지나가요. <b>▲ 상승(공기 넣기)</b> · <b>▼ 하강(물 넣기)</b>로 위·가운데·아래 통로 높이를 골라 <b>정답이 적힌 통로</b>로 들어가요. 잠수함은 부력을 조절해 오르내려요!", start(c) {
-    const {T, scene, camera} = c; M.sky(T, scene, "#0f6fa3", "#03203a", [8, 62]); scene.add(camera);
-    const lamp = new T.PointLight(0xbfefff, 60, 38, 1.6); lamp.position.set(0, .5, 1); camera.add(lamp); // 잠수정 조명
-    const rockM = new T.MeshLambertMaterial({color: 0x66708a, flatShading: true, side: T.DoubleSide}), darkM = new T.MeshLambertMaterial({color: 0x475066, flatShading: true});
+  sub: {name: "심해 동굴 잠수정", icon: "🌊", view: "3D", bg: "sea", how: "잠수정으로 <b>해저 동굴</b>을 탐험해요! <b>화면을 누른 채 끌면</b>(또는 방향키) 그쪽으로 움직여요. 바위벽에 뚫린 굴 중 <b>정답이 적힌 굴</b>로 들어가요. 틀린 굴에서는 <b>심술쟁이 괴물</b>이 튀어나와요! 잠수함은 탱크에 공기를 넣으면 뜨고, 물을 넣으면 가라앉아요.", start(c) {
+    const {T, scene, camera} = c; M.sky(T, scene, "#0f6fa3", "#04263f", [14, 95]); scene.add(camera);
+    const lamp = new T.PointLight(0xdff6ff, 90, 46, 1.5); lamp.position.set(0, .5, 1); camera.add(lamp); // 잠수정 조명
+    // 바위는 사진 무늬를 입힌다(굴 벽·입구·정답 벽 모두)
+    const rockT = (rx, ry) => { const t = S.tex(T, "rockwall").clone(); t.wrapS = t.wrapT = T.MirroredRepeatWrapping; t.repeat.set(rx, ry); return t; };
+    const rockM = new T.MeshLambertMaterial({map: rockT(4, 2), side: T.DoubleSide}), darkM = new T.MeshLambertMaterial({map: rockT(2, 2), color: 0xb0b8c8});
     const rough = (geo, k) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + (Math.random() - .5) * k, p.getY(i) + (Math.random() - .5) * k, p.getZ(i) + (Math.random() - .5) * k * .4); geo.computeVertexNormals(); return geo; };
-    // 동굴: 울퉁불퉁한 굴 + 종유석 + 빛나는 수정. 3개를 돌려 쓴다
+    // 동굴: 울퉁불퉁한 굴 + 종유석. 3개를 돌려 쓴다
     const CAVE = 36, GAP = 30, PERIOD = CAVE + GAP, caves = [];
-    for (let k = 0; k < 3; k++) { const g = new T.Group(), tube = new T.Mesh(rough(new T.CylinderGeometry(9.5, 9.5, CAVE, 12, 8, true), 3.2), rockM); tube.rotation.x = Math.PI / 2; g.add(tube);
-      for (const zz of [-CAVE / 2, CAVE / 2]) { const rim = new T.Mesh(rough(new T.TorusGeometry(11.5, 3.2, 5, 12), 2.4), darkM); rim.position.z = zz; g.add(rim); } // 동굴 입구 바위
-      for (let i = 0; i < 16; i++) { const up = i % 2, h = 1.5 + Math.random() * 3.5, s = new T.Mesh(new T.ConeGeometry(.5 + Math.random() * .6, h, 5), darkM); s.position.set((Math.random() - .5) * 13, up ? 7.6 - h / 2 : -7.6 + h / 2, (Math.random() - .5) * CAVE); if (up) s.rotation.z = Math.PI; g.add(s); }
-      for (let i = 0; i < 7; i++) { const col = [0x2ee6ff, 0xff3df0, 0x5cffb0][i % 3], cr = new T.Mesh(new T.OctahedronGeometry(.35 + Math.random() * .4), new T.MeshBasicMaterial({color: col})); const a = Math.random() * Math.PI * 2; cr.position.set(Math.cos(a) * 7.2, Math.sin(a) * 6.4, (Math.random() - .5) * CAVE); cr.scale.y = 2; g.add(cr); }
+    for (let k = 0; k < 3; k++) { const g = new T.Group(), tube = new T.Mesh(rough(new T.CylinderGeometry(10.5, 10.5, CAVE, 14, 8, true), 2.6), rockM); tube.rotation.x = Math.PI / 2; g.add(tube);
+      for (const zz of [-CAVE / 2, CAVE / 2]) { const rim = new T.Mesh(rough(new T.TorusGeometry(12.5, 3.2, 6, 14), 2.2), darkM); rim.position.z = zz; g.add(rim); }
+      for (let i = 0; i < 14; i++) { const up = i % 2, h = 1.5 + Math.random() * 3, s = new T.Mesh(new T.ConeGeometry(.5 + Math.random() * .6, h, 6), darkM); s.position.set((Math.random() - .5) * 15, up ? 8.4 - h / 2 : -8.4 + h / 2, (Math.random() - .5) * CAVE); if (up) s.rotation.z = Math.PI; g.add(s); }
+      for (let i = 0; i < 6; i++) { const cr = S.glow(T, ["#2ee6ff", "#ff3df0", "#5cffb0"][i % 3], 1.6), a = Math.random() * Math.PI * 2; cr.position.set(Math.cos(a) * 8, Math.sin(a) * 7, (Math.random() - .5) * CAVE); g.add(cr); } // 빛나는 수정
       g.position.z = -(k * PERIOD + 46); scene.add(g); caves.push(g); }
-    // 열린 바다 구간: 모래 바닥 · 해초 · 바위 · 물고기 떼 · 햇살
-    const floor = M.ground(T, scene, 0x8a7a55); floor.position.y = -8;
-    const deco = []; for (let i = 0; i < 26; i++) { const m = i % 3 ? M.seaweed(T) : i % 2 ? M.rock(T) : new T.Group().add(S.prop(T, "chest", 1.1, 1.14)); m.position.set((Math.random() - .5) * 26, -8, -i * 5); m.scale.multiplyScalar(1.6); scene.add(m); deco.push(m); }
+    // 열린 바다 구간: 모래 바닥 · 해초 · 바위 · 보물 · 물고기 떼 · 햇살
+    const floor = S.floor(T, scene, "#8a7a55", 300); floor.mesh.position.y = -8.6;
+    const deco = []; for (let i = 0; i < 26; i++) { const m = i % 3 ? M.seaweed(T) : i % 2 ? M.rock(T) : new T.Group().add(S.prop(T, "chest", 1.1, 1.14)); m.position.set((Math.random() - .5) * 28, -8.6, -i * 5); m.scale.multiplyScalar(1.8); scene.add(m); deco.push(m); }
     const rays = []; for (let i = 0; i < 6; i++) { const r = new T.Mesh(new T.ConeGeometry(2.2, 30, 8, 1, true), new T.MeshBasicMaterial({color: 0x9fe8ff, transparent: true, opacity: .07, side: T.DoubleSide, depthWrite: false})); r.position.set((Math.random() - .5) * 24, 9, -i * 22); r.rotation.z = .25; scene.add(r); rays.push(r); }
     const fishes = []; for (let i = 0; i < 12; i++) { const f = i % 4 === 3 ? new T.Group().add(S.prop(T, "jelly", 1.6, .87)) : M.fish(T); f.face ||= () => {}; f.position.set((Math.random() - .5) * 14, (Math.random() - .5) * 9, -Math.random() * 60); f.userData.v = 1 + Math.random() * 2; f.rotation.y = Math.random() < .5 ? 0 : Math.PI; f.face(f.rotation.y); scene.add(f); fishes.push(f); }
-    const snowN = 260, snowP = new Float32Array(snowN * 3); for (let i = 0; i < snowN; i++) { snowP[i * 3] = (Math.random() - .5) * 22; snowP[i * 3 + 1] = (Math.random() - .5) * 14; snowP[i * 3 + 2] = -Math.random() * 50; }
+    const snowN = 260, snowP = new Float32Array(snowN * 3); for (let i = 0; i < snowN; i++) { snowP[i * 3] = (Math.random() - .5) * 26; snowP[i * 3 + 1] = (Math.random() - .5) * 16; snowP[i * 3 + 2] = -Math.random() * 50; }
     const snow = new T.Points(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(snowP, 3)), new T.PointsMaterial({color: 0xd8f6ff, size: .09, transparent: true, opacity: .7})); scene.add(snow);
-    // 정답 벽: 바위 벽에 통로 3개(위·가운데·아래), 통로마다 불빛 고리와 답
-    const Y = [3.2, 0, -3.2]; let z = 0, y = 0, vy = 0, wall = null, hurt = 0, uiT = 0;
-    const mk = () => { const q = pick(MCQ), opts = shuffle([q.opts[0], q.opts[1], q.opts[2] || "모름"]), wz = z - 42, grp = new T.Group();
-      [[6.6, 4], [1.6, .9], [-1.6, .9], [-6.6, 4]].forEach(([yy, h]) => { const slab = new T.Mesh(rough(new T.BoxGeometry(24, h, 1.6, 10, 2, 1), .5), darkM); slab.position.y = yy; grp.add(slab); });
-      for (const x of [-9.5, 9.5]) { const side = new T.Mesh(rough(new T.BoxGeometry(6, 16, 1.8, 2, 6, 1), .8), darkM); side.position.x = x; grp.add(side); }
-      opts.forEach((o, j) => { const col = [0x2ee6ff, 0xffd93d, 0xff7ad9][j], ring = new T.Mesh(new T.TorusGeometry(1.25, .09, 6, 24), new T.MeshBasicMaterial({color: col})); ring.scale.set(3, 1, 1); ring.position.set(0, Y[j], .9); grp.add(ring);
-        const s = label(T, o, {w: 6.4, h: 1.7, bg: "#021626e6", fg: "#" + col.toString(16).padStart(6, "0"), font: 64}); s.position.set(0, Y[j], 1.2); grp.add(s); });
-      grp.position.z = wz; scene.add(grp); wall = {z: wz, ans: opts.indexOf(q.opts[0]), grp, q}; c.banner(`❓ ${q.q}`); };
-    c.ui.innerHTML = `<img class="cockpit" src="img/cockpit-sub.webp" alt=""><div class="depth">수심 <b id="dp">200</b> m</div><div class="pad3 side"><button type="button" data-k="up">▲<small>상승·공기</small></button><button type="button" data-k="down">▼<small>하강·물</small></button></div>`;
-    let lv = 1; const go = k => { const n = lv + (k === "up" ? -1 : 1); if (n < 0) return c.toast("더 올라갈 수 없어요", false); if (n > 2) return c.toast("더 내려갈 수 없어요 (바닥)", false); lv = n; c.toast(k === "up" ? "💨 공기를 넣어 상승" : "💧 물을 넣어 하강", true); };
-    c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); go(b.dataset.k); });
-    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) go(e.clientY < c.H() / 2 ? "up" : "down"); });
-    c.on(window, "keydown", e => { if (e.key === "ArrowUp") go("up"); if (e.key === "ArrowDown") go("down"); });
-    const dp = c.ui.querySelector("#dp"); mk();
+    // 정답 벽: 바위벽에 굴 3개가 여기저기 뚫려 있다. 굴마다 불빛 테두리와 답
+    const BX = Math.min(6.5, 1.5 + 4 * c.W() / c.H()), BY = 4.6, HOLE = 2.3, COL = ["#2ee6ff", "#ffd93d", "#ff7ad9"];
+    let z = 0, px = 0, py = 0, vx = 0, vy = 0, sx = 0, sy = 0, wall = null, hurt = 0, uiT = 0, streak = 0, mon = null, drag = null; const keys = {};
+    const mk = () => { const q = pick(MCQ), opts = shuffle([q.opts[0], q.opts[1], q.opts[2] || "모름"]), wz = z - 46, grp = new T.Group(), pos = []; let sep = 6;
+      while (pos.length < 3) { sep *= .97; const p = [(Math.random() * 2 - 1) * (BX - 1.2), (Math.random() * 2 - 1) * (BY - 1.6)]; if (pos.every(o => Math.hypot(o[0] - p[0], o[1] - p[1]) > sep)) pos.push(p); }
+      const face = new T.Mesh(rough(new T.PlaneGeometry(34, 24, 12, 8), .9), darkM); grp.add(face);
+      opts.forEach((o, j) => { const [hx, hy] = pos[j], hole = new T.Mesh(new T.CircleGeometry(HOLE, 20), new T.MeshBasicMaterial({color: 0x01060c})); hole.scale.y = .85; hole.position.set(hx, hy, .5);
+        const rim = S.glow(T, COL[j], HOLE * 3.4); rim.material.opacity = .95; rim.position.set(hx, hy, .45);
+        const s = label(T, o, {w: 4.6, h: 1.4, bg: "#021626", fg: COL[j], font: 76}); s.position.set(hx, hy, .9); grp.add(rim, hole, s); });
+      grp.position.z = wz; scene.add(grp); wall = {z: wz, ans: opts.indexOf(q.opts[0]), grp, q, pos}; c.banner(`❓ ${q.q}`); };
+    c.ui.innerHTML = `<img class="cockpit" src="img/cockpit-sub.webp" alt=""><div class="depth">수심 <b id="dp">200</b> m · <span id="tank">⚖️ 중립 부력</span></div><div class="stick"><i></i></div>`;
+    const dp = c.ui.querySelector("#dp"), tank = c.ui.querySelector("#tank"), stick = c.ui.querySelector(".stick"), knob = stick.firstChild;
+    // 조종: 누른 곳이 조종간 중심, 끈 방향으로 움직인다
+    c.on(window, "pointerdown", e => { drag = {x: e.clientX, y: e.clientY}; stick.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; knob.style.transform = ""; });
+    c.on(window, "pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, m = Math.max(1, Math.hypot(dx, dy) / 70); sx = dx / 70 / m; sy = -dy / 70 / m; knob.style.transform = `translate(${sx * 34}px,${-sy * 34}px)`; });
+    const up = () => { drag = null; sx = sy = 0; stick.style.display = "none"; }; c.on(window, "pointerup", up); c.on(window, "pointercancel", up);
+    c.on(window, "keydown", e => keys[e.key] = 1); c.on(window, "keyup", e => keys[e.key] = 0); mk();
     return {update(dt, t) {
-      hurt = Math.max(0, hurt - dt); z -= (hurt ? 3 : 7) * dt; vy = (Y[lv] - y) * 3; y += vy * dt;
-      camera.position.set(Math.sin(t / 1300) * .25 + (hurt ? Math.sin(t / 25) * .12 : 0), y + Math.sin(t / 700) * .08, z); camera.rotation.set(vy * .035, 0, Math.sin(t / 1700) * .015);
-      caves.forEach(g => { if (g.position.z - CAVE / 2 > z + 4) g.position.z -= PERIOD * 3; }); floor.position.z = z - 100;
+      hurt = Math.max(0, hurt - dt); const spd = hurt ? 2.5 : 7 + Math.min(streak, 5) * .8; z -= spd * dt;
+      const ix = sx + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), iy = sy + (keys.ArrowUp || keys.w ? 1 : 0) - (keys.ArrowDown || keys.s ? 1 : 0), k = Math.min(1, dt * (ix || iy ? 3 : 1.5));
+      vx += (ix * 8 - vx) * k; vy += (iy * 6.5 - vy) * k; px = Math.max(-BX, Math.min(BX, px + vx * dt)); py = Math.max(-BY, Math.min(BY, py + vy * dt));
+      camera.position.set(px + (hurt ? Math.sin(t / 25) * .15 : 0), py + Math.sin(t / 700) * .08, z); camera.rotation.set(vy * .03, -vx * .02, -vx * .03);
+      caves.forEach(g => { if (g.position.z - CAVE / 2 > z + 4) g.position.z -= PERIOD * 3; }); floor.follow(z + 60);
       deco.forEach(o => { if (o.position.z > z + 3) o.position.z -= 130; }); rays.forEach(o => { if (o.position.z > z + 3) o.position.z -= 132; });
       fishes.forEach(f => { f.position.x += (f.rotation.y ? -1 : 1) * f.userData.v * dt; if (Math.abs(f.position.x) > 9) { f.rotation.y = f.rotation.y ? 0 : Math.PI; f.face(f.rotation.y); } if (f.position.z > z + 2) f.position.z -= 60; });
-      snow.position.z = z - ((t / 1000 * 2) % 6); snow.position.y = Math.sin(t / 2000) * .5;
-      uiT -= dt; if (uiT <= 0) { uiT = .2; dp.textContent = Math.round(200 - y * 12); }
-      if (wall && z < wall.z + 1) { const j = lv, ok = j === wall.ans; if (ok) { c.add(120); c.toast("🌊 정답 통로 통과!", true); } else { hurt = 1; c.toast(`쿵! 정답은 「${wall.q.opts[0]}」`, false); }
-        const g0 = wall.grp; setTimeout(() => scene.remove(g0), 900); wall = null; setTimeout(mk, 500); }
+      snow.position.set(px, py + Math.sin(t / 2000) * .5, z - ((t / 1000 * 2) % 6));
+      uiT -= dt; if (uiT <= 0) { uiT = .2; dp.textContent = Math.round(200 - py * 12); tank.textContent = vy > .8 ? "💨 공기 넣기(상승)" : vy < -.8 ? "💧 물 넣기(하강)" : "⚖️ 중립 부력"; }
+      // 괴물: 틀린 굴에서 튀어나와 화면 앞까지 달려든다
+      if (mon) { mon.t += dt; const k = Math.min(1, mon.t / .45); mon.s.position.set(mon.x + (px - mon.x) * k, mon.y + (py - mon.y) * k, z - 9 + k * 5.5); mon.s.scale.set(mon.a * (1 + k * 4.5), 1 + k * 4.5, 1); mon.s.material.rotation = Math.sin(t / 40) * .06; if (mon.t > 1.2) { scene.remove(mon.s); mon = null; } }
+      if (wall && z < wall.z + 1.5) { const j = wall.pos.findIndex(([x, y]) => Math.hypot(px - x, (py - y) / .85) < HOLE + .5), ok = j === wall.ans;
+        if (ok) { streak++; c.add(120 + streak * 15); c.toast(streak > 1 ? `🌊 ${streak}연속 정답 굴!` : "🌊 정답 굴 통과!", true); }
+        else { streak = 0; hurt = 1.3; sfx("bad"); if (j >= 0) { const i = Math.floor(Math.random() * 3), a = [.85, .59, 1][i], s = S.prop(T, "monster" + i, 1, a); s.center.set(.5, .5); s.material.fog = false; s.position.set(wall.pos[j][0], wall.pos[j][1], z - 9); scene.add(s); mon = {s, a, t: 0, x: wall.pos[j][0], y: wall.pos[j][1]}; c.toast(`👾 괴물 굴이다! 정답은 「${wall.q.opts[0]}」`, false); } else c.toast(`쿵! 바위벽 — 정답은 「${wall.q.opts[0]}」`, false); }
+        const g0 = wall.grp; setTimeout(() => scene.remove(g0), ok ? 0 : 300); wall = null; setTimeout(mk, 700); }
     }};
   }},
 

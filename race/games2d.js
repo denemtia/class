@@ -1,7 +1,7 @@
 // 기술 파티 2D 미니게임. 각 게임: {name, icon, view, how, start(ctx)} → {update(dt, t), stop()}
 // ctx: g(2D 캔버스), W(), H(), ui(위에 겹치는 div), add(점수), toast(글, 좋음?), on(대상, 이벤트, 함수), ava
-import {avatar, roundRect, COLORS} from "./core.js";
-import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, HIST, MORSE} from "./qs.js";
+import {avatar, roundRect, COLORS, sfx} from "./core.js";
+import {pick, shuffle, VEH, VCAT, COMM, DATA, FLOW, MCQ, HIST, MORSE} from "./qs.js";
 
 const IMG = {}; export const img = n => IMG[n] ||= (() => { const i = new Image(); i.src = `img/${n}.webp`; return i; })();
 // 그림을 가운데(cx, cy) 기준 높이 h로 그린다. 아직 안 불러왔으면 false
@@ -29,30 +29,39 @@ const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font 
 const SHIP_DECK = .62; // 배 그림에서 갑판 높이(위에서부터 비율)
 export const G2D = {
   // 📦 분류 컨베이어: 카드가 내려오면 왼쪽/오른쪽 상자로 밀기
-  conveyor: {name: "분류 컨베이어", icon: "📦", view: "2D", bg: "key", how: "카드가 내려와요! 화면 <b>왼쪽·오른쪽 상자를 탭</b>하거나 그쪽으로 <b>밀어서</b> 분류해요. <b>연속으로 맞출수록 벨트가 빨라지고</b> 점수도 커져요. 15초마다 분류 기준이 바뀌어요.", start(c) {
+  conveyor: {name: "분류 컨베이어", icon: "📦", view: "2D", bg: "key", how: "카드가 벨트를 타고 내려와요! 벨트 아래 <b>왼쪽·오른쪽 상자를 탭</b>(또는 그쪽으로 밀기)해서 분류해요. <b>많이 맞출수록 벨트가 1개 → 2개 → 3개로 늘어나고</b>, 벨트마다 분류 기준이 달라요. 연속으로 맞추면 더 빨라져요!", start(c) {
+    const veh = (a, b) => ({l: a, r: b, pool: VEH.filter(v => v.c === a || v.c === b).map(v => ({t: `${v.e} ${v.n}`, c: v.c}))});
     const sets = shuffle([
       {l: "자료", r: "정보", pool: DATA.map(d => ({t: d.t, c: d.c}))},
       {l: "유선", r: "무선", pool: COMM.map(d => ({t: `${d.e} ${d.n}`, c: d.c}))},
-      {l: "육상", r: "해상", pool: VEH.filter(v => v.c === "육상" || v.c === "해상").map(v => ({t: `${v.e} ${v.n}`, c: v.c}))},
-      {l: "항공", r: "우주", pool: VEH.filter(v => v.c === "항공" || v.c === "우주").map(v => ({t: `${v.e} ${v.n}`, c: v.c}))},
+      {l: "송신", r: "수신", pool: FLOW.filter(d => d.c !== "전송").map(d => ({t: `${d.e} ${d.n}`, c: d.c}))},
+      veh("육상", "해상"), veh("항공", "우주"), veh("육상", "항공"), veh("해상", "우주"),
     ]);
-    let el = 0, card = null, fly = [], speed = 1, streak = 0;
-    let si = 0; const set = () => sets[Math.floor(el / 15) % sets.length];
-    const send = dir => { if (!card) return; const S = set(), ok = (dir < 0 ? S.l : S.r) === card.c; streak = ok ? streak + 1 : 0; c.add(ok ? 40 + streak * 10 : -20); c.toast(ok ? (streak > 1 ? `🔥 ${streak}연속! 더 빠르게` : "딱 맞아!") : `${card.t} → ${card.c}`, ok); fly.push({...card, dir, k: 0, ok}); card = null; speed = ok ? Math.min(3.4, 1 + streak * .2) : 1; }; // 연속으로 맞출수록 벨트가 빨라진다
+    // 벨트: 맞힌 개수에 따라 1 → 2 → 3개. 벨트마다 기준(set)이 다르고 15초마다 다음 기준으로 넘어간다
+    const NEED = [0, 4, 10], belts = []; let el = 0, right = 0, streak = 0, speed = 1, fly = [], rot = -1;
+    const setOf = i => sets[(i + Math.max(0, rot)) % sets.length];
+    const send = (i, dir) => { const b = belts[i]; if (!b || !b.card) return; const S = setOf(i), card = b.card, ok = (dir < 0 ? S.l : S.r) === card.c; streak = ok ? streak + 1 : 0; if (ok) right++; c.add(ok ? 40 + streak * 10 + (belts.length - 1) * 15 : -20);
+      c.toast(ok ? (streak > 1 ? `🔥 ${streak}연속!` : "딱 맞아!") : `${card.t} → ${card.c}`, ok); fly.push({...card, i, dir, k: 0, ok}); b.card = null; b.wait = .25; speed = ok ? Math.min(3, 1 + streak * .15) : 1; };
     let sx0 = null; c.on(window, "pointerdown", e => { sx0 = e.clientX; });
-    c.on(window, "pointerup", e => { if (sx0 == null) return; const d = e.clientX - sx0; send(Math.abs(d) > 40 ? Math.sign(d) : e.clientX < c.W() / 2 ? -1 : 1); sx0 = null; });
-    c.on(window, "keydown", e => { if (e.key === "ArrowLeft") send(-1); if (e.key === "ArrowRight") send(1); });
+    c.on(window, "pointerup", e => { if (sx0 == null) return; const cw = c.W() / belts.length, i = Math.min(belts.length - 1, Math.floor(sx0 / cw)), d = e.clientX - sx0; send(i, Math.abs(d) > 40 ? Math.sign(d) : sx0 - i * cw < cw / 2 ? -1 : 1); sx0 = null; });
+    const lowest = () => belts.reduce((m, b, i) => b.card && (m < 0 || b.card.y > belts[m].card.y) ? i : m, -1); // 키보드는 가장 아래까지 온 카드를 보낸다
+    c.on(window, "keydown", e => { if (e.key === "ArrowLeft") send(lowest(), -1); if (e.key === "ArrowRight") send(lowest(), 1); });
     return {update(dt) {
-      el += dt; const g = c.g, w = c.W(), h = c.H(), S = set();
-      if (sets.indexOf(S) !== si) { si = sets.indexOf(S); card = null; c.toast(`기준이 바뀌었어요: ${S.l} / ${S.r}`, true); } // 기준이 바뀌면 내려오던 카드는 치운다
-      if (!card) card = {...pick(S.pool), y: -60};
-      card.y += dt * h * .22 * speed; if (card.y > h * .72) { c.add(-20); c.toast("놓쳤다!", false); card = null; streak = 0; speed = 1; }
-      scene2(g, "factory", w, h, .1);
-      for (let i = 0; i < 12; i++) { g.fillStyle = "#ffffff22"; g.fillRect(w * .3, ((i * 60 + el * 120 * speed) % (h + 60)) - 60, w * .4, 6); }
-      [["l", -1], ["r", 1]].forEach(([k, d]) => { const bx = d < 0 ? 10 : w - w * .28 - 10; g.fillStyle = d < 0 ? "#ff5b8acc" : "#4d8dffcc"; roundRect(g, bx, h * .74, w * .28, h * .22, 18); g.fill(); text(g, S[k], bx + w * .14, h * .85, Math.min(40, w / 12)); });
-      banner(g, w, `분류: ${S.l} ◀ ▶ ${S.r}`, 58, "#5b3bffdd"); if (streak > 1) text(g, `🔥 ${streak}연속 · 속도 ×${speed.toFixed(1)}`, w / 2, 112, 20, "#ffd93d");
-      if (card) { g.fillStyle = "#fffbe6"; roundRect(g, w * .32, card.y, w * .36, 70, 14); g.fill(); text(g, card.t, w * .5, card.y + 35, Math.min(24, w / 18), "#222", w * .34); }
-      fly = fly.filter(f => (f.k += dt * 3) < 1); for (const f of fly) { g.globalAlpha = 1 - f.k; g.fillStyle = f.ok ? "#5cffb0" : "#ff6b6b"; roundRect(g, w * .32 + f.dir * w * .35 * f.k, f.y + f.k * 80, w * .36, 70, 14); g.fill(); g.globalAlpha = 1; }
+      el += dt; const g = c.g, w = c.W(), h = c.H();
+      const r = Math.floor(el / 15); if (r !== rot) { if (rot >= 0) { belts.forEach(b => b.card = null); c.toast("분류 기준이 바뀌었어요!", true); } rot = r; } // 기준이 바뀌면 내려오던 카드는 치운다
+      while (belts.length < 3 && right >= NEED[belts.length]) { belts.push({card: null, wait: belts.length * .6}); if (belts.length > 1) { c.toast(`📦 벨트 ${belts.length}개! 기준이 벨트마다 달라요`, true); sfx("win"); } }
+      const n = belts.length, cw = w / n, fall = h * .2 * speed / (1 + (n - 1) * .45), ch = Math.min(70, h * .11);
+      scene2(g, "factory", w, h, n > 1 ? .45 : .1);
+      belts.forEach((b, i) => { const S = setOf(i), x0 = i * cw, bx = x0 + cw * .2, bw = cw * .6;
+        if (n > 1) { g.fillStyle = "#1c2030f2"; roundRect(g, bx, 40, bw, h * .72, 10); g.fill(); g.strokeStyle = "#ffb23d"; g.lineWidth = 3; g.stroke(); }
+        g.save(); g.beginPath(); g.rect(bx, 40, bw, h * .72); g.clip(); for (let k = 0; k < 12; k++) { g.fillStyle = "#ffffff22"; g.fillRect(bx, ((k * 60 + el * 120 * speed) % (h + 60)) - 60, bw, 6); } g.restore();
+        if (!b.card && (b.wait -= dt) <= 0) b.card = {...pick(S.pool), y: 60};
+        if (b.card) { b.card.y += dt * fall; if (b.card.y > h * .72 - ch) { c.add(-20); c.toast("놓쳤다!", false); b.card = null; b.wait = .3; streak = 0; speed = 1; } }
+        [["l", 0], ["r", 1]].forEach(([k, s]) => { const px = x0 + 6 + s * (cw / 2), pw = cw / 2 - 12; g.fillStyle = s ? "#4d8dffdd" : "#ff5b8add"; roundRect(g, px, h * .76, pw, h * .2, 16); g.fill(); text(g, S[k], px + pw / 2, h * .86, Math.min(40, pw / 3.2), "#fff", pw - 10); });
+        g.fillStyle = "#5b3bffee"; roundRect(g, x0 + cw * .12, 48, cw * .76, 34, 12); g.fill(); text(g, `${S.l} ◀ ▶ ${S.r}`, x0 + cw / 2, 65, Math.min(20, cw / 14), "#fff", cw * .7);
+        if (b.card) { g.fillStyle = "#fffbe6"; roundRect(g, bx + 4, b.card.y, bw - 8, ch, 14); g.fill(); text(g, b.card.t, x0 + cw / 2, b.card.y + ch / 2, Math.min(24, bw / 9), "#222", bw - 20); } });
+      text(g, n < 3 ? `벨트 추가까지 ${NEED[n] - right}개` + (streak > 1 ? ` · 🔥 ${streak}연속` : "") : streak > 1 ? `🔥 ${streak}연속 · 속도 ×${speed.toFixed(1)}` : "벨트 3개 가동 중!", w / 2, h * .745, 16, "#ffd93d");
+      fly = fly.filter(f => (f.k += dt * 3) < 1); for (const f of fly) { const x0 = f.i * cw; g.globalAlpha = 1 - f.k; g.fillStyle = f.ok ? "#5cffb0" : "#ff6b6b"; roundRect(g, x0 + cw * .2 + f.dir * cw * .35 * f.k, f.y + f.k * 80, cw * .6, ch, 14); g.fill(); g.globalAlpha = 1; }
     }};
   }},
 

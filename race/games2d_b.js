@@ -18,10 +18,10 @@ export const G2B = {
       {q: "교통 카메라가 찍은 차량 수는 정리 전엔?", o: ["자료", "정보", "지식"]},
       {q: "자동차는 어떤 수송 수단?", o: ["육상", "해상", "항공"]},
       {q: "하이패스 단말기는 어떤 통신?", o: ["무선", "유선", "우편"]}];
-    const X = [.2, .5, .8], sig = X.map(() => ({g: "h", cool: 0, auto: false})); let cars = [], sh = .5, sv = X.map(() => 1 + Math.random()), money = 0, happy = 100, its = false, qT = 12, quiz = null, el = 0;
+    const X = [.2, .5, .8], sig = X.map(() => ({g: "h", cool: 0, auto: false})); let cars = [], sh = .5, sv = X.map(() => 1 + Math.random()), money = 0, happy = 100, its = false, qT = 12, quiz = null, el = 0, shopCan = -1;
     const geo = () => { const w = c.W(), h = c.H(), L = Math.max(26, Math.min(40, h * .05)); return {w, h, L, cy: h * .5, xs: X.map(x => x * w), v: Math.max(80, w * .11), cw: L * 1.5}; };
     const earn = n => { money += n; if (n > 0) c.add(n); };
-    const shop = () => { const auto = sig.filter(s => s.auto).length; c.ui.innerHTML = `<div class="tyshop"><button type="button" data-buy="s" ${auto >= 3 || its ? "disabled" : ""}>📡 센서 신호 <b>💰150</b><small>${auto}/3곳 자동</small></button><button type="button" data-buy="i" ${its ? "disabled" : ""}>🧠 ITS 교통 센터 <b>💰400</b><small>${its ? "운영 중 · 수입 ×2" : "전체 자동 · 수입 ×2"}</small></button></div>${quiz ? `<div class="tyquiz"><p>📋 교통 공부 보너스 💰80</p><b>${quiz.q}</b>${quiz.opts.map((o, i) => `<button type="button" data-qa="${i}">${o}</button>`).join("")}</div>` : ""}`;
+    const shop = () => { const auto = sig.filter(s => s.auto).length; shopCan = -1; c.ui.innerHTML = `<div class="tyshop"><span>💰으로 사기 ▶</span><button type="button" data-buy="s" ${auto >= 3 || its ? "disabled" : ""}>📡 ${Math.min(3, auto + 1)}번 교차로 자동화 <b>💰150</b><small>${auto >= 3 || its ? "모두 자동" : "센서가 알아서 신호를 바꿔요"}</small></button><button type="button" data-buy="i" ${its ? "disabled" : ""}>🧠 ITS 교통 센터 <b>💰400</b><small>${its ? "운영 중 · 수입 ×2" : "3곳 전부 자동 + 수입 2배"}</small></button></div>${quiz ? `<div class="tyquiz"><p>📋 보너스 문제 — 맞히면 💰+80</p><b>${quiz.q}</b>${quiz.opts.map((o, i) => `<button type="button" data-qa="${i}">${o}</button>`).join("")}</div>` : ""}`;
       c.ui.querySelectorAll("[data-buy]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); const k = b.dataset.buy;
         if (k === "s") { if (money < 150) return c.toast("💰이 모자라요 (150)", false); const s = sig.find(s => !s.auto); if (!s) return; money -= 150; s.auto = true; c.toast("📡 센서가 차를 감지 → 판단 → 신호 작동! (자동 제어)", true); }
         if (k === "i") { if (money < 400) return c.toast("💰이 모자라요 (400)", false); money -= 400; its = true; sig.forEach(s => s.auto = true); c.toast("🧠 ITS: 정보 통신으로 도시 교통을 한 번에 관리!", true); }
@@ -54,11 +54,17 @@ export const G2B = {
       scene2(g, "city", w, h); g.fillStyle = "#3b3f4a"; g.fillRect(0, cy - L, w, 2 * L); for (const x of xs) g.fillRect(x - L, 0, 2 * L, h);
       g.fillStyle = "#ffd93d"; for (let x = 0; x < w; x += 36) if (!xs.some(ix => Math.abs(x + 9 - ix) < L + 10)) g.fillRect(x, cy - 1.5, 18, 3);
       g.fillStyle = "#fff"; xs.forEach(x => { for (let j = 0; j < 5; j++) { g.fillRect(x - L - 16, cy - L + 6 + j * (2 * L - 8) / 5, 10, (2 * L - 8) / 5 - 4); g.fillRect(x - L + 6 + j * (2 * L - 8) / 5, cy - L - 16, (2 * L - 8) / 5 - 4, 10); } });
+      // 신호: 교차로 한가운데 큰 버튼(지금 가는 방향 화살표) + 멈춤선 색(초록 = 가는 쪽, 빨강 = 멈추는 쪽)
+      sig.forEach((s, i) => { const x = xs[i], hgo = s.g === "h", r = L * .78, pulse = s.auto ? 0 : (Math.sin(t / 220) + 1) / 2;
+        g.fillStyle = hgo ? "#4fe36b" : "#ff4655"; g.fillRect(x - L - 7, cy, 6, L); g.fillStyle = hgo ? "#ff4655" : "#4fe36b"; g.fillRect(x - L, cy - L - 7, L, 6);
+        if (!s.auto) { g.strokeStyle = `rgba(255,255,255,${.25 + pulse * .5})`; g.lineWidth = 4; g.beginPath(); g.arc(x, cy, r + 5 + pulse * 6, 0, 7); g.stroke(); }
+        g.fillStyle = s.auto ? "#2a6fd6ee" : "#12a150ee"; g.beginPath(); g.arc(x, cy, r, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke();
+        g.save(); g.translate(x, cy); if (!hgo) g.rotate(Math.PI / 2); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(-r * .6, -r * .16); g.lineTo(r * .1, -r * .16); g.lineTo(r * .1, -r * .46); g.lineTo(r * .66, 0); g.lineTo(r * .1, r * .46); g.lineTo(r * .1, r * .16); g.lineTo(-r * .6, r * .16); g.closePath(); g.fill(); g.restore();
+        const tw = Math.min(150, w * .26); g.fillStyle = "#000c"; roundRect(g, x + L + 6, cy - L - 34, tw, 28, 10); g.fill(); text(g, s.auto ? `📡 ${i + 1}번 자동` : `👆 ${i + 1}번 · ${hgo ? "가로 ➡" : "세로 ⬇"} 통행`, x + L + 6 + tw / 2, cy - L - 20, 13, "#fff", tw - 8); });
       for (const k of cars) { if (k.d === "h") drawCar(g, k.p, cy + L * .45, 0, k.k, cw); else drawCar(g, xs[k.i] - L * .45, k.p, Math.PI / 2, k.k, cw); if (k.k === 4 && Math.floor(t / 200) % 2) { g.fillStyle = "#ff2a2a88"; g.beginPath(); g.arc(k.d === "h" ? k.p : xs[k.i] - L * .45, k.d === "h" ? cy + L * .45 : k.p, cw * .45, 0, 7); g.fill(); } }
-      sig.forEach((s, i) => { const x = xs[i] + L + 10, y = cy - L - 78; g.fillStyle = "#1b1f27"; roundRect(g, x, y, 46, 70, 10); g.fill(); g.fillStyle = s.g === "h" ? "#4fe36b" : "#ff4655"; g.beginPath(); g.arc(x + 23, y + 20, 11, 0, 7); g.fill(); g.fillStyle = s.g === "v" ? "#4fe36b" : "#ff4655"; g.beginPath(); g.arc(x + 23, y + 50, 11, 0, 7); g.fill();
-        text(g, "➡", x + 23, y + 20, 12, "#000"); text(g, "⬇", x + 23, y + 50, 12, "#000"); text(g, s.auto ? "📡" : `${i + 1}`, x + 23, y - 12, 16, "#fff"); });
       g.fillStyle = "#000b"; roundRect(g, 10, 54, 230, 64, 14); g.fill(); g.textAlign = "left"; g.font = "bold 22px sans-serif"; g.fillStyle = "#ffd93d"; g.fillText(`💰 ${money}`, 24, 76); g.fillStyle = happy > 60 ? "#5cffb0" : happy > 30 ? "#ffd93d" : "#ff6b6b"; g.fillText(`${happy > 60 ? "😊" : happy > 30 ? "😐" : "😠"} 만족도 ${Math.round(happy)}%`, 24, 104);
-      c.banner?.(its ? "🧠 ITS 운영 중 — 수입 2배!" : "신호등을 탭해서 3곳을 관리해요");
+      c.banner?.(its ? "🧠 ITS 운영 중 — 수입 2배!" : "👆 교차로 버튼을 눌러 가로·세로 차를 번갈아!");
+      const can = (money >= 150) + 2 * (money >= 400); if (can !== shopCan) { shopCan = can; c.ui.querySelectorAll("[data-buy]").forEach(b => b.classList.toggle("can", money >= (b.dataset.buy === "s" ? 150 : 400))); }
     }};
   }},
 
