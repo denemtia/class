@@ -52,7 +52,7 @@ function tick() {
   if (el < 0) { stage("🎉 파티 시작!", "", "", "", Math.ceil(-el)); return; }
   const i = Math.floor(el / CYCLE), sub = el - i * CYCLE;
   if (i >= H.plan.length) { H.phase = "end"; const best = ps.sort((a, b) => (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0))[0]; H.winner = best ? best.uid : ""; push(); sfx("win"); return; }
-  const G = GAMES[H.plan[i]] || GAMES.conveyor;
+  const G = GAMES[H.plan[i]] || GAMES.catch;
   if (sub < TL.ready) { stage(`GAME ${i + 1} / ${H.plan.length}`, "🎲", "", "룰렛이 돌아가요…", Math.ceil(TL.ready - sub), true, i); bg("key"); return; }
   if (sub < TL.ready + TL.how) { stage(`GAME ${i + 1} / ${H.plan.length}`, G.icon, G.name, `${G.view === "3D" ? "🕶️ 1인칭 3D" : "🖼️ 2D"} · ${G.how}`, Math.ceil(TL.ready + TL.how - sub)); bg(G.bg || "key"); return; }
   music(sub < TL.ready + TL.how + TL.play ? bgmOf(G) : "lobby");

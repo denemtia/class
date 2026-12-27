@@ -31,52 +31,8 @@ const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font 
 const SHIP_DECK = .62; // 배 그림에서 갑판 높이(위에서부터 비율)
 export const G2D = {
   // 📦 분류 컨베이어: 카드가 내려오면 왼쪽/오른쪽 상자로 밀기
-  conveyor: {name: "분류 컨베이어", icon: "📦", view: "2D", bg: "key", how: "카드가 벨트를 타고 내려와요! 벨트 아래 <b>왼쪽·오른쪽 상자를 탭</b>(또는 그쪽으로 밀기)해서 분류해요. <b>많이 맞출수록 벨트가 1개 → 2개 → 3개로 늘어나고</b>, 벨트마다 분류 기준이 달라요. 연속으로 맞추면 더 빨라져요!", start(c) {
-    const veh = (a, b) => ({l: a, r: b, pool: VEH.filter(v => v.c === a || v.c === b).map(v => ({t: `${v.e} ${v.n}`, c: v.c}))});
-    const sets = shuffle([
-      {l: "자료", r: "정보", pool: DATA.map(d => ({t: d.t, c: d.c}))},
-      {l: "유선", r: "무선", pool: COMM.map(d => ({t: `${d.e} ${d.n}`, c: d.c}))},
-      {l: "송신", r: "수신", pool: FLOW.filter(d => d.c !== "전송").map(d => ({t: `${d.e} ${d.n}`, c: d.c}))},
-      veh("육상", "해상"), veh("항공", "우주"), veh("육상", "항공"), veh("해상", "우주"),
-    ]);
-    // 벨트: 맞힌 개수에 따라 1 → 2 → 3개. 벨트마다 기준(set)이 다르고 15초마다 다음 기준으로 넘어간다
-    const NEED = [0, 4, 10], belts = []; let el = 0, right = 0, streak = 0, speed = 1, fly = [], rot = -1;
-    const setOf = i => sets[(i + Math.max(0, rot)) % sets.length];
-    const send = (i, dir) => { const b = belts[i]; if (!b || !b.card) return; const S = setOf(i), card = b.card, ok = (dir < 0 ? S.l : S.r) === card.c; streak = ok ? streak + 1 : 0; if (ok) right++; c.add(ok ? 40 + streak * 10 + (belts.length - 1) * 15 : -20);
-      c.toast(ok ? (streak > 1 ? `🔥 ${streak}연속!` : "딱 맞아!") : `${card.t} → ${card.c}`, ok); fly.push({...card, i, dir, k: 0, ok}); b.card = null; b.wait = .25; speed = ok ? Math.min(3, 1 + streak * .15) : 1; };
-    let sx0 = null; c.on(window, "pointerdown", e => { sx0 = e.clientX; });
-    c.on(window, "pointerup", e => { if (sx0 == null) return; const cw = c.W() / belts.length, i = Math.min(belts.length - 1, Math.floor(sx0 / cw)), d = e.clientX - sx0; send(i, Math.abs(d) > 40 ? Math.sign(d) : sx0 - i * cw < cw / 2 ? -1 : 1); sx0 = null; });
-    const lowest = () => belts.reduce((m, b, i) => b.card && (m < 0 || b.card.y > belts[m].card.y) ? i : m, -1); // 키보드는 가장 아래까지 온 카드를 보낸다
-    c.on(window, "keydown", e => { if (e.key === "ArrowLeft") send(lowest(), -1); if (e.key === "ArrowRight") send(lowest(), 1); });
-    return {update(dt) {
-      el += dt; const g = c.g, w = c.W(), h = c.H();
-      const r = Math.floor(el / 15); if (r !== rot) { if (rot >= 0) { belts.forEach(b => b.card = null); c.toast("분류 기준이 바뀌었어요!", true); } rot = r; } // 기준이 바뀌면 내려오던 카드는 치운다
-      while (belts.length < 3 && right >= NEED[belts.length]) { belts.push({card: null, wait: belts.length * .6}); if (belts.length > 1) { c.toast(`📦 벨트 ${belts.length}개! 기준이 벨트마다 달라요`, true); sfx("win"); } }
-      const n = belts.length, cw = w / n, fall = h * .2 * speed / (1 + (n - 1) * .45), ch = Math.min(70, h * .11);
-      scene2(g, "factory", w, h, n > 1 ? .45 : .1);
-      belts.forEach((b, i) => { const S = setOf(i), x0 = i * cw, bx = x0 + cw * .2, bw = cw * .6;
-        if (n > 1) { g.fillStyle = "#1c2030f2"; roundRect(g, bx, 40, bw, h * .72, 10); g.fill(); g.strokeStyle = "#ffb23d"; g.lineWidth = 3; g.stroke(); }
-        g.save(); g.beginPath(); g.rect(bx, 40, bw, h * .72); g.clip(); for (let k = 0; k < 12; k++) { g.fillStyle = "#ffffff22"; g.fillRect(bx, ((k * 60 + el * 120 * speed) % (h + 60)) - 60, bw, 6); } g.restore();
-        if (!b.card && (b.wait -= dt) <= 0) b.card = {...pick(S.pool), y: 60};
-        if (b.card) { b.card.y += dt * fall; if (b.card.y > h * .72 - ch) { c.add(-20); c.toast("놓쳤다!", false); b.card = null; b.wait = .3; streak = 0; speed = 1; } }
-        [["l", 0], ["r", 1]].forEach(([k, s]) => { const px = x0 + 6 + s * (cw / 2), pw = cw / 2 - 12; g.fillStyle = s ? "#4d8dffdd" : "#ff5b8add"; roundRect(g, px, h * .76, pw, h * .2, 16); g.fill(); text(g, S[k], px + pw / 2, h * .86, Math.min(40, pw / 3.2), "#fff", pw - 10); });
-        g.fillStyle = "#5b3bffee"; roundRect(g, x0 + cw * .12, 48, cw * .76, 34, 12); g.fill(); text(g, `${S.l} ◀ ▶ ${S.r}`, x0 + cw / 2, 65, Math.min(20, cw / 14), "#fff", cw * .7);
-        if (b.card) { g.fillStyle = "#fffbe6"; roundRect(g, bx + 4, b.card.y, bw - 8, ch, 14); g.fill(); text(g, b.card.t, x0 + cw / 2, b.card.y + ch / 2, Math.min(24, bw / 9), "#222", bw - 20); } });
-      text(g, n < 3 ? `벨트 추가까지 ${NEED[n] - right}개` + (streak > 1 ? ` · 🔥 ${streak}연속` : "") : streak > 1 ? `🔥 ${streak}연속 · 속도 ×${speed.toFixed(1)}` : "벨트 3개 가동 중!", w / 2, h * .745, 16, "#ffd93d");
-      fly = fly.filter(f => (f.k += dt * 3) < 1); for (const f of fly) { const x0 = f.i * cw; g.globalAlpha = 1 - f.k; g.fillStyle = f.ok ? "#5cffb0" : "#ff6b6b"; roundRect(g, x0 + cw * .2 + f.dir * cw * .35 * f.k, f.y + f.k * 80, cw * .6, ch, 14); g.fill(); g.globalAlpha = 1; }
-    }};
-  }},
 
   // 🃏 연표 카드 뒤집기: 탈것과 발명 연도 짝 맞추기
-  memory: {name: "연표 카드 짝", icon: "🃏", view: "2D", bg: "museum", how: "카드 두 장을 뒤집어 <b>탈것 ↔ 처음 나온 해</b> 짝을 찾아요. 다 찾으면 새 판이 나와요.", start(c) {
-    const deal = () => { const six = shuffle(HIST).slice(0, 6); c.ui.innerHTML = `<div class="mgrid">${shuffle(six.flatMap((h, i) => [[`${h.e}<br>${h.n}`, i], [h.y < 0 ? `기원전 ${-h.y}년쯤` : `${h.y}년`, i]])).map(([t, i]) => `<button type="button" class="mcard" data-pp="${i}"><span>${t}</span></button>`).join("")}</div>`;
-      let open = [], lock = false, got = 0;
-      c.ui.querySelectorAll(".mcard").forEach(b => b.onclick = () => { if (lock || b.classList.contains("up")) return; b.classList.add("up"); open.push(b);
-        if (open.length === 2) { const [p, q] = open; open = []; if (p.dataset.pp === q.dataset.pp) { p.classList.add("got"); q.classList.add("got"); c.add(60); c.toast("짝!", true); if (++got === 6) { c.add(100); setTimeout(deal, 500); } }
-          else { lock = true; setTimeout(() => { p.classList.remove("up"); q.classList.remove("up"); lock = false; }, 700); } } }); };
-    deal();
-    return {update() { scene2(c.g, "museum", c.W(), c.H(), .25); }};
-  }},
 
   // 📡 모스 부호 리듬: 짧게 탭 = · , 길게 누르기 = −
   morse: {name: "모스 부호 리듬", icon: "📡", view: "2D", bg: "key", how: "큰 버튼을 <b>짧게 탭하면 ·</b>, <b>길게 누르면 −</b>. 화면의 부호를 따라 쳐서 단어를 보내요!", start(c) {

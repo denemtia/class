@@ -3,8 +3,9 @@ const cache = {};
 export const tex = (T, name) => cache[name] ||= (() => { const t = new T.TextureLoader().load(new URL(`img/${name}.webp`, import.meta.url).href); t.colorSpace = T.SRGBColorSpace; return t; })();
 
 // 지평선 그림: 카메라를 따라다니는 큰 판. update에서 follow(x, z)를 부른다. horizon = 그림에서 지평선 높이(아래에서부터 비율)
-export function panorama(T, scene, name, {w = 900, dist = 230, horizon = .08, y = 0, sky = "#ffb36b"} = {}) {
-  const h = w * 9 / 16, m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({map: tex(T, name), fog: false, depthWrite: false})); m.renderOrder = -1; scene.add(m);
+export function panorama(T, scene, name, {w = 900, dist = 230, horizon = .08, y = 0, sky = "#ffb36b", wide = false} = {}) {
+  let map = tex(T, name); if (wide) { map = map.clone(); map.wrapS = T.MirroredRepeatWrapping; map.repeat.x = 3; map.offset.x = -1; } // wide: 좌우로 거울 반복해 3배 넓게(길이 굽어 옆을 봐도 끝이 안 보인다)
+  const h = w * 9 / 16, m = new T.Mesh(new T.PlaneGeometry(wide ? w * 3 : w, h), new T.MeshBasicMaterial({map, fog: false, depthWrite: false})); m.renderOrder = -1; scene.add(m);
   scene.background = new T.Color(sky);
   return {mesh: m, follow: (x, z) => m.position.set(x * .97, y + h / 2 - h * horizon, z - dist)};
 }
@@ -29,13 +30,15 @@ export function road(T, scene, {width = 9.6, lanes = 3, length = 400, tile = 10,
   const m = new T.Mesh(new T.PlaneGeometry(width + 1.2, length), new T.MeshLambertMaterial({map: t})); m.rotation.x = -Math.PI / 2; m.position.y = .01; scene.add(m);
   return {mesh: m, follow: z => m.position.z = Math.floor(z / tile) * tile - length / 2 + 20};
 }
-// 굽은 길: 짧은 조각을 이어 붙인 띠. follow(z, bend)에서 bend(z) = 그 지점의 길 가운데 x
-export function curvy(T, scene, {width = 9.6, lanes = 3, segs = 64, seg = 3, tile = 10, color = "#3a3d46", curb, line} = {}) {
+// 굽은 띠: 짧은 조각을 이어 붙인다. follow(z, bend)에서 bend(z) = 그 지점의 가운데 x. map(무늬) 또는 color(단색)
+export function strip(T, scene, {width = 4, map, color = "#888", segs = 64, seg = 3, tile = 10, y = .01, alpha = false} = {}) {
   const n = segs + 1, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), nor = new Float32Array(n * 6), idx = []; for (let i = 0; i < n; i++) { nor[i * 6 + 1] = nor[i * 6 + 4] = 1; uv[i * 4] = 0; uv[i * 4 + 2] = 1; if (i < segs) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
   const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.BufferAttribute(uv, 2)); geo.setAttribute("normal", new T.BufferAttribute(nor, 3)); geo.setIndex(idx);
-  const m = new T.Mesh(geo, new T.MeshLambertMaterial({map: roadTex(T, lanes, color, curb, line)})); m.frustumCulled = false; scene.add(m); const hw = width / 2 + .6;
-  return {mesh: m, follow: (z, bend) => { const z0 = Math.ceil(z / seg) * seg + 4 * seg; for (let i = 0; i < n; i++) { const zw = z0 - i * seg, x = bend(zw); pos[i * 6] = x - hw; pos[i * 6 + 1] = .01; pos[i * 6 + 2] = zw; pos[i * 6 + 3] = x + hw; pos[i * 6 + 4] = .01; pos[i * 6 + 5] = zw; uv[i * 4 + 1] = uv[i * 4 + 3] = -zw / tile; } geo.attributes.position.needsUpdate = true; geo.attributes.uv.needsUpdate = true; }};
+  const m = new T.Mesh(geo, new T.MeshLambertMaterial(map ? {map, transparent: alpha, alphaTest: alpha ? .3 : 0} : {color})); m.frustumCulled = false; scene.add(m); const hw = width / 2;
+  return {mesh: m, follow: (z, bend) => { const z0 = Math.ceil(z / seg) * seg + 4 * seg; for (let i = 0; i < n; i++) { const zw = z0 - i * seg, x = bend(zw); pos[i * 6] = x - hw; pos[i * 6 + 1] = y; pos[i * 6 + 2] = zw; pos[i * 6 + 3] = x + hw; pos[i * 6 + 4] = y; pos[i * 6 + 5] = zw; uv[i * 4 + 1] = uv[i * 4 + 3] = -zw / tile; } geo.attributes.position.needsUpdate = true; geo.attributes.uv.needsUpdate = true; }};
 }
+// 굽은 길(아스팔트 무늬 띠)
+export function curvy(T, scene, {width = 9.6, lanes = 3, segs = 64, seg = 3, tile = 10, color = "#3a3d46", curb, line} = {}) { return strip(T, scene, {width: width + 1.2, map: roadTex(T, lanes, color, curb, line), segs, seg, tile}); }
 
 // 바닥(잔디·광장): 색 알갱이 무늬
 export function floor(T, scene, base = "#4f8f46", size = 500) {

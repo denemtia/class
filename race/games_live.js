@@ -24,7 +24,7 @@ export const GLIVE = {
     how: "친구들과 <b>한 트랙</b>에서 동시에 달려요! 굽은 길을 따라 <b>◀ ▶</b>(또는 화면 왼쪽·오른쪽 탭)으로 차선을 바꿔요. 문제를 읽고 <b>정답이 적힌 바닥 부스터</b>를 밟으면 🚀 가속, 틀린 걸 밟으면 🐢 느려져요. 가장 멀리 간 사람이 1등!",
     start(c) {
       const {T, scene, camera} = c, TR = TRACKS[Math.abs(+(new URLSearchParams(location.search).get("track") ?? c.seed) || 0) % TRACKS.length], bend = TR.bend; M.sky(T, scene, TR.sky[0], TR.sky[1], [45, 175]);
-      const pano = TR.pano ? S.panorama(T, scene, TR.pano[0], {horizon: TR.pano[1], sky: TR.pano[2]}) : (M.backdrop(T, scene, TR.back), null), flo = TR.floor ? S.floor(T, scene, TR.floor) : null;
+      const pano = TR.pano ? S.panorama(T, scene, TR.pano[0], {horizon: TR.pano[1], sky: TR.pano[2], wide: true}) : (M.backdrop(T, scene, TR.back), null), flo = TR.floor ? S.floor(T, scene, TR.floor) : null;
       const rd = S.curvy(T, scene, {color: TR.road, curb: TR.curb, line: TR.line}), side = [S.roadside(T, scene, [["barrier", 1.1, 1.85]], {step: 7, count: 40, edge: 6.5}), S.roadside(T, scene, TR.props, {step: 11, count: 28, edge: 8.2})];
       const slines = []; for (let i = 0; i < 16; i++) { const m = new T.Mesh(new T.BoxGeometry(.05, .05, 5), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0})); m.userData.x = (Math.random() < .5 ? -1 : 1) * (3 + Math.random() * 5); m.position.set(0, .6 + Math.random() * 4, -Math.random() * 50); scene.add(m); slines.push(m); }
       const fire = S.glow(T, "#ff7a1a", 1.8); fire.position.set(0, .45, .25); fire.visible = false;

@@ -13,38 +13,41 @@ const box = (T, w, h, d, col) => new T.Mesh(new T.BoxGeometry(w, h, d), new T.Me
 
 export const G3B = {
   // 🚆 1인칭 열차: 선로 전환기를 바꾸면 실제로 그쪽 선로로 들어간다
-  train: {name: "1인칭 열차 선로 전환", icon: "🚆", view: "3D", bg: "rail", how: "갈림길이 다가오기 전에 <b>⬅ / ➡</b>로 선로 전환기를 바꿔요. 열차는 <b>전환기가 가리키는 선로</b>로 들어가요. 표지판의 <b>정답 쪽 선로</b>로 가면 통과!", start(c) {
-    const {T, scene, camera} = c; M.sky(T, scene, "#5aa8ff", "#cfe6f5", [40, 170]);
-    const pano = S.panorama(T, scene, "pano-sky", {horizon: .21, sky: "#3f8fe0"}), ground = S.floor(T, scene, "#5c9a4c"), trees = S.roadside(T, scene, [["tree", 6.5, .99, 2], ["tree", 5, .99, 6], ["lamp-red", 6, .38], ["tree", 7, .99, 4]], {step: 8, count: 36, edge: 7});
-    const tieM = new T.MeshLambertMaterial({color: 0x6b4a2e}), railM = new T.MeshLambertMaterial({color: 0xa8adb5}), bedM = new T.MeshLambertMaterial({color: 0xa9875f}), mesh = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
-    const bed = new T.Mesh(new T.PlaneGeometry(4, 400), bedM); bed.rotation.x = -Math.PI / 2; bed.position.y = .02; scene.add(bed);
-    const ties = []; for (let i = 0; i < 60; i++) { const t = mesh(2.6, .1, .3, tieM); t.position.set(0, .05, -i * 2); scene.add(t); ties.push(t); }
-    const mainRails = [-.7, .7].map(x => { const r = mesh(.1, .12, 400, railM); r.position.set(x, .15, -150); scene.add(r); return r; });
-    // 갈림길: 가운데 선로가 끊기고 왼쪽·오른쪽 선로(x=±BX)로 갈라졌다가 다시 합쳐진다. 로컬 z: IN(갈라지기 시작) → A(갈라짐 끝) → 표지판 0 → B → OUT(합쳐짐)
-    const BX = 3.4, IN = 30, A = 18, B = -12, OUT = -24, ease = k => k * k * (3 - 2 * k);
-    const offset = dz => dz > IN || dz < OUT ? 0 : dz > A ? ease((IN - dz) / (IN - A)) : dz > B ? 1 : ease((dz - OUT) / (B - OUT)); // 0 = 가운데, 1 = 옆 선로
-    let z = 0, side = -1, fork = null, cx = 0;
-    const mk = () => { const q = pick(MCQ), [a, b] = shuffle([q.opts[0], q.opts[1]]), fz = z - 64, grp = new T.Group();
-      const cover = new T.Mesh(new T.PlaneGeometry(3.4, IN - OUT - 8), new T.MeshLambertMaterial({color: 0x7cba5b})); cover.rotation.x = -Math.PI / 2; cover.position.set(0, .24, (IN + OUT) / 2); grp.add(cover); // 가운데 선로 가리기
-      [[-1, a], [1, b]].forEach(([sd, t]) => { for (let dz = IN; dz >= OUT; dz -= 2) { const x = sd * BX * offset(dz), x2 = sd * BX * offset(dz - 2), yaw = Math.atan2(x2 - x, 2);
-          const tie = mesh(2.6, .1, .3, tieM); tie.position.set(x, .27, dz); tie.rotation.y = -yaw; grp.add(tie);
-          for (const rx of [-.7, .7]) { const r = mesh(.1, .12, 2.1, railM); r.position.set((x + x2) / 2 + rx, .37, dz - 1); r.rotation.y = -yaw; grp.add(r); } }
-        const s = label(T, t, {w: 4, h: 1.4, bg: "#1b5e20ee", fg: "#fff", font: 76}); s.position.set(sd * (BX + 1.6), 4.1, 0); const pole = mesh(.15, 3.4, .15, railM); pole.position.set(sd * (BX + 1.6), 1.7, 0);
-        const lamp = new T.Mesh(new T.SphereGeometry(.26, 10, 8), new T.MeshBasicMaterial({color: 0xff4655})); lamp.position.set(sd * BX, 2.2, IN - 1); const lp = mesh(.12, 2.2, .12, railM); lp.position.set(sd * BX, 1.1, IN - 1); grp.add(s, pole, lamp, lp); (grp.userData.lamps ||= {})[sd] = lamp; });
-      grp.position.z = fz; scene.add(grp); fork = {z: fz, ans: a === q.opts[0] ? -1 : 1, grp, q, done: false, locked: 0}; c.banner(`❓ ${q.q}`); };
-    const set = k => { if (fork && fork.locked) return c.toast("이미 선로에 들어섰어요!", false); side = k; };
-    pad(c, [["-1", "⬅"], ["1", "➡"]]).forEach(b => b.onpointerdown = e => { e.stopPropagation(); set(+b.dataset.k); });
-    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) set(e.clientX < c.W() / 2 ? -1 : 1); }); c.on(window, "keydown", e => { if (e.key === "ArrowLeft") set(-1); if (e.key === "ArrowRight") set(1); });
-    M.overlay(c, "cockpit-train", `<div class="switch">선로 전환기 <b id="sw"></b></div>`); const sw = c.ui.querySelector("#sw"); mk();
+  train: {name: "열차 기관사", icon: "🚆", view: "3D", bg: "rail", how: "열차 기관사가 되어 굽은 선로를 달려요! <b>▲ 가속 · ▼ 제동</b>을 <b>누르고 있으면</b> 속도가 바뀌어요. 역이 보이면 미리 속도를 줄여 <b>정지선에 딱 멈추고</b> 손님을 태워요. 멈추면 나오는 <b>출발 퀴즈</b>를 맞히면 보너스! <b>제한 속도 구간</b>에서는 천천히!", start(c) {
+    const {T, scene, camera} = c; M.sky(T, scene, "#5aa8ff", "#cfe6f5", [40, 190]);
+    const bend = z => 16 * Math.sin(z / 62) + 5 * Math.sin(z / 27), GAP = 175, FIRST = 110, NAMES = ["수송역", "통신역", "정보역", "기술역", "미래역", "에너지역"];
+    const pano = S.panorama(T, scene, "pano-sky", {horizon: .21, sky: "#3f8fe0", wide: true}), ground = S.floor(T, scene, "#5c9a4c"), trees = S.roadside(T, scene, [["tree", 6.5, .99, 3], ["tree", 5, .99, 8], ["lamp-red", 6, .38, 1], ["tree", 7, .99, 5]], {step: 8, count: 40, edge: 8});
+    const rt = S.tex(T, "rail").clone(); rt.wrapT = T.MirroredRepeatWrapping; const bed = S.strip(T, scene, {width: 5.2, color: "#8d8474", y: .02}), rails = S.strip(T, scene, {width: 3.6, map: rt, tile: 7.2, y: .05, alpha: true});
+    // 역: 승강장 그림 + 기다리는 손님 + 역 이름판 + 정지선. 제한 속도 구간: 표지판 + 숫자
+    const stations = [], signs = [];
+    const mkStation = k => { const z = -(FIRST + k * GAP), g = new T.Group(), pf = S.prop(T, "platform", 6.5, 2.05), rid = S.prop(T, "riders", 2.1, 1.76), name = NAMES[k % NAMES.length], nm = label(T, `🚉 ${name}`, {w: 5, h: 1.3, bg: "#1b3a8f", fg: "#fff", font: 80}), line = new T.Mesh(new T.PlaneGeometry(4.4, .6), new T.MeshBasicMaterial({color: 0xffe600})), stop = label(T, "⬇ 정지선", {w: 3, h: .8, bg: "#ffe600", fg: "#111", font: 70});
+      pf.position.set(9.5, 0, -6); rid.position.set(5.2, .9, -1); nm.position.set(6.5, 7.6, -6); line.rotation.x = -Math.PI / 2; line.position.set(0, .08, 0); stop.position.set(-3.6, 2.2, 0); g.add(pf, rid, nm, line, stop); g.position.set(bend(z), 0, z); scene.add(g); stations.push({z, g, rid, name, state: 0, k});
+      const sz = z - GAP * .3, sg = new T.Group(), sp = S.prop(T, "speedsign", 4.2, .44), num = label(T, "60", {w: 1.25, h: 1.05, bg: "#ffffff", fg: "#111", font: 150}); num.position.set(0, 3.25, .05); sg.add(sp, num); sg.position.set(bend(sz) + 3.4, 0, sz); scene.add(sg); signs.push({z: sz, g: sg}); };
+    for (let k = 0; k < 3; k++) mkStation(k);
+    let z = 0, v = 0, thr = 0, st = 0, riders = 0, quiz = null, wait = 0, gave = 0, overT = 0, uiT = 0, shake = 0;
+    c.ui.innerHTML = `<div class="pad3"><button type="button" data-k="1">▲<small>가속</small></button><button type="button" data-k="-1">▼<small>제동</small></button></div><div class="speedo"><b id="sp">0</b><small>km/h</small></div><div class="depth" id="next">다음 역</div>`;
+    M.overlay(c, "cockpit-train"); const spEl = c.ui.querySelector("#sp"), nextEl = c.ui.querySelector("#next");
+    c.ui.querySelectorAll("[data-k]").forEach(b => { b.onpointerdown = e => { e.stopPropagation(); thr = +b.dataset.k; b.setPointerCapture?.(e.pointerId); }; b.onpointerup = b.onpointercancel = () => thr = 0; });
+    c.on(window, "keydown", e => { if (e.key === "ArrowUp") thr = 1; if (e.key === "ArrowDown") thr = -1; }); c.on(window, "keyup", e => { if (e.key === "ArrowUp" || e.key === "ArrowDown") thr = 0; });
+    const depart = s => { s.state = 2; quiz?.remove(); quiz = null; c.banner("🚆 출발! ▲ 가속"); };
+    const ask = s => { const q = pick(MCQ), opts = shuffle(q.opts), el = document.createElement("div"); el.className = "tyquiz"; el.innerHTML = `<p>🚉 ${s.name} · 출발 퀴즈 ⭐100</p><b>${q.q}</b>` + opts.map((o, i) => `<button type="button" data-qa="${i}">${o}</button>`).join(""); c.ui.appendChild(el); quiz = el;
+      el.querySelectorAll("[data-qa]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); if (opts[+b.dataset.qa] === q.opts[0]) { c.add(100); c.toast("✅ 정답! 출발 신호", true); } else c.toast(`정답: ${q.opts[0]}`, false); depart(s); }); setTimeout(() => quiz === el && depart(s), 8000); };
     return {update(dt, t) {
-      z -= 16 * dt; const dz = fork ? z - fork.z : 99;
-      if (fork && !fork.locked && dz < IN) fork.locked = side; // 갈라지는 곳에 들어서면 그 선로로 확정
-      const want = fork && fork.locked ? fork.locked * BX * offset(dz) : 0, yaw = (want - cx) * .5; cx = want;
-      camera.position.set(cx, 2.6 + Math.sin(t / 70) * .02, z); camera.rotation.set(-.24, -yaw * 4, -yaw * .6);
-      sw.textContent = side < 0 ? "⬅ 왼쪽" : "오른쪽 ➡"; if (fork) { const L = fork.grp.userData.lamps; L[-1].material.color.setHex(side < 0 ? 0x4fe36b : 0xff4655); L[1].material.color.setHex(side > 0 ? 0x4fe36b : 0xff4655); }
-      ties.forEach(o => { if (o.position.z > z + 3) o.position.z -= 120; }); bed.position.z = z - 150; mainRails.forEach(r => r.position.z = z - 150); pano.follow(camera.position.x, z); ground.follow(z); trees.follow(z);
-      if (fork && !fork.done && dz < 0) { fork.done = true; const ok = fork.locked === fork.ans; c.add(ok ? 120 : 0); c.toast(ok ? "🚆 맞는 선로!" : `❌ 정답: ${fork.q.opts[0]}`, ok); }
-      if (fork && dz < OUT - 4) { scene.remove(fork.grp); fork = null; mk(); }
+      const s = stations[st], dist = s ? z - s.z : 999; // dist: 정지선까지 남은 거리(+면 아직 앞)
+      if (s && s.state === 1) { v = 0; wait -= dt; s.rid.material.opacity = Math.max(0, wait / 1.1); s.rid.position.x = 5.2 - (1 - Math.max(0, wait / 1.1)) * 3.5; if (wait <= 0 && !quiz) { s.rid.visible = false; riders += 5; ask(s); wait = 99; } }
+      else { v = Math.max(0, Math.min(27, v + (thr > 0 ? 6.5 : thr < 0 ? -13 : -.6) * dt)); z -= v * dt; }
+      if (s && s.state === 0) { if (Math.abs(dist) < 7 && v < .6) { s.state = 1; wait = 1.1; s.rid.material.transparent = true; const acc = Math.max(0, 1 - Math.abs(dist) / 7), pts = 60 + Math.round(acc * 60); c.add(pts); c.toast(acc > .8 ? `🎯 딱 맞게 정차! +${pts}` : `🚉 ${s.name} 도착 +${pts}`, true); sfx("ok"); c.banner("🚪 문이 열립니다 — 손님이 타는 중"); }
+        else if (dist < -9) { s.state = 3; c.add(-30); c.toast(`😱 ${s.name}을 지나쳤어요! 손님이 못 탔어요`, false); sfx("bad"); } }
+      if (s && s.state >= 2) { st++; mkStation(stations.length); }
+      // 제한 속도 구간(표지판 지나서 60m): 60km/h(초속 15)보다 빠르면 손님이 흔들린다
+      const inLimit = signs.some(g => z < g.z && z > g.z - 60), over = inLimit && v > 15.5; if (over) { overT += dt; shake = .3; if (overT > .5) { overT = 0; c.add(-8); c.toast("⚠️ 과속! 제한 60 — ▼ 제동", false); } } else overT = 0; shake = Math.max(0, shake - dt);
+      gave += v * dt; if (gave >= 25) { c.add(5); gave -= 25; }
+      const cx = bend(z), yaw = (bend(z - 10) - cx) / 10;
+      camera.position.set(cx + (shake ? Math.sin(t / 30) * .08 : 0), 2.7 + Math.sin(t / 70) * .015 * Math.min(1, v / 5), z); camera.rotation.set(-.2, -Math.atan(yaw), -yaw * .25, "YXZ");
+      pano.follow(cx, z); ground.follow(z); trees.follow(z, bend); bed.follow(z, bend); rails.follow(z, bend);
+      uiT -= dt; if (uiT <= 0) { uiT = .15; spEl.textContent = Math.round(v * 4); spEl.style.color = over ? "#ff6b6b" : inLimit ? "#ffd93d" : ""; const nx = stations[st]; nextEl.textContent = nx && nx.state === 0 ? `🚉 ${nx.name}까지 ${Math.max(0, Math.round(z - nx.z))}m · 🧑‍🤝‍🧑 ${riders}명` + (inLimit ? " · ⚠️ 제한 60" : "") : `🧑‍🤝‍🧑 ${riders}명`;
+        if (nx && nx.state === 0 && !quiz) c.banner(dist < 70 && dist > 7 ? "🚉 역이 가까워요 — ▼ 제동으로 정지선에 멈춰요!" : v < 1 && dist > 7 ? "▲ 가속을 누르고 있으면 출발해요" : inLimit ? "⚠️ 제한 속도 구간: 60km/h 아래로" : "🚆 다음 역까지 달려요"); }
+      signs.forEach(g => { if (g.z > z + 20 && g.g.parent) scene.remove(g.g); }); stations.forEach(o => { if (o.z > z + 30 && o.g.parent) scene.remove(o.g); });
     }};
   }},
 
