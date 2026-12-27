@@ -38,9 +38,8 @@ export const GLIVE = {
       const newMission = () => { rows.forEach(r => scene.remove(r.grp)); rows = []; nextRow = d + 35; /* 앞에 깔린 옛 미션 아이템은 치운다 */ mi = order[(order.indexOf(mi) + 1) % order.length]; c.banner(`🎯 미션: ${mission().q} 아이템을 먹어라!`); };
       newMission();
       const row = z => { const M0 = mission(), good = pick(M0.pool.filter(M0.ok)), bad = shuffle(M0.pool.filter(v => !M0.ok(v))).slice(0, 2), items = shuffle([{v: good, ok: true}, ...bad.map(v => ({v, ok: false}))]), grp = new T.Group();
-        items.forEach((it, j) => { const box = new T.Mesh(new T.BoxGeometry(1.1, 1.1, 1.1), new T.MeshLambertMaterial({color: 0xffd93d, emissive: 0x664400, transparent: true, opacity: .9})); box.position.set(LX[j], 1, 0);
-          const q = label(T, "?", {w: .7, h: .7, bg: "#00000000", fg: "#7a3d00", font: 300}); q.position.set(LX[j], 1, .6); const tag = label(T, M0.t(it.v), {w: 2.5, h: .95, bg: "#0f1923ee", fg: "#fff", font: 64}); tag.position.set(LX[j], 2.5, 0);
-          grp.add(box, q, tag); it.box = box; });
+        items.forEach((it, j) => { const box = S.prop(T, "hoop", 2.1, 1.03); box.position.set(LX[j], .15, 0); const tag = label(T, M0.t(it.v), {w: 2.5, h: .95, bg: "#0f1923ee", fg: "#fff", font: 64}); tag.position.set(LX[j], 2.9, 0);
+          grp.add(box, tag); it.box = box; });
         grp.position.z = -z; scene.add(grp); rows.push({z, items, grp, done: false}); };
       // 친구들(또는 연습용 봇)
       const rivals = new Map(), bots = BOTS.map((n, k) => ({uid: "bot" + k, name: n, ava: {c: (k * 3 + 1) % COLORS.length}, bot: {d: -2 - k * 3, x: k % 3, v: BASE * (.85 + Math.random() * .2)}}));
@@ -61,7 +60,7 @@ export const GLIVE = {
         pano.follow(lx, -d); flo.follow(-d); rd.follow(-d); side.forEach(s => s.follow(-d)); deco.forEach(o => { if (o.position.z > -d + 12) o.position.z -= 240; });
         while (nextRow < d + 120) { row(nextRow); nextRow += 32 + Math.random() * 12; }
         rows = rows.filter(r => { if (!r.done && d > r.z - .6) { r.done = true; const it = r.items[lane]; if (it) { if (it.ok) { boostT = 2; slowT = 0; c.add(60); c.toast("🚀 부스터!", true); } else { slowT = 1.6; boostT = 0; c.add(-15); c.toast(`🐢 앗! ${mission().q}가 아니야`, false); } it.box.visible = false; } }
-          r.items.forEach(it => it.box.rotation.y += dt * 2); if (d > r.z + 1.5) { scene.remove(r.grp); return false; } return true; });
+          if (d > r.z + 1.5) { scene.remove(r.grp); return false; } return true; });
         gave += sp * dt; if (gave >= 10) { c.add(Math.floor(gave / 10) * 5); gave %= 10; }
         c.send && c.send({d: Math.round(d * 10) / 10, x: lane, s: Math.round(sp), t: c.now()});
         // 상대 위치

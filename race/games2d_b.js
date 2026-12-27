@@ -1,6 +1,6 @@
 // 기술 파티 2D 미니게임 2차
 import {roundRect, avatar} from "./core.js";
-import {scene2, topCar, img, quizPop} from "./games2d.js";
+import {scene2, topCar, img, quizPop, pic} from "./games2d.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW} from "./qs.js";
 
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
@@ -127,7 +127,7 @@ export const G2B = {
       g.lineCap = "round"; for (const [a, b] of edges) { const on = trail.includes(a) && trail.includes(b) && Math.abs(trail.indexOf(a) - trail.indexOf(b)) === 1, [x1, y1] = P(a, w, h), [x2, y2] = P(b, w, h); g.strokeStyle = on ? "#ffd93d" : "#2f5a9a"; g.lineWidth = on ? 8 : 5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
       // 데이터 흐름 점
       g.fillStyle = "#7cf0ff"; for (let k = 0; k < edges.length; k += 2) { const [a, b] = edges[k], f = ((t / 1600) + k * .37) % 1, [x1, y1] = P(a, w, h), [x2, y2] = P(b, w, h); g.beginPath(); g.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, 3, 0, 7); g.fill(); }
-      nodes.forEach((p, i) => { const [x, y] = P(i, w, h); g.fillStyle = i === goal ? "#5cffb0" : i === cur ? "#ffd93d" : "#16305e"; g.strokeStyle = "#7cf0ff"; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill(); g.stroke(); text(g, i === goal ? "🖥️" : i === cur ? "📨" : "📶", x, y, 20); });
+      nodes.forEach((p, i) => { const [x, y] = P(i, w, h); g.fillStyle = i === goal ? "#5cffb0" : i === cur ? "#ffd93d" : "#cfe0ff"; g.strokeStyle = "#7cf0ff"; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 26, 0, 7); g.fill(); g.stroke(); if (i === goal || i === cur || !pic(g, "router", x, y - 2, 32)) text(g, i === goal ? "🖥️" : i === cur ? "📨" : "📶", x, y, 20); });
       if (!flash) for (const ch of choices) { const [x1, y1] = P(cur, w, h), [x2, y2] = P(ch.v, w, h), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, tw = Math.min(170, w * .17);
         g.fillStyle = "#fffbe6"; roundRect(g, mx - tw / 2, my - 17, tw, 34, 12); g.fill(); g.strokeStyle = "#ff9f1c"; g.lineWidth = 3; g.stroke(); text(g, ch.t, mx, my, 15, "#222", tw - 10);
         g.strokeStyle = `rgba(255,217,61,${.5 + Math.sin(t / 200) * .4})`; g.lineWidth = 4; g.beginPath(); g.arc(x2, y2, 30, 0, 7); g.stroke(); }
@@ -165,18 +165,23 @@ export const G2B = {
       for (const s2 of segs) { const a = s2.x0 - x + sx, e2 = s2.x1 - x + sx; if (e2 < -20 || a > w + 20) continue; g.strokeStyle = KCOL[s2.k]; g.lineWidth = 14; g.lineCap = "round"; g.beginPath(); g.moveTo(a, Y(s2.x0) + 4); g.lineTo(e2, Y(s2.x1 - 1) + 4); g.stroke();
         for (let ix = s2.x0 + 60; ix < s2.x1 - 30; ix += 110) { const px = ix - x + sx; if (px > -20 && px < w + 20) text(g, KICON[s2.k], px, Y(ix) + 34, 22); }
         if (a > -40 && a < w + 40 && s2.x0 > 0) { const py = Y(s2.x0); g.fillStyle = "#555"; g.fillRect(a - 3, py - 96, 6, 96); g.fillStyle = KCOL[s2.k]; roundRect(g, a - 58, py - 150, 116, 58, 12); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 4; g.stroke(); text(g, `${KICON[s2.k]} ${IDEAL[s2.k]}단`, a, py - 121, 26, "#fff"); } }
-      for (const r of rivals) { const px = r.x - x + sx; if (px < -40 || px > w + 40) continue; const py = Y(r.x); g.strokeStyle = "#222"; g.lineWidth = 4; for (const wx of [-22, 22]) { g.beginPath(); g.arc(px + wx, py - 16, 16, 0, 7); g.stroke(); } g.strokeStyle = "#4d8dff"; g.beginPath(); g.moveTo(px - 22, py - 16); g.lineTo(px, py - 40); g.lineTo(px + 22, py - 16); g.stroke(); avatar(g, px, py - 60, 36, r.ava); text(g, r.n, px, py - 92, 12, "#fff"); }
+      for (const r of rivals) { const px = r.x - x + sx; if (px < -40 || px > w + 40) continue; const py = Y(r.x); if (pic(g, "biker", px, py - 34, 72)) { avatar(g, px, py - 86, 26, r.ava); text(g, r.n, px, py - 108, 12, "#fff"); continue; } g.strokeStyle = "#222"; g.lineWidth = 4; for (const wx of [-22, 22]) { g.beginPath(); g.arc(px + wx, py - 16, 16, 0, 7); g.stroke(); } g.strokeStyle = "#4d8dff"; g.beginPath(); g.moveTo(px - 22, py - 16); g.lineTo(px, py - 40); g.lineTo(px + 22, py - 16); g.stroke(); avatar(g, px, py - 60, 36, r.ava); text(g, r.n, px, py - 92, 12, "#fff"); }
       const rank = 1 + rivals.filter(r => r.x > x).length; g.fillStyle = "#000b"; roundRect(g, 10, 54, 150, 36, 14); g.fill(); text(g, `🏁 ${rank}등 / ${rivals.length + 1}명`, 85, 72, 20, rank === 1 ? "#ffd93d" : "#fff");
-      for (let k = Math.floor((x - sx) / 300); k < (x - sx + w) / 300 + 1; k++) { const px = k * 300 - x + sx; if (px < -40 || px > w + 40) continue; const ty = Y(k * 300); g.fillStyle = "#3fae49"; g.beginPath(); g.moveTo(px - 18, ty - 20); g.lineTo(px + 18, ty - 20); g.lineTo(px, ty - 70); g.fill(); g.fillStyle = "#6b4a2e"; g.fillRect(px - 4, ty - 22, 8, 22); }
+      for (let k = Math.floor((x - sx) / 300); k < (x - sx + w) / 300 + 1; k++) { const px = k * 300 - x + sx; if (px < -40 || px > w + 40) continue; const ty = Y(k * 300); if (pic(g, "tree", px, ty - 44, 96)) continue; g.fillStyle = "#3fae49"; g.beginPath(); g.moveTo(px - 18, ty - 20); g.lineTo(px + 18, ty - 20); g.lineTo(px, ty - 70); g.fill(); g.fillStyle = "#6b4a2e"; g.fillRect(px - 4, ty - 22, 8, 22); }
       const y0 = Y(x), ang = Math.atan(sg.sl), R = 26;
       g.save(); g.translate(sx, y0); g.rotate(ang);
+      const bike = pic(g, "biker", 0, -50 + Math.sin(crank * 2) * 1.5, 104); if (!bike) {
       const wheel = (wx) => { g.save(); g.translate(wx, -R); g.strokeStyle = "#222"; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); g.rotate(crank * gear); g.lineWidth = 1.5; for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(R, 0); g.stroke(); } g.restore(); };
       wheel(-36); wheel(36);
       const rr = [14, 10, 6][gear - 1]; g.fillStyle = "#ffb23d"; g.beginPath(); g.arc(-36, -R, rr, 0, 7); g.fill(); g.fillStyle = "#ff8a1f"; g.beginPath(); g.arc(-4, -R, 12, 0, 7); g.fill();
       g.strokeStyle = "#555"; g.lineWidth = 2; g.beginPath(); g.moveTo(-36, -R - rr); g.lineTo(-4, -R - 12); g.moveTo(-36, -R + rr); g.lineTo(-4, -R + 12); g.stroke();
       g.strokeStyle = "#ff4655"; g.lineWidth = 5; g.beginPath(); g.moveTo(-36, -R); g.lineTo(-4, -R); g.lineTo(-14, -R - 30); g.closePath(); g.moveTo(-4, -R); g.lineTo(24, -R - 30); g.lineTo(-14, -R - 30); g.moveTo(24, -R - 30); g.lineTo(36, -R); g.moveTo(24, -R - 30); g.lineTo(28, -R - 40); g.stroke();
       g.strokeStyle = "#333"; g.lineWidth = 4; const pa = crank * 2; g.beginPath(); g.moveTo(-4 + Math.cos(pa) * 10, -R + Math.sin(pa) * 10); g.lineTo(-4 - Math.cos(pa) * 10, -R - Math.sin(pa) * 10); g.stroke();
+            }
+      // 뒤 톱니(기어에 따라 크기가 달라진다)
+      if (bike) { const rr = [13, 9, 6][gear - 1]; g.strokeStyle = "#ffd93d"; g.lineWidth = 3; g.beginPath(); g.arc(-34, -24, rr, 0, 7); g.stroke(); }
       g.restore();
+      if (bike) avatar(g, sx - 60, y0 - 118, 30, c.ava); else
       avatar(g, sx - 6, y0 - 76 + Math.sin(crank * 2) * 2, 52, c.ava);
       text(g, `🚲 ${Math.round(v / 6)} km/h · ${gear}단`, sx, y0 - 120, 18, off === 0 ? "#5cffb0" : off === 1 ? "#ffd93d" : "#ff6b6b");
       g.fillStyle = "#000a"; roundRect(g, w - 190, h * .2, 176, 70, 14); g.fill(); text(g, "앞 톱니 크기 고정", w - 102, h * .2 + 18, 13, "#ccc"); text(g, gear === 1 ? "뒤 톱니 큼 → 힘↑" : gear === 3 ? "뒤 톱니 작음 → 속도↑" : "뒤 톱니 보통", w - 102, h * .2 + 46, 16, "#ffd93d");
@@ -208,7 +213,7 @@ export const G2B = {
     let side = 0, round = -1, judged = false, bots = [], streak = 0; const pos = new Map();
     c.on(window, "pointerdown", e => { if ((c.now() % RT) < RT - FALL) { const s = e.clientX < c.W() / 2 ? "O" : "X"; if (s !== side) sfxHop(); side = s; } });
     const sfxHop = () => {};
-    const island = (g, cx, cy, rx, ry, col, dark, ch, glow) => { g.fillStyle = "#0003"; g.beginPath(); g.ellipse(cx, cy + ry * 1.5, rx * .95, ry * .7, 0, 0, 7); g.fill();
+    const island = (g, cx, cy, rx, ry, col, dark, ch, glow) => { if (pic(g, "island", cx, cy + rx * .42, rx * 1.12)) { g.globalAlpha = .55; g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, rx * .86, ry * .72, 0, 0, 7); g.fill(); g.globalAlpha = 1; if (glow) { g.strokeStyle = "#fff"; g.lineWidth = 8; g.stroke(); } text(g, ch, cx, cy, ry * 1.5, "#fffc"); return; } g.fillStyle = "#0003"; g.beginPath(); g.ellipse(cx, cy + ry * 1.5, rx * .95, ry * .7, 0, 0, 7); g.fill();
       g.fillStyle = dark; g.beginPath(); g.ellipse(cx, cy + ry * .55, rx, ry, 0, 0, Math.PI); g.lineTo(cx - rx, cy); g.lineTo(cx + rx, cy); g.fill(); g.fillRect(cx - rx, cy, rx * 2, ry * .55);
       g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); if (glow) { g.strokeStyle = "#fff"; g.lineWidth = 8; g.stroke(); }
       g.save(); g.globalAlpha = .35; text(g, ch, cx, cy + ry * .05, ry * 1.7, "#fff"); g.restore(); };
@@ -254,7 +259,7 @@ export const G2B = {
       items = items.filter(o => { if (o.y > .86 && o.y < .95 && Math.abs(o.x - bx) < .1) { c.add(o.good ? 40 : -25); c.toast(o.good ? "+40" : `✖ ${o.it.n}`, o.good); return false; } return o.y < 1.05; });
       scene2(g, "run", w, h);
       for (const o of items) { text(g, o.it.e, o.x * w, o.y * h, 40); text(g, o.it.n, o.x * w, o.y * h + 28, 14, "#123"); }
-      text(g, "🧺", bx * w, h * .9, 64);
+      if (!pic(g, "basket", bx * w, h * .9, 96)) text(g, "🧺", bx * w, h * .9, 64);
     }};
   }},
 };
