@@ -109,6 +109,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 .opts2{position:absolute;left:0;right:0;bottom:calc(128px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:14px;pointer-events:none!important;z-index:2}.opts2 span{font-size:20px;color:#fff;padding:6px 16px;border-radius:14px;border:3px solid #fff}.opts2 .a{background:#d93a52}.opts2 .b{background:#2f62d9}
 #gui .tyquiz{z-index:3;top:150px}
 /* 교통 타이쿤: 살 수 있을 때만 버튼이 밝게 빛나고, 문제 상자는 왼쪽 아래(교차로를 안 가리게) */
+#gui .landq{top:50%;left:50%;transform:translate(-50%,-50%);z-index:5}
 #gui .tyshop~.tyquiz{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));left:10px}.tyquiz button{background:#ffffff;color:#1a2040;border:2px solid #ffd93d}
 .tyshop{align-items:center}.tyshop span{background:#000b;color:#ffd93d;font-weight:800;font-size:14px;padding:6px 10px;border-radius:10px}
 .tyshop button{font-size:17px}.tyshop button:not(.can):not(:disabled){filter:grayscale(.85) brightness(.75)}.tyshop button.can{animation:canbuy 1s infinite alternate}@keyframes canbuy{to{box-shadow:0 6px 0 #b35c00,0 0 22px 6px #ffe66d}}
