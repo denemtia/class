@@ -14,16 +14,27 @@ export function prop(T, name, height, aspect = 1) {
   const s = new T.Sprite(new T.SpriteMaterial({map: tex(T, name), transparent: true, alphaTest: .25})); s.center.set(.5, 0); s.scale.set(height * aspect, height, 1); return s;
 }
 
-// 아스팔트 길: 잔 알갱이 + 차선 + 가장자리 선 + 빨강·하양 연석. tile = 무늬 한 칸 길이(이 길이 단위로만 옮겨야 무늬가 안 미끄러진다)
-export function road(T, scene, {width = 9.6, lanes = 3, length = 400, tile = 10, color = "#3a3d46"} = {}) {
+// 길 무늬: 잔 알갱이 + 차선 + 가장자리 선 + 연석(두 색 번갈아)
+function roadTex(T, lanes, color, curb = ["#e23b3b", "#f4f4f4"], line = "#f4f4f4") {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 512; const g = cv.getContext("2d"); g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 5000; i++) { const v = 40 + Math.random() * 60; g.fillStyle = `rgba(${v},${v},${v + 6},${.25 + Math.random() * .3})`; g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 2, 1 + Math.random() * 2); }
-  const cw = 30; for (let y = 0; y < 512; y += 128) for (const x of [0, 512 - cw]) { g.fillStyle = "#e23b3b"; g.fillRect(x, y, cw, 64); g.fillStyle = "#f4f4f4"; g.fillRect(x, y + 64, cw, 64); }
-  g.fillStyle = "#f4f4f4"; g.fillRect(cw + 6, 0, 6, 512); g.fillRect(512 - cw - 12, 0, 6, 512);
+  const cw = 30; for (let y = 0; y < 512; y += 128) for (const x of [0, 512 - cw]) { g.fillStyle = curb[0]; g.fillRect(x, y, cw, 64); g.fillStyle = curb[1]; g.fillRect(x, y + 64, cw, 64); }
+  g.fillStyle = line; g.fillRect(cw + 6, 0, 6, 512); g.fillRect(512 - cw - 12, 0, 6, 512);
   for (let k = 1; k < lanes; k++) { const x = cw + (512 - cw * 2) * k / lanes - 4; g.fillRect(x, 40, 8, 180); g.fillRect(x, 296, 8, 180); }
-  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping; t.repeat.set(1, length / tile); t.anisotropy = 4;
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
+}
+// 아스팔트 길(곧은 길). tile = 무늬 한 칸 길이(이 길이 단위로만 옮겨야 무늬가 안 미끄러진다)
+export function road(T, scene, {width = 9.6, lanes = 3, length = 400, tile = 10, color = "#3a3d46"} = {}) {
+  const t = roadTex(T, lanes, color); t.repeat.set(1, length / tile);
   const m = new T.Mesh(new T.PlaneGeometry(width + 1.2, length), new T.MeshLambertMaterial({map: t})); m.rotation.x = -Math.PI / 2; m.position.y = .01; scene.add(m);
   return {mesh: m, follow: z => m.position.z = Math.floor(z / tile) * tile - length / 2 + 20};
+}
+// 굽은 길: 짧은 조각을 이어 붙인 띠. follow(z, bend)에서 bend(z) = 그 지점의 길 가운데 x
+export function curvy(T, scene, {width = 9.6, lanes = 3, segs = 64, seg = 3, tile = 10, color = "#3a3d46", curb, line} = {}) {
+  const n = segs + 1, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), nor = new Float32Array(n * 6), idx = []; for (let i = 0; i < n; i++) { nor[i * 6 + 1] = nor[i * 6 + 4] = 1; uv[i * 4] = 0; uv[i * 4 + 2] = 1; if (i < segs) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+  const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.BufferAttribute(uv, 2)); geo.setAttribute("normal", new T.BufferAttribute(nor, 3)); geo.setIndex(idx);
+  const m = new T.Mesh(geo, new T.MeshLambertMaterial({map: roadTex(T, lanes, color, curb, line)})); m.frustumCulled = false; scene.add(m); const hw = width / 2 + .6;
+  return {mesh: m, follow: (z, bend) => { const z0 = Math.ceil(z / seg) * seg + 4 * seg; for (let i = 0; i < n; i++) { const zw = z0 - i * seg, x = bend(zw); pos[i * 6] = x - hw; pos[i * 6 + 1] = .01; pos[i * 6 + 2] = zw; pos[i * 6 + 3] = x + hw; pos[i * 6 + 4] = .01; pos[i * 6 + 5] = zw; uv[i * 4 + 1] = uv[i * 4 + 3] = -zw / tile; } geo.attributes.position.needsUpdate = true; geo.attributes.uv.needsUpdate = true; }};
 }
 
 // 바닥(잔디·광장): 색 알갱이 무늬
@@ -38,8 +49,8 @@ export function floor(T, scene, base = "#4f8f46", size = 500) {
 // 길가에 소품을 줄지어 세우고 지나간 것은 앞으로 다시 보낸다. list = [[이름, 높이, 가로/세로, 길에서 떨어진 거리], ...]
 export function roadside(T, scene, list, {step = 9, count = 40, edge = 6} = {}) {
   const items = [], span = step * count / 2;
-  for (let i = 0; i < count; i++) { const [name, h, a, off = 0] = list[Math.floor(i / 2) % list.length], s = prop(T, name, h, a), side = i % 2 ? -1 : 1; s.position.set(side * (edge + off), 0, -Math.floor(i / 2) * step - (side > 0 ? step / 2 : 0)); scene.add(s); items.push(s); }
-  return {items, follow: z => items.forEach(s => { if (s.position.z > z + 6) s.position.z -= span; })};
+  for (let i = 0; i < count; i++) { const [name, h, a, off = 0] = list[Math.floor(i / 2) % list.length], s = prop(T, name, h, a), side = i % 2 ? -1 : 1; s.userData.off = side * (edge + off); s.position.set(s.userData.off, 0, -Math.floor(i / 2) * step - (side > 0 ? step / 2 : 0)); scene.add(s); items.push(s); }
+  return {items, follow: (z, bend) => items.forEach(s => { if (s.position.z > z + 6) s.position.z -= span; if (bend) s.position.x = s.userData.off + bend(s.position.z); })}; // bend를 주면 굽은 길을 따라 선다
 }
 
 // 부드러운 그림 조각(캔버스로 그림): 구름·빛 덩어리
