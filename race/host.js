@@ -1,7 +1,7 @@
 // 기술 파티 — 선생님(프로젝터) 화면. 미니게임 5개를 무작위로 뽑아 같은 시간표로 진행하고, 게임마다 순위 점수를 매겨 1등을 정한다.
 import {avatarURL, connect, sfx, music as playMusic, musicMute, musicIsOff} from "./core.js";
 let trying = false; const music = n => playMusic(trying ? "" : n);
-import {GAMES, TL, CYCLE, makePlan} from "./party.js";
+import {GAMES, TL, CYCLE, makePlan, fits} from "./party.js";
 
 const $ = id => document.getElementById(id);
 const PTS = [10, 8, 6, 5, 4, 3, 2];          // 게임 순위 점수(8등부터 2점, 참여 0점이면 1점)
@@ -31,7 +31,7 @@ async function start() {
 }
 $("b-new").onclick = () => { if (H.phase === "party" && !confirm("진행 중인 파티를 버리고 새 코드로 시작할까요?")) return; try { localStorage.setItem("party-code", newCode()); } catch {} location.reload(); };
 $("b-start").onclick = () => { if (!players().length) return alert("아직 들어온 학생이 없어요.");
-  H = {phase: "party", plan: makePlan(), t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
+  H = {phase: "party", topic: $("b-topic").value, plan: makePlan($("b-topic").value), t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
 $("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, i = Math.floor(el / CYCLE), sub = el - i * CYCLE, marks = [TL.ready, TL.ready + TL.how, TL.ready + TL.how + TL.play, CYCLE], nx = marks.find(m => m > sub + .5);
   H.t0 -= (nx - sub) * 1000; push(); };
 
@@ -44,7 +44,7 @@ $("b-snd").textContent = musicIsOff() ? "🔇" : "🔊"; $("b-snd").onclick = ()
 function tick() {
   const ps = players(), aw = ps.filter(p => p.away).length; $("info").textContent = `코드 ${code} · 입장 ${ps.length}명` + (aw ? ` · 👀 다른 화면 ${aw}명` : "");
   $("b-mng").textContent = aw ? `👥 학생 관리 (👀${aw})` : "👥 학생 관리"; $("b-mng").classList.toggle("alert", !!aw); if (!$("mng").hidden) mngList(ps);
-  $("b-start").hidden = H.phase === "party"; $("b-skip").hidden = H.phase !== "party";
+  $("b-topic").disabled = H.phase === "party"; $("b-start").hidden = H.phase === "party"; $("b-skip").hidden = H.phase !== "party";
   if (H.phase === "lobby" || H.phase === "end" && false) { music("lobby"); show("lobby"); bg("key"); $("cnt").textContent = ps.length;
     setHTML($("crowd"), ps.sort((a, b) => a.no - b.no).map(p => `<div class="who"><img src="${face(p.ava)}" alt=""><span>${p.no}. ${esc(p.name)}</span>${flag(p)}</div>`).join("")); return; }
   if (H.phase === "end") { music("win"); return endView(ps); }
@@ -95,8 +95,8 @@ $("mng-list").onclick = e => { const r = e.target.closest("[data-ren]"), k = e.t
   if (k) { const p = players().find(x => x.uid === k.dataset.kick); if (!p || !confirm(`${p.no}번 ${p.name}을(를) 내보낼까요?\n(학생 화면이 입장 화면으로 돌아가요. 다시 들어올 수는 있어요.)`)) return;
     H.ctl = {...H.ctl, [p.uid]: {k: net.now()}}; delete H.tot[p.uid]; push(); $("mng-list").dataset.sig = ""; mngList(players()); } };
 // ── 게임 미리 해보기(점검용): 선생님 화면 위에 학생 화면을 띄워 한 게임만 혼자 해 본다 ──
-$("b-try").onclick = () => { trying = true; music(""); $("try").hidden = false; $("try-list").innerHTML = Object.entries(GAMES).map(([id, g]) => `<button type="button" data-try="${id}" style="background-image:linear-gradient(#0b1020aa,#0b1020ee),url(img/${g.bg || "key"}.webp)"><span>${g.icon}</span><b>${g.name}</b><small>${g.view === "3D" ? "🕶️ 3D" : "🖼️ 2D"}${g.live ? " · 실시간" : ""}</small></button>`).join(""); $("try-frame").hidden = true; $("try-list").hidden = false; };
-$("try-list").onclick = e => { const b = e.target.closest("[data-try]"); if (!b) return; const f = $("try-frame"); f.src = "./?try=" + b.dataset.try + (location.hash === "#test" ? "#test" : ""); f.hidden = false; $("try-list").hidden = true; $("try-back").hidden = false; };
+$("b-try").onclick = () => { trying = true; music(""); $("try").hidden = false; $("try-list").innerHTML = Object.entries(GAMES).filter(([, g]) => fits(g, $("b-topic").value)).map(([id, g]) => `<button type="button" data-try="${id}" style="background-image:linear-gradient(#0b1020aa,#0b1020ee),url(img/${g.bg || "key"}.webp)"><span>${g.icon}</span><b>${g.name}</b><small>${g.view === "3D" ? "🕶️ 3D" : "🖼️ 2D"}${g.live ? " · 실시간" : ""}</small></button>`).join(""); $("try-frame").hidden = true; $("try-list").hidden = false; };
+$("try-list").onclick = e => { const b = e.target.closest("[data-try]"); if (!b) return; const f = $("try-frame"); f.src = "./?try=" + b.dataset.try + "&topic=" + $("b-topic").value + (location.hash === "#test" ? "#test" : ""); f.hidden = false; $("try-list").hidden = true; $("try-back").hidden = false; };
 $("try-back").onclick = () => { $("try-frame").src = "about:blank"; $("try-frame").hidden = true; $("try-list").hidden = false; $("try-back").hidden = true; };
 $("try-x").onclick = () => { trying = false; $("try-frame").src = "about:blank"; $("try").hidden = true; $("try-back").hidden = true; };
 start();

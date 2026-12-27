@@ -1,6 +1,6 @@
 // 기술 파티 1인칭 3D 미니게임 2차
 import {label} from "./games3d.js";
-import {pick, shuffle, VEH, VCAT, COMM, OX, MCQ} from "./qs.js";
+import {pick, shuffle, VEH, VCAT, COMM, OX, MCQ, allowed} from "./qs.js";
 import * as M from "./models.js";
 import {asset} from "./assets.js";
 import * as S from "./scenery.js";
@@ -13,7 +13,7 @@ const box = (T, w, h, d, col) => new T.Mesh(new T.BoxGeometry(w, h, d), new T.Me
 
 export const G3B = {
   // 🚆 1인칭 열차: 선로 전환기를 바꾸면 실제로 그쪽 선로로 들어간다
-  train: {name: "열차 기관사", icon: "🚆", view: "3D", bg: "rail", how: "열차 기관사가 되어 굽은 선로를 달려요! <b>▲ 가속 · ▼ 제동</b>을 <b>누르고 있으면</b> 속도가 바뀌어요. 역이 보이면 미리 속도를 줄여 <b>정지선에 딱 멈추고</b> 손님을 태워요. 멈추면 나오는 <b>출발 퀴즈</b>를 맞히면 보너스! <b>제한 속도 구간</b>에서는 천천히!", start(c) {
+  train: {topic: "t", name: "열차 기관사", icon: "🚆", view: "3D", bg: "rail", how: "열차 기관사가 되어 굽은 선로를 달려요! <b>▲ 가속 · ▼ 제동</b>을 <b>누르고 있으면</b> 속도가 바뀌어요. 역이 보이면 미리 속도를 줄여 <b>정지선에 딱 멈추고</b> 손님을 태워요. 멈추면 나오는 <b>출발 퀴즈</b>를 맞히면 보너스! <b>제한 속도 구간</b>에서는 천천히!", start(c) {
     const {T, scene, camera} = c; M.sky(T, scene, "#5aa8ff", "#cfe6f5", [40, 190]);
     const bend = z => 16 * Math.sin(z / 62) + 5 * Math.sin(z / 27), GAP = 175, FIRST = 110, NAMES = ["수송역", "통신역", "정보역", "기술역", "미래역", "에너지역"];
     const pano = S.panorama(T, scene, "pano-sky", {horizon: .21, sky: "#3f8fe0", wide: true}), ground = S.floor(T, scene, "#5c9a4c"), trees = S.roadside(T, scene, [["tree", 6.5, .99, 3], ["tree", 5, .99, 8], ["lamp-red", 6, .38, 1], ["tree", 7, .99, 5]], {step: 8, count: 40, edge: 8});
@@ -26,7 +26,7 @@ export const G3B = {
     for (let k = 0; k < 3; k++) mkStation(k);
     let z = 0, v = 0, thr = 0, st = 0, riders = 0, quiz = null, wait = 0, gave = 0, overT = 0, uiT = 0, shake = 0;
     c.ui.innerHTML = `<div class="pad3"><button type="button" data-k="1">▲<small>가속</small></button><button type="button" data-k="-1">▼<small>제동</small></button></div><div class="speedo"><b id="sp">0</b><small>km/h</small></div><div class="depth" id="next">다음 역</div>`;
-    M.overlay(c, "cockpit-train"); const spEl = c.ui.querySelector("#sp"), nextEl = c.ui.querySelector("#next");
+    camera.far = 900; camera.updateProjectionMatrix(); M.overlay(c, "cockpit-train"); const spEl = c.ui.querySelector("#sp"), nextEl = c.ui.querySelector("#next");
     c.ui.querySelectorAll("[data-k]").forEach(b => { b.onpointerdown = e => { e.stopPropagation(); thr = +b.dataset.k; try { b.setPointerCapture(e.pointerId); } catch {} }; b.onpointerup = b.onpointercancel = () => thr = 0; });
     c.on(window, "keydown", e => { if (e.key === "ArrowUp") thr = 1; if (e.key === "ArrowDown") thr = -1; }); c.on(window, "keyup", e => { if (e.key === "ArrowUp" || e.key === "ArrowDown") thr = 0; });
     const depart = s => { s.state = 2; quiz?.remove(); quiz = null; c.banner("🚆 출발! ▲ 가속"); };
@@ -117,7 +117,7 @@ export const G3B = {
     const rk = S.prop(T, "rocketback", 2.8, .89); rk.center.set(.5, .5); scene.add(rk); const flame = S.glow(T, "#ff9a3d", 3); scene.add(flame);
     const planet = M.earth(T, 16); scene.add(planet); const moon = M.asteroid(T); moon.scale.setScalar(5); scene.add(moon);
     const BX = Math.min(7, 1.5 + 4.2 * c.W() / c.H()), BY = 3.8; let z = 0, px = 0, py = 0, vx = 0, vy = 0, sx = 0, sy = 0, items = [], sp = 1, el = 0, mi = -1, streak = 0, hurt = 0, drag = null; const keys = {};
-    const MS = shuffle([{q: "🚀 우주 수송 수단 고리만!", pool: VEH, ok: v => v.c === "우주"}, {q: "✈️ 항공 수송 수단 고리만!", pool: VEH, ok: v => v.c === "항공"}, {q: "📶 무선 통신 고리만!", pool: COMM, ok: v => v.c === "무선"}, {q: "🚢 해상 수송 수단 고리만!", pool: VEH, ok: v => v.c === "해상"}, {q: "🔌 유선 통신 고리만!", pool: COMM, ok: v => v.c === "유선"}]);
+    const MS = shuffle([{q: "🚀 우주 수송 수단 고리만!", pool: VEH, ok: v => v.c === "우주"}, {q: "✈️ 항공 수송 수단 고리만!", pool: VEH, ok: v => v.c === "항공"}, {q: "📶 무선 통신 고리만!", pool: COMM, ok: v => v.c === "무선"}, {q: "🚢 해상 수송 수단 고리만!", pool: VEH, ok: v => v.c === "해상"}, {q: "🔌 유선 통신 고리만!", pool: COMM, ok: v => v.c === "유선"}, {q: "🚗 육상 수송 수단 고리만!", pool: VEH, ok: v => v.c === "육상"}].filter(m => allowed(m.pool)));
     c.ui.innerHTML = `<div class="stick"><i></i></div>`; const stick = c.ui.firstChild, knob = stick.firstChild;
     c.on(window, "pointerdown", e => { drag = {x: e.clientX, y: e.clientY}; stick.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; knob.style.transform = ""; });
     c.on(window, "pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, m = Math.max(1, Math.hypot(dx, dy) / 70); sx = dx / 70 / m; sy = -dy / 70 / m; knob.style.transform = `translate(${sx * 34}px,${-sy * 34}px)`; });
@@ -141,7 +141,7 @@ export const G3B = {
   }},
 
   // 📡 안테나 조준: 움직이는 위성에 조준을 계속 맞추기
-  dish: {name: "위성 관제 센터", icon: "📡", view: "3D", bg: "space", how: "우주 관제 센터예요! 임무를 읽고 하늘을 떠다니는 것 중 <b>알맞은 위성</b>을 찾아요. 조준(⊕)을 <b>손가락으로 끌어</b> 그 위성을 계속 따라가면 <b>자동으로 조준이 잠기고 신호 빔</b>이 나가요. 틀린 위성을 쏘면 감점! 우주 쓰레기는 회수 임무 때만 잡아요.", start(c) {
+  dish: {topic: "c", name: "위성 관제 센터", icon: "📡", view: "3D", bg: "space", how: "우주 관제 센터예요! 임무를 읽고 하늘을 떠다니는 것 중 <b>알맞은 위성</b>을 찾아요. 조준(⊕)을 <b>손가락으로 끌어</b> 그 위성을 계속 따라가면 <b>자동으로 조준이 잠기고 신호 빔</b>이 나가요. 틀린 위성을 쏘면 감점! 우주 쓰레기는 회수 임무 때만 잡아요.", start(c) {
     const {T, scene, camera} = c; sky(T, scene, 0x0a1230, [30, 200]); M.backdrop(T, scene, "nebula");
     const stars = new T.Points(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(Array.from({length: 1200}, () => (Math.random() - .5) * 200), 3)), new T.PointsMaterial({color: 0xffffff, size: .3})); scene.add(stars);
     const planet = M.earth(T, 44); planet.position.set(0, -44, -40); scene.add(planet);

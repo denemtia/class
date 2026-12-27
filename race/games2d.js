@@ -1,7 +1,7 @@
 // 기술 파티 2D 미니게임. 각 게임: {name, icon, view, how, start(ctx)} → {update(dt, t), stop()}
 // ctx: g(2D 캔버스), W(), H(), ui(위에 겹치는 div), add(점수), toast(글, 좋음?), on(대상, 이벤트, 함수), ava
 import {avatar, roundRect, COLORS, sfx, beep, splash} from "./core.js";
-import {pick, shuffle, VEH, VCAT, COMM, DATA, FLOW, MCQ, HIST, MORSE} from "./qs.js";
+import {pick, shuffle, VEH, VCAT, COMM, DATA, FLOW, MCQ, HIST} from "./qs.js";
 
 const IMG = {}; export const img = n => IMG[n] ||= (() => { const i = new Image(); i.src = `img/${n}.webp`; return i; })();
 // 그림을 가운데(cx, cy) 기준 높이 h로 그린다. 아직 안 불러왔으면 false
@@ -35,7 +35,7 @@ export const G2D = {
   // 🃏 연표 카드 뒤집기: 탈것과 발명 연도 짝 맞추기
 
   // 📡 모스 부호 리듬: 짧게 탭 = · , 길게 누르기 = −
-  cargo: {name: "컨테이너 싣기", icon: "🚢", view: "2D", bg: "harbor", how: "크레인에 매달린 컨테이너를 배에 실어요! <b>갑판의 칸을 탭</b>하면 그 자리에 내려놓아요. 무거운 짐(숫자가 큰 것)이 한쪽에 몰리면 <b>배가 기울어 쏟아져요</b> — 좌우 무게를 맞추세요. 맨 아래층을 다 채우면 <b>출항 보너스</b>! 배는 무게 중심이 가운데 있어야 안전해요.", start(c) {
+  cargo: {topic: "t", name: "컨테이너 싣기", icon: "🚢", view: "2D", bg: "harbor", how: "크레인에 매달린 컨테이너를 배에 실어요! <b>갑판의 칸을 탭</b>하면 그 자리에 내려놓아요. 무거운 짐(숫자가 큰 것)이 한쪽에 몰리면 <b>배가 기울어 쏟아져요</b> — 좌우 무게를 맞추세요. 맨 아래층을 다 채우면 <b>출항 보너스</b>! 배는 무게 중심이 가운데 있어야 안전해요.", start(c) {
     const COLS = 8, MAXH = 4, LIMIT = 11, WCOL = ["#4d8dff", "#ffb23d", "#ff5b5b"]; let grid, piece, tilt = 0, spill = 0, hover = -1, timer = 0, fall = null;
     const newPiece = () => { piece = {wide: Math.random() < .3 ? 2 : 1, wt: 1 + R(3)}; timer = 4.5; }, reset = () => { grid = Array.from({length: MAXH}, () => Array(COLS).fill(null)); }; reset(); newPiece();
     const hgt = col => { let r = 0; while (r < MAXH && grid[r][col]) r++; return r; }, tq = () => grid.reduce((a, row) => a + row.reduce((b, v, j) => b + (v ? v.wt / v.wide * (j - (COLS - 1) / 2) : 0), 0), 0);

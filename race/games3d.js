@@ -1,5 +1,5 @@
 // 기술 파티 3D(1인칭) 미니게임. ctx에 T(three), scene, camera, renderer가 더해진다.
-import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, FLOW} from "./qs.js";
+import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, FLOW, allowed} from "./qs.js";
 import {sky, tree, building, cloud, cone, cockpit, backdrop, overlay} from "./models.js";
 import {COLORS, sfx, zap} from "./core.js";
 import {asset} from "./assets.js";
@@ -123,12 +123,12 @@ export const G3D = {
     c.on(renderer.domElement, "pointermove", aimAt);
     const shot = (e, hit) => { const r = aimAt(e), x1 = e.clientX - r.left, y1 = e.clientY - r.top, x0 = r.width * .74, y0 = r.height * .62, len = Math.hypot(x1 - x0, y1 - y0); tracer.style.cssText = `left:${x0}px;top:${y0}px;width:${len}px;transform:rotate(${Math.atan2(y1 - y0, x1 - x0)}rad);opacity:1;transition:none`; requestAnimationFrame(() => { tracer.style.transition = "opacity .18s"; tracer.style.opacity = 0; }); aim.classList.remove("hit", "miss"); void aim.offsetWidth; aim.classList.add(hit ? "hit" : "miss"); pew(hit); };
     const missions = shuffle([
-      {q: "📶 무선 통신만!", pool: COMM.map(x => [`${x.e} ${x.n}`, x.c === "무선"])},
-      {q: "🚢 해상 수송만!", pool: VEH.map(x => [`${x.e} ${x.n}`, x.c === "해상"])},
-      {q: "📋 ‘정보’만!", pool: DATA.map(x => [x.t, x.c === "정보"])},
-      {q: "✈️ 항공 수송만!", pool: VEH.map(x => [`${x.e} ${x.n}`, x.c === "항공"])},
-      {q: "📥 받는 장치(수신)만!", pool: FLOW.map(x => [`${x.e} ${x.n}`, x.c === "수신"])},
-    ]);
+      {q: "📶 무선 통신만!", src: COMM, pool: COMM.map(x => [`${x.e} ${x.n}`, x.c === "무선"])},
+      {q: "🚢 해상 수송만!", src: VEH, pool: VEH.map(x => [`${x.e} ${x.n}`, x.c === "해상"])},
+      {q: "📋 ‘정보’만!", src: DATA, pool: DATA.map(x => [x.t, x.c === "정보"])},
+      {q: "✈️ 항공 수송만!", src: VEH, pool: VEH.map(x => [`${x.e} ${x.n}`, x.c === "항공"])},
+      {q: "📥 받는 장치(수신)만!", src: FLOW, pool: FLOW.map(x => [`${x.e} ${x.n}`, x.c === "수신"])},
+    ].filter(m => allowed(m.src)));
     let el = 0, spawn = 0, targets = [], mi = -1; const ray = new T.Raycaster(), v2 = new T.Vector2();
     c.on(renderer.domElement, "pointerdown", e => { const r = renderer.domElement.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(v2, camera);
       kick = .15; const hit = ray.intersectObjects(targets.map(o => o.disc))[0]; shot(e, !!hit); if (!hit) return; const o = targets.find(x => x.disc === hit.object); if (!o || o.dead) return; o.dead = true;

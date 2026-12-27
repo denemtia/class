@@ -109,6 +109,11 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 .opts2{position:absolute;left:0;right:0;bottom:calc(128px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:14px;pointer-events:none!important;z-index:2}.opts2 span{font-size:20px;color:#fff;padding:6px 16px;border-radius:14px;border:3px solid #fff}.opts2 .a{background:#d93a52}.opts2 .b{background:#2f62d9}
 #gui .tyquiz{z-index:3;top:150px}
 /* 교통 타이쿤: 살 수 있을 때만 버튼이 밝게 빛나고, 문제 상자는 왼쪽 아래(교차로를 안 가리게) */
+/* 카트 레이싱: 아이템·드리프트 버튼, 문제 띠 */
+.kbtn{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));width:min(22vw,112px);height:min(22vw,112px);border-radius:50%;border:5px solid #fff;font-size:min(9vw,44px);line-height:1;color:#fff;box-shadow:0 7px 0 #0008;touch-action:none}.kbtn small{display:block;font-size:12px;font-weight:800;margin-top:2px}
+.kitem{left:16px;background:radial-gradient(circle at 35% 30%,#c58bff,#6a2fd0)}.kitem:disabled{filter:grayscale(1) brightness(.6)}.kitem:not(:disabled){animation:canbuy 1s infinite alternate}
+.kdrift{right:16px;background:radial-gradient(circle at 35% 30%,#7fe0ff,#1670c9)}.kdrift.on{background:radial-gradient(circle at 35% 30%,#ffd27a,#e0661a);transform:scale(.94)}
+.kquiz{position:absolute;left:50%;top:92px;transform:translateX(-50%);width:min(94vw,640px);background:#0b1230f2;border:3px solid #ff9a1f;border-radius:16px;padding:8px 10px 12px;text-align:center;z-index:5;overflow:hidden}.kquiz b{display:block;color:#fff;font-size:clamp(15px,2.6vw,21px);margin-bottom:6px}.kquiz div{display:flex;gap:8px}.kquiz button{flex:1;padding:10px 4px;border-radius:12px;border:2px solid #ffd93d;background:#fff;color:#1a2040;font-size:clamp(14px,2.4vw,19px);font-weight:800}.kquiz i{position:absolute;left:0;bottom:0;height:5px;background:#ff9a1f;width:100%}
 #gui .landq{top:50%;left:50%;transform:translate(-50%,-50%);z-index:5}
 #gui .tyshop~.tyquiz{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));left:10px}.tyquiz button{background:#ffffff;color:#1a2040;border:2px solid #ffd93d}
 .tyshop{align-items:center}.tyshop span{background:#000b;color:#ffd93d;font-weight:800;font-size:14px;padding:6px 10px;border-radius:10px}

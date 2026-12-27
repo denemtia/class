@@ -1,14 +1,14 @@
 // 기술 파티 2D 미니게임 2차
 import {roundRect, avatar, sfx, splash, COLORS, zap} from "./core.js";
 import {scene2, topCar, img, quizPop, pic, kid} from "./games2d.js";
-import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW, MCQ} from "./qs.js";
+import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW, MCQ, allowed, topic} from "./qs.js";
 
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
 const R = n => Math.floor(Math.random() * n);
 
 export const G2B = {
   // 🚦 교통 타이쿤: 교차로 3곳의 신호를 관리하고, 번 돈으로 센서 신호·ITS를 사서 자동화
-  traffic: {name: "교통 타이쿤", icon: "🚦", view: "2D", bg: "city", how: "교차로 <b>3곳</b>의 신호등을 <b>탭</b>해서 가로·세로 차를 번갈아 보내요. 차가 지나가면 💰! 부딪히거나 오래 기다리면 손해. 💰로 <b>📡 센서 신호</b>(감지→판단→작동 자동 제어)와 <b>🧠 ITS 교통 센터</b>를 사서 도시를 자동으로! 🚨경찰차는 먼저 보내 주세요.", start(c) {
+  traffic: {topic: "t", name: "교통 타이쿤", icon: "🚦", view: "2D", bg: "city", how: "교차로 <b>3곳</b>의 신호등을 <b>탭</b>해서 가로·세로 차를 번갈아 보내요. 차가 지나가면 💰! 부딪히거나 오래 기다리면 손해. 💰로 <b>📡 센서 신호</b>(감지→판단→작동 자동 제어)와 <b>🧠 ITS 교통 센터</b>를 사서 도시를 자동으로! 🚨경찰차는 먼저 보내 주세요.", start(c) {
     const sheet = img("cars"), Q = [
       {q: "신호등이 차를 감지해 스스로 바뀌는 것은 어떤 원리?", o: ["감지 → 판단 → 작동", "송신 → 전송 → 수신", "자료 → 정보"]},
       {q: "정보 통신으로 교통을 관리하는 시스템은?", o: ["지능형 교통 시스템(ITS)", "증기 기관", "자기 부상"]},
@@ -17,7 +17,8 @@ export const G2B = {
       {q: "차 위치를 알려 주는 위성 신호는?", o: ["GPS", "블루투스", "적외선"]},
       {q: "교통 카메라가 찍은 차량 수는 정리 전엔?", o: ["자료", "정보", "지식"]},
       {q: "자동차는 어떤 수송 수단?", o: ["육상", "해상", "항공"]},
-      {q: "하이패스 단말기는 어떤 통신?", o: ["무선", "유선", "우편"]}];
+      {q: "하이패스 단말기는 어떤 통신?", o: ["무선", "유선", "우편"]}].filter(q => topic() !== "t" || !/정보|자료|통신|GPS|무선/.test(q.q + q.o[0]));
+    if (topic() === "t") Q.push(...MCQ.map(q => ({q: q.q, o: q.opts}))); /* 수송만 하는 학년: 통신 문제는 빼고 수송 문제로 채운다 */
     const X = [.2, .5, .8], sig = X.map(() => ({g: "h", cool: 0, auto: false})); let cars = [], sh = .5, sv = X.map(() => 1 + Math.random()), money = 0, happy = 100, its = false, qT = 12, quiz = null, el = 0, shopCan = -1;
     const geo = () => { const w = c.W(), h = c.H(), L = Math.max(26, Math.min(40, h * .05)); return {w, h, L, cy: h * .5, xs: X.map(x => x * w), v: Math.max(80, w * .11), cw: L * 1.5}; };
     const earn = n => { money += n; if (n > 0) c.add(n); };
@@ -69,7 +70,7 @@ export const G2B = {
   }},
 
   // 💡 광케이블 잇기: 조각을 돌려 빛을 집까지
-  fiber: {name: "광케이블 깔기", icon: "💡", view: "2D", bg: "key", how: "통신국에서 나온 <b>빛</b>을 광케이블로 <b>모든 집</b>까지 보내요! 케이블 조각을 <b>탭해서 돌려</b> 길을 이어요. 갈림(분배기) 조각은 빛을 여러 집으로 나눠 줘요. 집에 불이 다 켜지면 다음 동네! 광케이블은 <b>전기 대신 빛</b>으로 정보를 보내서 빠르고 멀리 가요.", start(c) {
+  fiber: {topic: "c", name: "광케이블 깔기", icon: "💡", view: "2D", bg: "key", how: "통신국에서 나온 <b>빛</b>을 광케이블로 <b>모든 집</b>까지 보내요! 케이블 조각을 <b>탭해서 돌려</b> 길을 이어요. 갈림(분배기) 조각은 빛을 여러 집으로 나눠 줘요. 집에 불이 다 켜지면 다음 동네! 광케이블은 <b>전기 대신 빛</b>으로 정보를 보내서 빠르고 멀리 가요.", start(c) {
     // 조각 = 열린 방향 4비트(0 위·1 오른쪽·2 아래·3 왼쪽). 돌리면 비트가 한 칸씩 돈다
     const D = [[-1, 0], [0, 1], [1, 0], [0, -1]], rotm = (m, k) => { let o = 0; for (let d = 0; d < 4; d++) if (m >> d & 1) o |= 1 << ((d + k) % 4); return o; };
     let N = 4, lvl = 0, mask, rot, sr, homes, flash = 0, done0 = 0, speedUp = 1;
@@ -111,7 +112,7 @@ export const G2B = {
   }},
 
   // 📨 패킷 배달: 넓은 인터넷 망에서 라우터마다 문제의 정답 쪽 길로 패킷을 보낸다
-  packet: {name: "패킷 배달 대작전", icon: "📨", view: "2D", bg: "key", how: "편지(📨)는 <b>패킷</b>이 되어 라우터를 거쳐 목적지 컴퓨터(🖥️)로 가요. 라우터마다 <b>문제</b>가 나오면 길 위의 <b>정답 쪽 라우터를 탭</b>! 정답 길은 목적지로 가까워지고, 틀리면 패킷이 헤매요.", start(c) {
+  packet: {topic: "c", name: "패킷 배달 대작전", icon: "📨", view: "2D", bg: "key", how: "편지(📨)는 <b>패킷</b>이 되어 라우터를 거쳐 목적지 컴퓨터(🖥️)로 가요. 라우터마다 <b>문제</b>가 나오면 길 위의 <b>정답 쪽 라우터를 탭</b>! 정답 길은 목적지로 가까워지고, 틀리면 패킷이 헤매요.", start(c) {
     const BANK = [
       {q: "정보를 작게 나눈 조각은?", o: ["패킷", "택배", "엽서"]}, {q: "패킷이 갈 길을 골라 주는 장치는?", o: ["라우터", "스피커", "프린터"]},
       {q: "인터넷에서 컴퓨터의 주소는?", o: ["IP 주소", "우편 번호", "전화번호부"]}, {q: "정보를 보내는 단계는?", o: ["송신", "수신", "저장"]},
@@ -154,7 +155,7 @@ export const G2B = {
   // 🚲 자전거 변속 언덕 레이스: 길에 맞는 기어를 골라 멀리 가기
 
   // 📜 연표 쌓기: 떨어지는 발명 카드를 연표 칸에
-  tower: {name: "통신탑 쌓기", icon: "🗼", view: "2D", bg: "city", how: "크레인에 매달린 <b>철탑 조각</b>이 좌우로 흔들려요. 탑 바로 위에 왔을 때 <b>화면을 탭</b>해서 떨어뜨려요! 딱 맞게 쌓을수록 점수가 커요. 통신탑은 <b>높을수록 전파가 멀리</b> 가요. 중간에 나오는 퀴즈도 맞혀 보세요.", start(c) {
+  tower: {topic: "c", name: "통신탑 쌓기", icon: "🗼", view: "2D", bg: "city", how: "크레인에 매달린 <b>철탑 조각</b>이 좌우로 흔들려요. 탑 바로 위에 왔을 때 <b>화면을 탭</b>해서 떨어뜨려요! 딱 맞게 쌓을수록 점수가 커요. 통신탑은 <b>높을수록 전파가 멀리</b> 가요. 중간에 나오는 퀴즈도 맞혀 보세요.", start(c) {
     let stack = [0], sw = 0, dir = 1, drop = null, streak = 0, camY = 0, miss = 0, fx = [];
     const fire = () => { if (!drop) { drop = {x: sw, y: 0, vy: 0}; sfx("tap"); } }; c.on(window, "pointerdown", e => { if (!e.target.closest("button")) fire(); }); c.on(window, "keydown", e => { if (e.code === "Space") fire(); });
     const quiz = quizPop(c, 15);
@@ -211,7 +212,7 @@ export const G2B = {
       g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, `🚩 내 땅 ${myN}칸` + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
     }};
   }},
-  orbit: {name: "인공위성 발사 센터", icon: "🛰️", view: "2D", bg: "space", how: "임무에 맞는 <b>궤도</b>에 위성을 올려요! <b>발사 버튼을 누르고 있으면</b> 출력이 오르내려요. 임무 카드의 <b>색 칸</b>에 왔을 때 손을 떼면 발사! 낮은 궤도는 지구 사진, 중간 궤도는 GPS, 높은 정지 궤도는 방송·기상 위성이 써요. <b>우주 쓰레기</b>가 지나갈 때는 기다려요.", start(c) {
+  orbit: {topic: "c", name: "인공위성 발사 센터", icon: "🛰️", view: "2D", bg: "space", how: "임무에 맞는 <b>궤도</b>에 위성을 올려요! <b>발사 버튼을 누르고 있으면</b> 출력이 오르내려요. 임무 카드의 <b>색 칸</b>에 왔을 때 손을 떼면 발사! 낮은 궤도는 지구 사진, 중간 궤도는 GPS, 높은 정지 궤도는 방송·기상 위성이 써요. <b>우주 쓰레기</b>가 지나갈 때는 기다려요.", start(c) {
     const ORB = [{n: "낮은 궤도", col: "#5cffb0", z: [.14, .36], fact: "낮은 궤도는 지구와 가까워 사진이 또렷해요"}, {n: "중간 궤도", col: "#ffd93d", z: [.42, .64], fact: "GPS 위성 여러 대가 중간 궤도에서 위치를 알려 줘요"}, {n: "정지 궤도", col: "#ff7ad9", z: [.7, .92], fact: "정지 궤도 위성은 지구와 같이 돌아 늘 같은 하늘에 있어요"}];
     const JOBS = shuffle([{t: "🗺 지도 사진 위성", o: 0}, {t: "🌐 저궤도 인터넷 위성", o: 0}, {t: "🧭 GPS 위치 위성", o: 1}, {t: "🚗 내비게이션 위성", o: 1}, {t: "📺 방송 위성", o: 2}, {t: "🌦 기상 위성", o: 2}, {t: "📞 통신 위성", o: 2}]);
     let ji = 0, hold = false, pw = 0, dir = 1, rk = null, sats = [], streak = 0, boom = 0; const junk = [0, 1, 2].map(o => ({o, a: Math.random() * 2 - 1, v: (.25 + Math.random() * .2) * (o % 2 ? -1 : 1)}));
@@ -317,7 +318,7 @@ export const G2B = {
 
   // 🧺 바구니 받기: 떨어지는 것 중 미션에 맞는 것만
   catch: {name: "미션 바구니 받기", icon: "🧺", view: "2D", bg: "run", how: "바구니를 <b>좌우로 끌어서</b> 미션에 맞는 것만 받아요. 틀린 걸 받으면 점수가 깎여요!", start(c) {
-    const ms = shuffle([{q: "🛳️ 해상 수송만!", f: v => v.c === "해상", pool: VEH}, {q: "📶 무선만!", f: v => v.c === "무선", pool: COMM}, {q: "🚗 육상 수송만!", f: v => v.c === "육상", pool: VEH}, {q: "📥 수신 장치만!", f: v => v.c === "수신", pool: FLOW}]);
+    const ms = shuffle([{q: "🛳️ 해상 수송만!", f: v => v.c === "해상", pool: VEH}, {q: "📶 무선만!", f: v => v.c === "무선", pool: COMM}, {q: "🚗 육상 수송만!", f: v => v.c === "육상", pool: VEH}, {q: "📥 수신 장치만!", f: v => v.c === "수신", pool: FLOW}, {q: "✈️ 항공 수송만!", f: v => v.c === "항공", pool: VEH}, {q: "🔌 유선만!", f: v => v.c === "유선", pool: COMM}].filter(m => allowed(m.pool)));
     let el = 0, bx = .5, items = [], sp = 0, lastM = null;
     c.on(window, "pointermove", e => { if (e.buttons || e.pointerType === "touch") bx = e.clientX / c.W(); }); c.on(window, "pointerdown", e => { bx = e.clientX / c.W(); });
     c.on(window, "keydown", e => { if (e.key === "ArrowLeft") bx -= .08; if (e.key === "ArrowRight") bx += .08; });

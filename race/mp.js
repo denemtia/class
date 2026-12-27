@@ -1,6 +1,7 @@
 // 기술 파티 — 학생 화면. 선생님 화면이 정한 5게임을 같은 시간표로 진행한다(준비 3초 · 설명 8초 · 게임 45초 · 결과 5초).
 // 선생님은 자기 기록의 ctl[uid]로 이름 바꾸기(n)·내보내기(k: 시각)를 보낸다. 학생은 다른 화면으로 가면 away를 올린다.
 import {COLORS, HATS, avatar, avatarURL, connect, sfx, music} from "./core.js";
+import {setTopic} from "./qs.js";
 import {GAMES, TL, CYCLE, makePlan} from "./party.js";
 const $ = id => document.getElementById(id);
 const room = typeof ROOM === "string" ? ROOM : "";
@@ -51,7 +52,7 @@ function lobby() {
   show("lobby"); $("lb-ava").src = avatarURL(S.ava, 128); $("lb-name").textContent = `${S.no}번 ${S.name}`;
   $("lb-solo").hidden = !!room; $("lb-wait").hidden = !room; $("lb-prac").hidden = $("lb-prac-note").hidden = !room;
   $("lb-prac").onclick = () => { if (running !== -1 || plan()) return; const ids = Object.keys(GAMES); prac = true; play(-1, ids[Math.floor(Math.random() * ids.length)], now() + TL.play * 1000); };
-  $("lb-solo").onclick = () => { const f = new URLSearchParams(location.search).get("g"); solo = {plan: f && GAMES[f] ? [f] : makePlan(), t0: Date.now() + 500}; S.gs = {}; save(); };
+  $("lb-solo").onclick = () => { const f = new URLSearchParams(location.search).get("g"); solo = {plan: f && GAMES[f] ? [f] : makePlan(new URLSearchParams(location.search).get("topic")), t0: Date.now() + 500}; S.gs = {}; save(); };
 }
 
 // ── 시간표 따라가기 ──
@@ -93,6 +94,7 @@ async function getThree() {
   return three = {T, renderer};
 }
 async function play(i, gid, endAt) {
+  setTopic(solo || prac ? new URLSearchParams(location.search).get("topic") || (host && host.topic) : host && host.topic); // 문제 범위(학년별)
   running = i; cur = 0; let G = GAMES[gid] || GAMES.catch; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
   const ui = $("gui"), cv = $("cv"), cv3 = $("cv3"), g = cv.getContext("2d"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let toastT = 0;
