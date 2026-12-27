@@ -27,7 +27,7 @@ export const G3B = {
     let z = 0, v = 0, thr = 0, st = 0, riders = 0, quiz = null, wait = 0, gave = 0, overT = 0, uiT = 0, shake = 0;
     c.ui.innerHTML = `<div class="pad3"><button type="button" data-k="1">▲<small>가속</small></button><button type="button" data-k="-1">▼<small>제동</small></button></div><div class="speedo"><b id="sp">0</b><small>km/h</small></div><div class="depth" id="next">다음 역</div>`;
     M.overlay(c, "cockpit-train"); const spEl = c.ui.querySelector("#sp"), nextEl = c.ui.querySelector("#next");
-    c.ui.querySelectorAll("[data-k]").forEach(b => { b.onpointerdown = e => { e.stopPropagation(); thr = +b.dataset.k; b.setPointerCapture?.(e.pointerId); }; b.onpointerup = b.onpointercancel = () => thr = 0; });
+    c.ui.querySelectorAll("[data-k]").forEach(b => { b.onpointerdown = e => { e.stopPropagation(); thr = +b.dataset.k; try { b.setPointerCapture(e.pointerId); } catch {} }; b.onpointerup = b.onpointercancel = () => thr = 0; });
     c.on(window, "keydown", e => { if (e.key === "ArrowUp") thr = 1; if (e.key === "ArrowDown") thr = -1; }); c.on(window, "keyup", e => { if (e.key === "ArrowUp" || e.key === "ArrowDown") thr = 0; });
     const depart = s => { s.state = 2; quiz?.remove(); quiz = null; c.banner("🚆 출발! ▲ 가속"); };
     const ask = s => { const q = pick(MCQ), opts = shuffle(q.opts), el = document.createElement("div"); el.className = "tyquiz"; el.innerHTML = `<p>🚉 ${s.name} · 출발 퀴즈 ⭐100</p><b>${q.q}</b>` + opts.map((o, i) => `<button type="button" data-qa="${i}">${o}</button>`).join(""); c.ui.appendChild(el); quiz = el;
