@@ -80,7 +80,7 @@ function tick() {
 }
 function countdown(s) { show("card"); $("cd-big").textContent = Math.ceil(s); $("cd-title").textContent = "곧 시작!"; $("cd-how").textContent = ""; $("cd-badge").textContent = ""; $("cd-icon").textContent = "🎉"; }
 function ready(i, G, left) { if (!$("card").hidden && $("card").dataset.k === "r" + i) return void ($("cd-big").textContent = Math.ceil(left)); show("card"); $("card").dataset.k = "r" + i;
-  $("cd-icon").textContent = "🎲"; $("cd-title").textContent = `GAME ${i + 1} / 5`; $("cd-badge").textContent = ""; $("cd-how").textContent = "다음 게임을 뽑는 중…"; $("cd-big").textContent = Math.ceil(left); $("card").style.backgroundImage = ""; sfx("tap"); }
+  $("cd-icon").textContent = "🎲"; $("cd-title").textContent = `GAME ${i + 1} / ${host?.plan?.length || 5}`; $("cd-badge").textContent = ""; $("cd-how").textContent = "다음 게임을 뽑는 중…"; $("cd-big").textContent = Math.ceil(left); $("card").style.backgroundImage = ""; sfx("tap"); }
 function how(i, G, left) { if ($("card").dataset.k === "h" + i) return void ($("cd-big").textContent = Math.ceil(left)); show("card"); $("card").dataset.k = "h" + i;
   $("cd-icon").textContent = G.icon; $("cd-title").textContent = G.name; $("cd-badge").textContent = G.view === "3D" ? "🕶️ 1인칭 3D" : "🖼️ 2D"; $("cd-how").innerHTML = G.how; $("cd-big").textContent = Math.ceil(left);
   $("card").style.backgroundImage = `linear-gradient(#0b1020cc,#0b1020ee),url(img/${G.bg || "key"}.webp)`; sfx("unlock"); }
