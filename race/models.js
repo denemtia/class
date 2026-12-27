@@ -45,7 +45,7 @@ export function rocket(T) { return pic(T, "rocket", .8, 4.55); }
 export function satellite(T) { return pic(T, "satellite", 2.4, 2.08); }
 export function capsule(T) { return pic(T, "capsule", 2.1, 1.2); }
 export function parachute(T) { const g = pic(T, "chute", 3, 1.57, true); g.spr.position.y = -1.3; return g; }
-export function earth(T, r = 5) { return pic(T, "earth", r * 2, 1.16); }
+export function earth(T, r = 5) { return pic(T, "earth", r * 2, 1.01); }
 export function starfield(T, n = 1500, spread = 200) { return new T.Points(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(Array.from({length: n * 3}, () => (Math.random() - .5) * spread), 3)), new T.PointsMaterial({color: 0xffffff, size: .25})); }
 export function asteroid(T) { return pic(T, "asteroid", 1.3, 1.07); }
 

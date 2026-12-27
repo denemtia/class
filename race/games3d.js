@@ -1,7 +1,7 @@
 // 기술 파티 3D(1인칭) 미니게임. ctx에 T(three), scene, camera, renderer가 더해진다.
 import {pick, shuffle, VEH, VCAT, COMM, DATA, MCQ, FLOW} from "./qs.js";
 import {sky, tree, building, cloud, cone, cockpit, backdrop, overlay} from "./models.js";
-import {COLORS, sfx} from "./core.js";
+import {COLORS, sfx, zap} from "./core.js";
 import {asset} from "./assets.js";
 import * as S from "./scenery.js";
 
@@ -154,9 +154,8 @@ export const G3D = {
     const {T, scene, camera, renderer} = c; scene.background = new T.Color(0x0b1020); scene.fog = new T.Fog(0x0b1020, 10, 40); backdrop(T, scene, "shoot");
     scene.add(new T.AmbientLight(0xffffff, 1.2)); const pl = new T.PointLight(0xff4655, 30, 30); pl.position.set(0, 4, -4); scene.add(pl);
     camera.position.set(0, 0, 4); camera.rotation.set(0, 0, 0); scene.add(camera);
-    c.ui.insertAdjacentHTML("beforeend", `<img class="blaster" src="img/blaster.webp" alt=""><div class="bflash"></div><div class="tracer"></div><div class="aim"><i></i></div>`); const gun = c.ui.querySelector(".blaster"), flash = c.ui.querySelector(".bflash"), tracer = c.ui.querySelector(".tracer"), aim = c.ui.querySelector(".aim"); let kick = 0, AC;
-    // 사격음: 짧게 떨어지는 레이저 소리(파일 없이 바로 만든다)
-    const pew = hit => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(hit ? 1700 : 1300, t); o.frequency.exponentialRampToValueAtTime(170, t + .16); g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + .2); } catch {} };
+    c.ui.insertAdjacentHTML("beforeend", `<img class="blaster" src="img/blaster.webp" alt=""><div class="bflash"></div><div class="tracer"></div><div class="aim"><i></i></div>`); const gun = c.ui.querySelector(".blaster"), flash = c.ui.querySelector(".bflash"), tracer = c.ui.querySelector(".tracer"), aim = c.ui.querySelector(".aim"); let kick = 0;
+    const pew = zap;
     // 조준선은 손가락·마우스를 따라다니고, 쏘면 총구에서 그 자리까지 빛줄기가 나간다
     const aimAt = e => { const r = c.ui.getBoundingClientRect(); aim.style.left = e.clientX - r.left + "px"; aim.style.top = e.clientY - r.top + "px"; return r; };
     c.on(renderer.domElement, "pointermove", aimAt);

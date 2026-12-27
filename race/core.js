@@ -30,6 +30,10 @@ export async function connect(room) {
   let off = 0; db.onValue(db.ref(d, ".info/serverTimeOffset"), s => { off = s.val() || 0; });
   return {db, d, uid, me: db.ref(d, `escape/${room}/${uid}`), all: db.ref(d, `escape/${room}`), now: () => Date.now() + off};
 }
+// 파일 없이 바로 만드는 효과음: zap(레이저), splash(풍덩)
+let AC; const ac = () => AC ||= new (window.AudioContext || window.webkitAudioContext)();
+export const zap = hit => { try { const A = ac(), t = A.currentTime, o = A.createOscillator(), g = A.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(hit ? 1700 : 1300, t); o.frequency.exponentialRampToValueAtTime(170, t + .16); g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(A.destination); o.start(t); o.stop(t + .2); } catch {} };
+export const splash = () => { try { const A = ac(), t = A.currentTime, n = A.sampleRate * .5, buf = A.createBuffer(1, n, A.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const src = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); src.buffer = buf; f.type = "lowpass"; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(300, t + .45); g.gain.value = .35; src.connect(f).connect(g).connect(A.destination); src.start(t); } catch {} };
 export const sfx = (() => { const A = {}; return n => { try { const a = (A[n] ||= new Audio(`../escape/audio/sfx/${n}.mp3`)).cloneNode(); a.volume = .6; a.play().catch(() => {}); } catch {} }; })();
 
 // 배경 음악: 한 곡씩 반복. 선생님 화면(교실 스피커)에서 틀고, 학생은 혼자 연습·미리 해보기 때만.
