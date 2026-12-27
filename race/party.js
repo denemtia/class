@@ -10,7 +10,7 @@ export const GAMES = {...G2D, ...G3D, ...G2B, ...G3B, ...GLIVE};
 export const fits = (G, topic) => !G.topic || !topic || topic === "all" || G.topic === topic;
 export const makePlan = topic => [...Object.keys(GAMES).filter(k => !GAMES[k].live && fits(GAMES[k], topic)).sort(() => Math.random() - .5).slice(0, 4), "liverace"];
 const TEST = location.hash === "#test";
-export const TL = TEST ? {ready: 2, how: 3, play: 15, res: 3} : {ready: 3, how: 8, play: 45, res: 5};
+export const TL = TEST ? {ready: 2, how: 3, play: 15, res: 3} : {ready: 3, how: 8, play: 120, res: 6};
 export const CYCLE = TL.ready + TL.how + TL.play + TL.res;
 export const LIVE = TEST ? 30 : 180; /* 실시간 카트 레이싱 진행 시간(초). 3개 트랙을 1/3씩 달린다 */
 export const playLen = gid => GAMES[gid]?.live ? LIVE : TL.play;

@@ -50,51 +50,6 @@ export const G2B = {
       if (flash) { g.fillStyle = `rgba(124,240,255,${Math.min(.35, flash * .3)})`; g.fillRect(0, 0, w, h); }
     }};
   }},
-
-  // 📨 패킷 배달: 넓은 인터넷 망에서 라우터마다 문제의 정답 쪽 길로 패킷을 보낸다
-  packet: {topic: "c", name: "패킷 배달 대작전", icon: "📨", view: "2D", bg: "key", how: "편지(📨)는 <b>패킷</b>이 되어 라우터를 거쳐 목적지 컴퓨터(🖥️)로 가요. 라우터마다 <b>문제</b>가 나오면 길 위의 <b>정답 쪽 라우터를 탭</b>! 정답 길은 목적지로 가까워지고, 틀리면 패킷이 헤매요.", start(c) {
-    const BANK = [
-      {q: "정보를 작게 나눈 조각은?", o: ["패킷", "택배", "엽서"]}, {q: "패킷이 갈 길을 골라 주는 장치는?", o: ["라우터", "스피커", "프린터"]},
-      {q: "인터넷에서 컴퓨터의 주소는?", o: ["IP 주소", "우편 번호", "전화번호부"]}, {q: "정보를 보내는 단계는?", o: ["송신", "수신", "저장"]},
-      {q: "정보를 받는 단계는?", o: ["수신", "송신", "전송"]}, {q: "송신과 수신 사이 단계는?", o: ["전송", "저장", "출력"]},
-      {q: "빛으로 패킷을 보내는 선은?", o: ["광케이블", "고무줄", "전깃줄 장식"]}, {q: "선 없이 패킷을 보내는 것은?", o: ["와이파이", "랜선", "광케이블"]},
-      {q: "전 세계 컴퓨터를 잇는 망은?", o: ["인터넷", "도서관", "지하철"]}, {q: "나라 사이 바다 밑으로 잇는 선은?", o: ["해저 케이블", "빨랫줄", "전화 코드"]},
-      {q: "패킷이 목적지에 모이면?", o: ["다시 합쳐 원래 정보", "모두 버린다", "소리로 바뀐다"]}, {q: "길이 막히면 라우터는?", o: ["다른 길로 보낸다", "멈춘다", "패킷을 지운다"]},
-      {q: "멀리 떨어진 곳에 정보를 보내는 기술은?", o: ["통신", "조리", "재봉"]}, {q: "목적에 맞게 정리된 것은?", o: ["정보", "자료", "잡음"]},
-      {q: "무선 통신에 쓰이는 것은?", o: ["전파", "랜선", "동축 케이블"]}, {q: "통신 위성은 어디에?", o: ["우주(지구 둘레)", "바닷속", "땅속"]},
-      {q: "이메일을 보내는 쪽은?", o: ["송신자", "수신자", "라우터"]}, {q: "휴대폰으로 사진을 받는 것은?", o: ["수신", "송신", "전송"]}];
-    const C = 6, Rn = 3; let nodes, edges, adj, cur, goal, trail, q, choices, flash = 0, hops = 0;
-    const gen = () => { nodes = []; for (let r = 0; r < Rn; r++) for (let col = 0; col < C; col++) nodes.push({x: .08 + col * .168 + (Math.random() - .5) * .04, y: .32 + r * .2 + (Math.random() - .5) * .05, col, r});
-      edges = []; const id = (col, r) => r * C + col; for (let r = 0; r < Rn; r++) for (let col = 0; col < C; col++) { if (col < C - 1) edges.push([id(col, r), id(col + 1, r)]); if (r < Rn - 1 && Math.random() < .6) edges.push([id(col, r), id(col, r + 1)]); if (col < C - 1 && r < Rn - 1 && Math.random() < .45) edges.push([id(col, r), id(col + 1, r + 1)]); if (col < C - 1 && r > 0 && Math.random() < .45) edges.push([id(col, r), id(col + 1, r - 1)]); }
-      adj = nodes.map((_, i) => edges.filter(e => e.includes(i)).map(e => e[0] === i ? e[1] : e[0])); cur = id(0, R(Rn)); goal = id(C - 1, R(Rn)); trail = [cur]; hops = 0; ask(); };
-    const dist = () => { const d = nodes.map(() => 99); d[goal] = 0; const qq = [goal]; while (qq.length) { const u = qq.shift(); for (const v of adj[u]) if (d[v] > d[u] + 1) { d[v] = d[u] + 1; qq.push(v); } } return d; };
-    const ask = () => { const d = dist(), nb = shuffle(adj[cur].filter(v => !trail.includes(v) || v === goal)); if (!nb.length) { trail = [cur]; return ask(); }
-      const best = nb.reduce((a, v) => d[v] < d[a] ? v : a, nb[0]), others = nb.filter(v => v !== best).slice(0, 2); const Q = pick(BANK); q = Q.q; const wrong = shuffle(Q.o.slice(1));
-      choices = [{v: best, t: Q.o[0], ok: true}, ...others.map((v, k) => ({v, t: wrong[k % wrong.length], ok: false}))]; c.banner?.(`📨 ${q}`); };
-    gen();
-    const P = (i, w, h) => [nodes[i].x * w, nodes[i].y * h];
-    c.on(window, "pointerdown", e => { if (flash) return; const w = c.W(), h = c.H(); let hit = null;
-      for (const ch of choices) { const [x1, y1] = P(cur, w, h), [x2, y2] = P(ch.v, w, h); if (Math.hypot(x2 - e.clientX, y2 - e.clientY) < 42 || Math.hypot((x1 + x2) / 2 - e.clientX, (y1 + y2) / 2 - e.clientY) < 50) hit = ch; }
-      if (!hit) return; hops++; cur = hit.v; trail.push(cur);
-      if (hit.ok) { c.add(30); c.toast("✅ 정답 길! 목적지에 가까워졌어요", true); } else { c.add(-10); c.toast(`❌ 정답은 「${choices.find(x => x.ok).t}」 — 패킷이 헤매요`, false); }
-      if (cur === goal) { c.add(80); c.toast(`📬 배달 완료! (${hops}번 만에)`, true); flash = .9; } else ask(); });
-    return {update(dt, t) {
-      const g = c.g, w = c.W(), h = c.H(); if (flash) { flash -= dt; if (flash <= 0) { flash = 0; gen(); } }
-      scene2(g, "key", w, h, .5);
-      g.lineCap = "round"; for (const [a, b] of edges) { const on = trail.includes(a) && trail.includes(b) && Math.abs(trail.indexOf(a) - trail.indexOf(b)) === 1, [x1, y1] = P(a, w, h), [x2, y2] = P(b, w, h); g.strokeStyle = on ? "#ffd93d" : "#2f5a9a"; g.lineWidth = on ? 8 : 5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
-      // 데이터 흐름 점
-      g.fillStyle = "#7cf0ff"; for (let k = 0; k < edges.length; k += 2) { const [a, b] = edges[k], f = ((t / 1600) + k * .37) % 1, [x1, y1] = P(a, w, h), [x2, y2] = P(b, w, h); g.beginPath(); g.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, 3, 0, 7); g.fill(); }
-      nodes.forEach((p, i) => { const [x, y] = P(i, w, h); g.fillStyle = i === goal ? "#5cffb0" : i === cur ? "#ffd93d" : "#cfe0ff"; g.strokeStyle = "#7cf0ff"; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 26, 0, 7); g.fill(); g.stroke(); if (i === goal || i === cur || !pic(g, "router", x, y - 2, 32)) text(g, i === goal ? "🖥️" : i === cur ? "📨" : "📶", x, y, 20); });
-      if (!flash) for (const ch of choices) { const [x1, y1] = P(cur, w, h), [x2, y2] = P(ch.v, w, h), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, tw = Math.min(170, w * .17);
-        g.fillStyle = "#fffbe6"; roundRect(g, mx - tw / 2, my - 17, tw, 34, 12); g.fill(); g.strokeStyle = "#ff9f1c"; g.lineWidth = 3; g.stroke(); text(g, ch.t, mx, my, 15, "#222", tw - 10);
-        g.strokeStyle = `rgba(255,217,61,${.5 + Math.sin(t / 200) * .4})`; g.lineWidth = 4; g.beginPath(); g.arc(x2, y2, 30, 0, 7); g.stroke(); }
-      text(g, `홉 ${hops} · 🖥️ 목적지까지 ${dist()[cur]}칸`, w / 2, h * .92, 18, "#bff1ff");
-    }};
-  }},
-
-  // 🚲 자전거 변속 언덕 레이스: 길에 맞는 기어를 골라 멀리 가기
-
-  // 📜 연표 쌓기: 떨어지는 발명 카드를 연표 칸에
   tower: {topic: "c", name: "통신탑 쌓기", icon: "🗼", view: "2D", bg: "city", how: "크레인에 매달린 <b>철탑 조각</b>이 좌우로 흔들려요. 탑 바로 위에 왔을 때 <b>화면을 탭</b>해서 떨어뜨려요! 딱 맞게 쌓을수록 점수가 커요. 통신탑은 <b>높을수록 전파가 멀리</b> 가요. 중간에 나오는 퀴즈도 맞혀 보세요.", start(c) {
     let stack = [0], sw = 0, dir = 1, drop = null, streak = 0, camY = 0, miss = 0, fx = [];
     const fire = () => { if (!drop) { drop = {x: sw, y: 0, vy: 0}; sfx("tap"); } }; c.on(window, "pointerdown", e => { if (!e.target.closest("button")) fire(); }); c.on(window, "keydown", e => { if (e.code === "Space") fire(); });
@@ -152,30 +107,37 @@ export const G2B = {
       g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, `🚩 내 땅 ${myN}칸` + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
     }};
   }},
-  tug: {name: "줄다리기 팀전", icon: "🪢", view: "2D", bg: "final", how: "반이 <b>🔴 홀수 번호 팀</b>과 <b>🔵 짝수 번호 팀</b>으로 나뉘어 줄다리기를 해요! 문제를 <b>맞힐 때마다 우리 팀이 줄을 당겨요</b>. 연속으로 맞히면 더 세게! 틀리면 잠깐 쉬어요. 깃발을 우리 쪽으로 끌어오면 점수가 계속 쌓여요.", start(c) {
+  tug: {name: "줄다리기 팀전", icon: "🪢", view: "2D", bg: "final", how: "반이 <b>🔴 홀수 번호 팀</b>과 <b>🔵 짝수 번호 팀</b>으로 나뉘어 줄다리기를 해요! 문제를 <b>맞힐 때마다 우리 팀이 줄을 당겨요</b>. 연속으로 맞히면 더 세게 영차영차! 틀리면 잠깐 <b>헤롱헤롱</b> 💫 비틀거려요. 깃발을 우리 쪽으로 끌어오면 점수가 계속 쌓여요.", start(c) {
     // 각자 "내가 당긴 횟수"만 보낸다. 줄 위치 = (빨강 합 − 파랑 합) ÷ 인원에 맞춘 값 — 모든 기기가 같은 식으로 계산
-    const myT = (c.no || 0) % 2 ? 0 : 1, TC = ["#ff5b6b", "#4d8dff"], TN = ["🔴 홀수 팀", "🔵 짝수 팀"]; let pulls = 0, streak = 0, lock = 0, q, opts, btns = [], pos = 0, holdT = 0, tug = 0;
+    const myT = (c.no || 0) % 2 ? 0 : 1, TC = ["#ff5b6b", "#4d8dff"], TN = ["🔴 홀수 팀", "🔵 짝수 팀"]; let pulls = 0, streak = 0, lock = 0, q, opts, btns = [], pos = 0, holdT = 0, tug = 0, shake = 0; const fx = new Map(); /* fx: 사람마다 방금 당긴 힘(당기는 동작용) */
     const bots = [1, 2, 3, 4, 5, 6, 7].map(k => ({uid: "bot" + k, name: ["번개봇", "질주봇", "터보봇", "로켓봇", "바람봇", "구름봇", "별똥봇"][k - 1], no: k, ava: {c: k}, rp: {p: 0}, next: 2 + Math.random() * 3}));
     const next = () => { q = pick(MCQ); opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]); };
-    const answer = k => { if (lock > 0 || !opts[k]) return; if (opts[k] === q.opts[0]) { streak++; const n = streak >= 3 ? 2 : 1; pulls += n; tug = 1; c.add(40 + Math.min(streak, 5) * 6); c.toast(n > 1 ? `💪 ${streak}연속! 두 배로 당겼다` : "💪 영차!", true); sfx("take"); c.send({p: pulls}); next(); } else { streak = 0; lock = 1.6; c.toast(`정답: ${q.opts[0]}`, false); sfx("bad"); } };
+    const answer = k => { if (lock > 0 || !opts[k]) return; if (opts[k] === q.opts[0]) { streak++; const n = streak >= 3 ? 2 : 1; pulls += n; tug = 1; c.add(40 + Math.min(streak, 5) * 6); c.toast(n > 1 ? `💪 ${streak}연속! 두 배로 당겼다` : "💪 영차!", true); sfx("take"); c.send({p: pulls, st: streak, z: 0}); next(); } else { streak = 0; lock = 1.6; c.send({p: pulls, st: 0, z: 1}); c.toast(`정답: ${q.opts[0]}`, false); sfx("bad"); } };
     c.on(window, "pointerdown", e => { const k = btns.findIndex(b => e.clientX > b[0] && e.clientX < b[0] + b[2] && e.clientY > b[1] && e.clientY < b[1] + b[3]); if (k >= 0) answer(k); });
     c.on(window, "keydown", e => { const k = "123".indexOf(e.key); if (k >= 0) answer(k); });
     next();
     return {update(dt, t) {
-      const g = c.g, w = c.W(), h = c.H(); if (lock > 0) { lock -= dt; if (lock <= 0) next(); } tug = Math.max(0, tug - dt * 3);
-      let ps = c.peers ? c.peers() : []; if (!c.live || ps.length < 2) { const bs = bots.slice(0, c.live ? 3 : 7); for (const b of bs) if ((b.next -= dt) <= 0) { b.next = 2.2 + Math.random() * 3.5; if (Math.random() < .7) b.rp.p++; } ps = [...ps, ...bs]; }
-      const team = [[], []]; team[myT].push({name: "나", ava: c.ava, p: pulls, me: true}); for (const p of ps) team[(p.no || 0) % 2 ? 0 : 1].push({name: p.name, ava: p.ava || {}, p: p.rp?.p || 0});
+      const g = c.g, w = c.W(), h = c.H(); if (lock > 0) { lock -= dt; if (lock <= 0) { next(); c.send({p: pulls, st: 0, z: 0}); } } shake = Math.max(0, shake - dt * 3); tug = Math.max(0, tug - dt * 3);
+      let ps = c.peers ? c.peers() : []; if (!c.live || ps.length < 2) { const bs = bots.slice(0, c.live ? 3 : 7); for (const b of bs) if ((b.next -= dt) <= 0) { b.next = 2.2 + Math.random() * 3.5; if (Math.random() < .7) { b.rp.st = (b.rp.st || 0) + 1; b.rp.p += b.rp.st >= 3 ? 2 : 1; b.rp.z = 0; } else { b.rp.st = 0; b.rp.z = 1; b.next = 1.6; } } ps = [...ps, ...bs]; }
+      const team = [[], []]; team[myT].push({uid: "me", name: "나", ava: c.ava, p: pulls, st: streak, z: lock > 0, me: true}); for (const p of ps) team[(p.no || 0) % 2 ? 0 : 1].push({uid: p.uid, name: p.name, ava: p.ava || {}, p: p.rp?.p || 0, st: p.rp?.st || 0, z: !!p.rp?.z});
+      for (const p of [...team[0], ...team[1]]) { let f = fx.get(p.uid); if (!f) fx.set(p.uid, f = {p: p.p, tug: 0}); if (p.p > f.p) { f.tug = 1; shake = 1; } f.p = p.p; f.tug = Math.max(0, f.tug - dt * 2.5); p.f = f; }
       const sum = team.map(a => a.reduce((s, p) => s + p.p, 0)), total = team[0].length + team[1].length, want = Math.max(-1, Math.min(1, (sum[0] - sum[1]) / (5 + total * 1.5))); pos += (want - pos) * Math.min(1, dt * 3); // pos: −1(파랑 쪽) ~ +1(빨강 쪽으로 끌려옴). 빨강이 왼쪽
       const lead = pos > .05 ? 0 : pos < -.05 ? 1 : -1; holdT += dt; if (holdT >= 3) { holdT = 0; if (lead === myT) c.add(6 + Math.round(Math.abs(pos) * 10)); c.send({p: pulls}); }
       scene2(g, "pano-sky", w, h, 0); g.fillStyle = "#5c9a4c"; g.fillRect(0, h * .5, w, h * .5); g.fillStyle = "#4a8540"; g.fillRect(0, h * .5, w, 6);
       // 가운데 선·이기는 선, 줄과 깃발
-      const cy = h * .44, flagX = w / 2 - pos * w * .3; g.strokeStyle = "#fff"; g.lineWidth = 4; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(w / 2, h * .3); g.lineTo(w / 2, h * .56); g.stroke(); g.setLineDash([]);
+      const cy = h * .44 + Math.sin(t / 28) * shake * 4, flagX = w / 2 - pos * w * .3; g.strokeStyle = "#fff"; g.lineWidth = 4; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(w / 2, h * .3); g.lineTo(w / 2, h * .56); g.stroke(); g.setLineDash([]);
       [[w / 2 - w * .3, 0], [w / 2 + w * .3, 1]].forEach(([x, k]) => { g.fillStyle = TC[k] + "55"; g.fillRect(k ? x : 0, h * .5, k ? w - x : x, 8); });
       g.strokeStyle = "#8a5a2b"; g.lineWidth = 8; g.beginPath(); g.moveTo(w * .02, cy); g.lineTo(w * .98, cy); g.stroke(); g.strokeStyle = "#c9995a"; g.lineWidth = 2; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]);
       g.fillStyle = "#fff"; g.fillRect(flagX - 3, cy - 44, 6, 60); g.fillStyle = lead < 0 ? "#ffd93d" : TC[lead]; g.beginPath(); g.moveTo(flagX + 3, cy - 44); g.lineTo(flagX + 40, cy - 30); g.lineTo(flagX + 3, cy - 16); g.fill();
       // 팀원들: 줄을 잡고 뒤로 기울어 당긴다(많으면 앞쪽 6명만)
       team.forEach((arr, k) => { const dir = k ? 1 : -1, show = [...arr].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0)).slice(0, 6), sz = Math.min(h * .16, w * .1);
-        show.forEach((p, i) => { const x = flagX + dir * (w * .1 + i * sz * .78), lean = -dir * (.12 + (p.me ? tug * .25 : Math.sin(t / 300 + i) * .05)); kid(g, x, cy + sz * .1, sz, p.ava, {tilt: lean}); text(g, p.me ? "나" : p.name.slice(0, 4), x, cy + sz * .82, 12, p.me ? "#ffd93d" : "#fff"); });
+        show.forEach((p, i) => { const pw = Math.min(5, p.st), tg = p.f.tug, heave = Math.sin(t / (190 - pw * 22) + i * 1.3), x0 = flagX + dir * (w * .1 + i * sz * .78);
+          /* 열심히 맞히는 사람: 몸을 뒤로 확 젖히고 영차영차(연속일수록 빠르고 크게) · 틀린 사람: 줄에 끌려 비틀비틀 + 머리 위 별 */
+          const x = x0 + (p.z ? -dir * sz * .16 + Math.sin(t / 140 + i) * sz * .08 : dir * (tg * sz * .22 + heave * pw * sz * .012)), lean = p.z ? dir * .12 + Math.sin(t / 110 + i) * .32 : -dir * (.12 + pw * .045 + tg * .3 + heave * (.03 + pw * .015));
+          if (tg > .15) { g.fillStyle = `rgba(255,255,255,${tg * .6})`; for (let q = 0; q < 3; q++) { g.beginPath(); g.arc(x - dir * sz * (.25 + q * .16) * (1.2 - tg), cy + sz * .68 - q * 3, sz * (.07 + (1 - tg) * .07), 0, 7); g.fill(); } } /* 발밑 흙먼지 */
+          kid(g, x, cy + sz * .1 + (p.z ? 0 : -tg * sz * .06), sz, p.ava, {tilt: lean});
+          if (p.z) { for (let q = 0; q < 3; q++) text(g, "💫", x + Math.cos(t / 160 + q * 2.1) * sz * .36, cy - sz * .62 + Math.sin(t / 160 + q * 2.1) * sz * .1, sz * .26); }
+          else if (tg > .3) text(g, pw >= 3 ? "🔥" : "💪", x, cy - sz * .72 - (1 - tg) * sz * .3, sz * (.3 + pw * .03)); else if (pw >= 3) text(g, "🔥", x, cy - sz * .7 + heave * 2, sz * .3); if (!p.z && pw >= 2 && heave > .6) text(g, "💦", x + dir * sz * .32, cy - sz * .35, sz * .2); text(g, p.me ? "나" : p.name.slice(0, 4), x, cy + sz * .82, 12, p.me ? "#ffd93d" : "#fff"); });
         if (arr.length > 6) text(g, `+${arr.length - 6}명`, flagX + dir * (w * .1 + 6 * sz * .78), cy, 16, "#fff");
         const bx = k ? w - 150 : 10; g.fillStyle = "#000b"; roundRect(g, bx, 54, 140, 40, 12); g.fill(); g.strokeStyle = TC[k]; g.lineWidth = k === myT ? 4 : 1.5; g.stroke(); text(g, `${TN[k]} ${sum[k]}`, bx + 70, 74, 15, "#fff", 130); });
       // 문제 + 답 버튼 3개
