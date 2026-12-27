@@ -154,7 +154,13 @@ export const G3D = {
     const {T, scene, camera, renderer} = c; scene.background = new T.Color(0x0b1020); scene.fog = new T.Fog(0x0b1020, 10, 40); backdrop(T, scene, "shoot");
     scene.add(new T.AmbientLight(0xffffff, 1.2)); const pl = new T.PointLight(0xff4655, 30, 30); pl.position.set(0, 4, -4); scene.add(pl);
     camera.position.set(0, 0, 4); camera.rotation.set(0, 0, 0); scene.add(camera);
-    c.ui.insertAdjacentHTML("beforeend", `<img class="blaster" src="img/blaster.webp" alt=""><div class="bflash"></div>`); const gun = c.ui.querySelector(".blaster"), flash = c.ui.querySelector(".bflash"); let kick = 0;
+    c.ui.insertAdjacentHTML("beforeend", `<img class="blaster" src="img/blaster.webp" alt=""><div class="bflash"></div><div class="tracer"></div><div class="aim"><i></i></div>`); const gun = c.ui.querySelector(".blaster"), flash = c.ui.querySelector(".bflash"), tracer = c.ui.querySelector(".tracer"), aim = c.ui.querySelector(".aim"); let kick = 0, AC;
+    // 사격음: 짧게 떨어지는 레이저 소리(파일 없이 바로 만든다)
+    const pew = hit => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(hit ? 1700 : 1300, t); o.frequency.exponentialRampToValueAtTime(170, t + .16); g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + .2); } catch {} };
+    // 조준선은 손가락·마우스를 따라다니고, 쏘면 총구에서 그 자리까지 빛줄기가 나간다
+    const aimAt = e => { const r = c.ui.getBoundingClientRect(); aim.style.left = e.clientX - r.left + "px"; aim.style.top = e.clientY - r.top + "px"; return r; };
+    c.on(renderer.domElement, "pointermove", aimAt);
+    const shot = (e, hit) => { const r = aimAt(e), x1 = e.clientX - r.left, y1 = e.clientY - r.top, x0 = r.width * .74, y0 = r.height * .62, len = Math.hypot(x1 - x0, y1 - y0); tracer.style.cssText = `left:${x0}px;top:${y0}px;width:${len}px;transform:rotate(${Math.atan2(y1 - y0, x1 - x0)}rad);opacity:1;transition:none`; requestAnimationFrame(() => { tracer.style.transition = "opacity .18s"; tracer.style.opacity = 0; }); aim.classList.remove("hit", "miss"); void aim.offsetWidth; aim.classList.add(hit ? "hit" : "miss"); pew(hit); };
     const missions = shuffle([
       {q: "📶 무선 통신만!", pool: COMM.map(x => [`${x.e} ${x.n}`, x.c === "무선"])},
       {q: "🚢 해상 수송만!", pool: VEH.map(x => [`${x.e} ${x.n}`, x.c === "해상"])},
@@ -164,7 +170,7 @@ export const G3D = {
     ]);
     let el = 0, spawn = 0, targets = [], mi = -1; const ray = new T.Raycaster(), v2 = new T.Vector2();
     c.on(renderer.domElement, "pointerdown", e => { const r = renderer.domElement.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(v2, camera);
-      kick = .15; const hit = ray.intersectObjects(targets.map(o => o.disc))[0]; if (!hit) return; const o = targets.find(x => x.disc === hit.object); if (!o || o.dead) return; o.dead = true;
+      kick = .15; const hit = ray.intersectObjects(targets.map(o => o.disc))[0]; shot(e, !!hit); if (!hit) return; const o = targets.find(x => x.disc === hit.object); if (!o || o.dead) return; o.dead = true;
       if (o.good) { c.add(50); c.toast("+50", true); } else { c.add(-30); c.toast(`−30 (${o.txt})`, false); } scene.remove(o.grp); });
     return {update(dt) {
       kick = Math.max(0, kick - dt); gun.style.transform = `translate(${kick * 60}px,${kick * 90}px) rotate(${kick * 40}deg)`; flash.style.opacity = kick > .1 ? 1 : 0;
