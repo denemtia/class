@@ -1,5 +1,5 @@
 // 기술 파티 2D 미니게임 2차
-import {roundRect, avatar, sfx, splash} from "./core.js";
+import {roundRect, avatar, sfx, splash, COLORS} from "./core.js";
 import {scene2, topCar, img, quizPop, pic, kid} from "./games2d.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW, MCQ} from "./qs.js";
 
@@ -178,6 +178,36 @@ export const G2B = {
           drop = null; sw = dir > 0 ? -1 : 1; } }
       fx = fx.filter(f => (f.k += dt * 3) < 1); for (const f of fx) { g.strokeStyle = `rgba(255,230,120,${1 - f.k})`; g.lineWidth = 5; g.beginPath(); g.arc(f.x, f.y, sW * (.5 + f.k * 1.6), 0, 7); g.stroke(); }
       g.fillStyle = "#000b"; roundRect(g, 10, 54, 190, 36, 12); g.fill(); text(g, `🗼 ${n}층 · 📶 전파 ${n * 2}km`, 105, 72, 17, "#ffd93d"); c.banner?.("탑 바로 위에서 탭! 높을수록 전파가 멀리 가요");
+    }};
+  }},
+  land: {name: "땅따먹기", icon: "🗺️", view: "2D", bg: "city", how: "반 친구들과 <b>한 지도</b>에서 땅을 차지해요! <b>칸을 탭</b>하면 문제가 나오고, 맞히면 그 칸이 <b>내 색</b>이 돼요. 친구 땅도 문제를 맞히면 <b>빼앗을 수</b> 있어요. 틀리면 잠깐 쉬어요. 끝났을 때 땅이 많을수록, 오래 지킬수록 점수가 커요!", start(c) {
+    // 각자 "내가 차지한 칸 → 차지한 시각"만 보낸다. 같은 칸은 가장 나중에 차지한 사람 것(모두 같은 규칙으로 계산)
+    const CW = 8, CH = 6, mine = {}, BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇"].map((n, k) => ({uid: "bot" + k, name: n, ava: {c: [0, 3, 6, 7][k]}, rp: {l: {}}, next: 2 + k}));
+    let quiz = null, sel = -1, lock = 0, holdT = 0, owner = [], streak = 0;
+    // 세로 화면에서는 지도를 눕혀(가로·세로 바꿔) 그린다. 칸 번호는 그대로라 기기마다 같은 칸을 가리킨다
+    const geo = () => { const w = c.W(), h = c.H(), tall = h > w, nx = tall ? CH : CW, ny = tall ? CW : CH, s = Math.min(w * .94 / nx, (h * .8) / ny); return {w, h, s, tall, nx, ny, x0: (w - s * nx) / 2, y0: h * .14 + (h * .82 - s * ny) / 2}; };
+    const close = () => { quiz?.remove(); quiz = null; sel = -1; };
+    const ask = i => { close(); sel = i; const q = pick(MCQ), opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]), o = owner[i], el = document.createElement("div"); el.className = "tyquiz landq";
+      el.innerHTML = `<p>${o ? `⚔️ ${o.name}의 땅 빼앗기` : "🚩 빈 땅 차지하기"}</p><b>${q.q}</b>` + opts.map((t, k) => `<button type="button" data-qa="${k}">${t}</button>`).join(""); c.ui.appendChild(el); quiz = el;
+      el.querySelectorAll("[data-qa]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); if (opts[+b.dataset.qa] === q.opts[0]) { streak++; mine["c" + i] = Math.round(c.now() / 100); c.add(30 + (o ? 15 : 0) + Math.min(streak, 5) * 5); c.toast(o ? `⚔️ ${o.name}의 땅을 빼앗았다!` : "🚩 내 땅!", true); sfx("take"); c.send({l: {...mine}}); } else { streak = 0; lock = 2; c.toast(`정답: ${q.opts[0]} — 2초 쉬어요`, false); } close(); }); };
+    c.on(window, "pointerdown", e => { if (e.target.closest?.("button, .tyquiz")) return; if (lock > 0) return; const {s, x0, y0, tall, nx, ny} = geo(), gx = Math.floor((e.clientX - x0) / s), gy = Math.floor((e.clientY - y0) / s); if (gy < 0 || gy >= ny || gx < 0 || gx >= nx) return close(); const k = tall ? gx * CW + gy : gy * CW + gx; if (owner[k]?.me) return c.toast("이미 내 땅이에요", true); sfx("tap"); ask(k); });
+    return {update(dt, t) {
+      lock = Math.max(0, lock - dt); const g = c.g, {w, h, s, x0, y0, tall, nx, ny} = geo();
+      // 연습·미리 해보기에서는 봇이 가끔 땅을 차지한다(진짜 파티에서는 친구들만)
+      let ps = c.peers ? c.peers() : []; if (!c.live) { for (const b of BOTS) if ((b.next -= dt) <= 0) { b.next = 2.5 + Math.random() * 3; b.rp.l["c" + R(CW * CH)] = Math.round(c.now() / 100); } ps = BOTS; }
+      owner = []; const put = (p, me) => { for (const k in (p.rp?.l || {})) { const i = +k.slice(1), tm = p.rp.l[k]; if (i >= 0 && i < CW * CH && (!owner[i] || tm > owner[i].t || (tm === owner[i].t && p.uid > owner[i].uid))) owner[i] = {t: tm, uid: p.uid, name: p.name, ava: p.ava || {}, me}; } };
+      ps.forEach(p => put(p, false)); put({uid: "~me", name: "나", ava: c.ava, rp: {l: mine}}, true);
+      for (const k in mine) if (!owner[+k.slice(1)]?.me) delete mine[k]; // 빼앗긴 칸은 내 목록에서 지운다
+      const cnt = {}; owner.forEach(o => { if (o) (cnt[o.uid] ||= {n: 0, name: o.name}).n++; }); const myN = cnt["~me"]?.n || 0, top = Object.values(cnt).sort((a, b) => b.n - a.n)[0];
+      holdT += dt; if (holdT >= 3) { holdT = 0; if (myN) c.add(myN * 2); c.send({l: {...mine}}); } // 지키고 있는 땅 보너스
+      scene2(g, "aerial", w, h, .35);
+      for (let i = 0; i < CH; i++) for (let j = 0; j < CW; j++) { const k = i * CW + j, o = owner[k], x = x0 + (tall ? i : j) * s, y = y0 + (tall ? j : i) * s;
+        g.fillStyle = o ? COLORS[(o.ava.c || 0) % COLORS.length] + (o.me ? "ee" : "b0") : "#ffffff38"; roundRect(g, x + 2, y + 2, s - 4, s - 4, 8); g.fill();
+        g.strokeStyle = o?.me ? "#ffd93d" : k === sel ? "#fff" : "#ffffff66"; g.lineWidth = o?.me || k === sel ? 4 : 1.5; g.stroke();
+        if (k === sel) { g.fillStyle = `rgba(255,255,255,${.25 + Math.sin(t / 120) * .2})`; g.fill(); }
+        if (o) { if (!o.me || s < 46) text(g, o.me ? "나" : o.name.slice(0, 3), x + s / 2, y + s / 2, Math.min(15, s / 4), "#111", s - 8); else { kid(g, x + s / 2, y + s * .46, s * .62, c.ava); } } }
+      if (lock > 0) { g.fillStyle = "#000a"; g.fillRect(x0, y0, s * nx, s * ny); text(g, `⏳ ${lock.toFixed(1)}초`, w / 2, y0 + s * ny / 2, 40, "#fff"); }
+      g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, `🚩 내 땅 ${myN}칸` + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
     }};
   }},
   cross: {name: "길 건너 퀴즈", icon: "🚸", view: "2D", bg: "city", how: "차를 피해 <b>길을 건너</b> 맞은편 <b>정답 건물</b>로 들어가요! <b>◀ ▲ ▼ ▶</b> 버튼(또는 방향키·화면 밀기)으로 한 칸씩 움직여요. 차에 부딪히면 처음으로! 연속으로 맞히면 차가 빨라져요.", start(c) {
