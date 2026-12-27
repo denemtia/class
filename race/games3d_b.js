@@ -170,34 +170,4 @@ export const G3B = {
   // ☂️ 귀환 캡슐: 알맞은 높이에서 낙하산, 바다 착수 지점으로
 
   // 🛰️ 인공위성 궤도 미션: 임무에 맞는 궤도(저궤도·중궤도·정지 궤도)로 올리고 내려 신호를 중계
-  orbit: {name: "인공위성 궤도 미션", icon: "🛰️", view: "3D", bg: "space", how: "인공위성은 하는 일에 따라 도는 높이가 달라요. <b>임무에 맞는 궤도</b>로 <b>▲ 추진(올리기)</b> · <b>▼ 역추진(내리기)</b>! 맞는 궤도에 머무는 동안 지구와 <b>신호를 주고받아</b> 점수가 올라요. 가만히 두면 지구 쪽으로 조금씩 끌려 내려가요.", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, 0x030616, [60, 300]); M.backdrop(T, scene, "nebula"); scene.add(new T.DirectionalLight(0xffffff, 1.5));
-    const earth = M.earth(T, 4.2); scene.add(earth); camera.position.set(0, -12, 27); camera.lookAt(0, .5, 0);
-    const ORB = [{r: 7, n: "저궤도", col: 0x5cffb0}, {r: 10.5, n: "중궤도", col: 0xffd93d}, {r: 14, n: "정지 궤도", col: 0xff7ad9}], HALF = 1.3;
-    const JOBS = [{q: "📷 지구 사진 찍기(지구 관측)", o: 0}, {q: "🌐 빠른 위성 인터넷", o: 0}, {q: "🧭 길 안내 GPS", o: 1}, {q: "📺 위성 방송 중계", o: 2}, {q: "🌦️ 날씨 관측(기상 위성)", o: 2}, {q: "📞 먼 나라와 통신 중계", o: 2}];
-    const bands = ORB.map(o => { const m = new T.Mesh(new T.RingGeometry(o.r - HALF, o.r + HALF, 72), new T.MeshBasicMaterial({color: o.col, side: T.DoubleSide, transparent: true, opacity: .16, depthWrite: false})); scene.add(m);
-      const edge = new T.Mesh(new T.TorusGeometry(o.r, .05, 6, 90), new T.MeshBasicMaterial({color: o.col})); scene.add(edge);
-      const tag = label(T, o.n, {w: 5, h: 1.4, bg: "#0b0d2add", fg: "#" + o.col.toString(16).padStart(6, "0"), font: 68}); tag.position.set(0, o.r + .2, .6); scene.add(tag); return m; });
-    const sat = M.satellite(T); sat.scale.setScalar(.42); scene.add(sat);
-    const beamM = new T.LineBasicMaterial({color: 0x7cf0ff}), beam = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(), new T.Vector3()]), beamM); scene.add(beam);
-    const st = [0xff4655, 0x4d8dff].map(col => { const m = S.glow(T, "#" + new T.Color(col).getHexString(), 1.6); scene.add(m); return m; }); // 송신국(빨강) · 수신국(파랑)
-    let a = 0, r = 7, vr = 0, tk = 0, el = 0, job = null, jobs = shuffle(JOBS), ji = 0, flame = 0;
-    const next = () => { job = jobs[ji++ % jobs.length]; c.banner(`🎯 임무: ${job.q}`); c.toast(`${ORB[job.o].n}로!`, true); }; next();
-    c.ui.innerHTML = `<div class="pad3 side"><button type="button" data-k="-1">▼<small>역추진</small></button><button type="button" data-k="1">▲<small>추진</small></button></div>`;
-    const push = k => { vr = k * 3.2; flame = .3; sfx("tap"); };
-    c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); push(+b.dataset.k); });
-    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) push(e.clientX < c.W() / 2 ? -1 : 1); }); c.on(window, "keydown", e => { if (e.key === "ArrowUp" || e.code === "Space") push(1); if (e.key === "ArrowDown") push(-1); });
-    const P = beam.geometry.attributes.position;
-    return {update(dt, t) {
-      el += dt; if (Math.floor(el / 11) !== Math.floor((el - dt) / 11)) next();
-      vr += (-.55 - vr) * Math.min(1, dt * 1.2); r = Math.min(16, r + vr * dt); flame = Math.max(0, flame - dt); // 지구 중력에 조금씩 끌려 내려간다
-      if (r < 5.2) { c.add(-30); c.toast("🔥 대기권에 닿아 타 버릴 뻔! 다시 올려요", false); r = 7; vr = 1; }
-      a += dt * (5 / r); earth.rotation.y += dt * .15; const sx = Math.cos(a) * r, sy = Math.sin(a) * r; sat.position.set(sx, sy, 0); sat.rotation.z = a + Math.PI / 2;
-      const now = ORB.findIndex(o => Math.abs(o.r - r) < HALF), ok = now === job.o;
-      bands.forEach((m, i) => m.material.opacity = i === job.o ? .3 + Math.sin(t / 180) * .12 : .1);
-      st.forEach((m, i) => { const sa = a + (i ? .45 : -.45); m.position.set(Math.cos(sa) * 4.3, Math.sin(sa) * 4.3, 0); m.rotation.z = sa - Math.PI / 2; });
-      beam.visible = ok; if (ok) { P.setXYZ(0, st[0].position.x, st[0].position.y, 0); P.setXYZ(1, sx, sy, 0); P.setXYZ(2, st[1].position.x, st[1].position.y, 0); P.needsUpdate = true; beamM.color.setHex(Math.floor(t / 150) % 2 ? 0x7cf0ff : 0xffffff);
-        if ((tk += dt) > .3) { tk = 0; c.add(5); } }
-    }};
-  }},
 };

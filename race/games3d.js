@@ -73,44 +73,6 @@ export const G3D = {
   }},
 
   // 🏎️ 스피드 카트: 노을 진 네온 도시 고속도로. 연속으로 맞출수록 점점 빨라진다
-  kart: {name: "스피드 카트 레이스", icon: "🏎️", view: "3D", bg: "kart", how: "<b>◀ ▶</b>로 차선을 바꿔 위에 나온 탈것이 다니는 곳의 <b>관문</b>으로 통과해요. <b>연속으로 맞출수록 🔥 점점 빨라지고</b> 점수도 커져요! 틀리면 속도가 처음으로 돌아가요.", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, "#ff9a55", "#e39a6c", [50, 180]);
-    const basic = (col, o) => new T.MeshBasicMaterial({color: col, ...o}), lam = col => new T.MeshLambertMaterial({color: col, flatShading: true}), bx = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
-    // 배경은 그림: 노을 도시 지평선 + 5차선 아스팔트 + 길가 소품. 양옆 차선에는 다른 경주차가 달린다
-    const pano = S.panorama(T, scene, "pano-sunset", {horizon: .25}), flo = S.floor(T, scene, "#3b5234"), rd = S.road(T, scene, {width: 15, lanes: 5}), side = [S.roadside(T, scene, [["barrier", 1.1, 1.85]], {step: 7, count: 40, edge: 9.2}), S.roadside(T, scene, [["palm", 9, .67, 2], ["lamp-flag", 6, .38], ["tree", 6.5, .99, 4], ["lamp-red", 6, .38], ["planter", 1.3, 1.62, .6]], {step: 11, count: 28, edge: 11})]
-    const deco = [], put = (m, x, z) => { m.position.set(x, 0, z); scene.add(m); deco.push(m); }, poleM = lam(0x555b6e);
-    [["🚀", "SPEED UP", "#ff3df0"], ["📡", "5G 통신", "#2ee6ff"], ["⚡", "전기차 충전", "#5cffb0"], ["🛰️", "GPS 안내", "#ffd93d"], ["🚄", "KTX 300", "#ff8a5c"], ["🎉", "기술 파티", "#b46bff"]].forEach(([e, tx, col], i) => {
-      const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#0b0d2a"; g.fillRect(0, 0, 256, 128); g.strokeStyle = col; g.lineWidth = 8; g.strokeRect(6, 6, 244, 116); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "54px sans-serif"; g.fillText(e, 128, 44); g.fillStyle = col; g.font = "bold 34px sans-serif"; g.fillText(tx, 128, 96, 230);
-      const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; const s = i % 2 ? -1 : 1, grp = new T.Group(), board = bx(6, 3, .2, basic(0xffffff, {map: tex})), post = bx(.3, 5, .3, poleM); board.position.y = 6.5; post.position.y = 2.5; grp.add(board, post); grp.rotation.y = s * -.35; put(grp, s * 12, -i * 65 - 30); });
-    const lines = []; for (let i = 0; i < 20; i++) { const m = bx(.04, .04, 5, basic(0xffffff, {transparent: true, opacity: 0})); m.position.set((Math.random() < .5 ? -1 : 1) * (2.5 + Math.random() * 5), .6 + Math.random() * 4, -Math.random() * 60); scene.add(m); lines.push(m); }
-    const traffic = [0, 1, 2, 3, 4, 5].map(i => { const m = S.racecar(T, i); m.position.set((i % 2 ? -1 : 1) * 6, 0, -30 - i * 28); scene.add(m); return m; });
-    let z = 0, lane = 1, lx = 0, sp = 15, streak = 0, best = 0, boost = 0, spin = 0, gate = null, gave = 0;
-    const want = () => 15 + Math.min(streak, 8) * 2.7;
-    const mk = () => { const v = pick(VEH), cats = shuffle([v.c, ...shuffle(VCAT.filter(x => x !== v.c)).slice(0, 2)]), gz = z - Math.max(60, want() * 3.3), grp = new T.Group();
-      const gan = S.prop(T, "gantry", 4.7, 1.83); gan.position.set(-.4, 0, -.05); grp.add(gan);
-      cats.forEach((cat, j) => { const l = label(T, cat, {w: 2.25, h: 1.1, font: 120, bg: ["#c2305cee", "#2f55c9ee", "#c9801eee"][j], fg: "#fff"}); l.position.set(lanes3[j], 3.95, 0); grp.add(l); });
-      grp.position.z = gz; scene.add(grp); gate = {z: gz, ans: cats.indexOf(v.c), v, grp}; c.banner(`${v.e} ${v.n} → 어디로 다닐까?`); };
-    const steer = d => { if (!spin) lane = Math.max(0, Math.min(2, lane + d)); };
-    c.ui.innerHTML = `<img class="cockpit" src="img/cockpit-car.webp" alt=""><img class="swheel" src="img/wheel.webp" alt=""><div class="pad3 side"><button type="button" data-k="-1">◀</button><button type="button" data-k="1">▶</button></div><div class="speedo"><b id="sp-kmh">0</b><small>km/h</small><i id="sp-combo"></i></div>`;
-    c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); steer(+b.dataset.k); });
-    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) steer(e.clientX < c.W() / 2 ? -1 : 1); }); c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); });
-    const wheel = c.ui.querySelector(".swheel"), kmh = c.ui.querySelector("#sp-kmh"), combo = c.ui.querySelector("#sp-combo"); let uiT = 0;
-    mk();
-    return {update(dt, t) {
-      boost = Math.max(0, boost - dt); spin = Math.max(0, spin - dt);
-      const target = spin ? 7 : want() + (boost ? 6 : 0); sp += (target - sp) * Math.min(1, dt * (target > sp ? 1.6 : 5)); const dz = sp * dt; z -= dz;
-      gave += dz; if (gave >= 10) { c.add(4 + streak); gave -= 10; } lx += (lanes3[lane] - lx) * Math.min(1, dt * 10);
-      const fast = Math.max(0, Math.min(1, (sp - 17) / 18));
-      camera.position.set(lx + (Math.random() - .5) * fast * .03, 1.9 + Math.sin(t / 90) * .03 + (Math.random() - .5) * fast * .03, z + 1.2); camera.rotation.set(-.2, 0, (lanes3[lane] - lx) * -.05 + (spin ? Math.sin(t / 40) * .2 : 0)); camera.fov = 70 + fast * 22; camera.updateProjectionMatrix();
-      wheel.style.transform = `translateX(-50%) rotate(${(lanes3[lane] - lx) * -28 + (spin ? Math.sin(t / 30) * 60 : 0)}deg)`;
-      traffic.forEach(m => { m.position.z -= 9 * dt; if (m.position.z > z + 8) m.position.z = z - 150 - Math.random() * 40; });
-      pano.follow(lx, z); flo.follow(z); rd.follow(z); side.forEach(s => s.follow(z)); deco.forEach(d => { if (d.position.z > z + 10) d.position.z -= 390; });
-      lines.forEach(m => { m.material.opacity = fast * .7; m.position.z += sp * dt * .6; if (m.position.z > z + 2) m.position.z = z - 40 - Math.random() * 30; });
-      uiT -= dt; if (uiT <= 0) { uiT = .15; kmh.textContent = Math.round(sp * 7); combo.textContent = streak > 1 ? `🔥 ${streak}연속` : ""; kmh.parentNode.classList.toggle("hot", streak >= 3); }
-      if (gate && z < gate.z) { const ok = lane === gate.ans; if (ok) { streak++; best = Math.max(best, streak); boost = 1.2; c.add(80 + streak * 20); c.toast(streak > 1 ? `🔥 ${streak}연속! 속도 UP` : `🚀 부스터! ${gate.v.n} = ${gate.v.c}`, true); } else { streak = 0; spin = 1; c.toast(`💫 ${gate.v.n}은(는) ${gate.v.c} — 속도 초기화`, false); }
-        scene.remove(gate.grp); gate = null; setTimeout(mk, 350); }
-    }};
-  }},
 
   // 🛸 1인칭 드론 링: 네 개의 링 중 정답 링으로 비행
   drone: {name: "레이싱 드론 게이트", icon: "🛸", view: "3D", bg: "run", how: "레이싱 드론으로 하늘을 <b>자유롭게</b> 날아요! <b>화면을 누른 채 끌면</b>(또는 방향키) 그쪽으로 날아가요. 하늘에 흩어진 게이트 중 <b>정답 게이트</b>를 찾아 통과하고, 가는 길의 <b>🔋 배터리</b>도 모아요. 연속으로 맞출수록 빨라져요!", start(c) {

@@ -1,6 +1,6 @@
 // 기술 파티 2D 미니게임. 각 게임: {name, icon, view, how, start(ctx)} → {update(dt, t), stop()}
 // ctx: g(2D 캔버스), W(), H(), ui(위에 겹치는 div), add(점수), toast(글, 좋음?), on(대상, 이벤트, 함수), ava
-import {avatar, roundRect, COLORS, sfx} from "./core.js";
+import {avatar, roundRect, COLORS, sfx, beep, splash} from "./core.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, FLOW, MCQ, HIST, MORSE} from "./qs.js";
 
 const IMG = {}; export const img = n => IMG[n] ||= (() => { const i = new Image(); i.src = `img/${n}.webp`; return i; })();
@@ -28,55 +28,49 @@ export function banner(g, W, text, y = 60, col = "#000b") {
 }
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
 
-const SHIP_DECK = .62; // 배 그림에서 갑판 높이(위에서부터 비율)
+const R = n => Math.floor(Math.random() * n), SHIP_DECK = .62; // 배 그림에서 갑판 높이(위에서부터 비율)
 export const G2D = {
   // 📦 분류 컨베이어: 카드가 내려오면 왼쪽/오른쪽 상자로 밀기
 
   // 🃏 연표 카드 뒤집기: 탈것과 발명 연도 짝 맞추기
 
   // 📡 모스 부호 리듬: 짧게 탭 = · , 길게 누르기 = −
-  morse: {name: "모스 부호 리듬", icon: "📡", view: "2D", bg: "key", how: "큰 버튼을 <b>짧게 탭하면 ·</b>, <b>길게 누르면 −</b>. 화면의 부호를 따라 쳐서 단어를 보내요!", start(c) {
-    const WORDS = ["SOS", "NET", "TEN", "SAT", "MAN", "MOON", "NOTE", "SEAT", "TEAM", "MAIN", "SIT", "TIME"].filter(w => [...w].every(ch => MORSE[ch]));
-    let word = pick(WORDS), li = 0, typed = "", down = 0;
-    c.ui.innerHTML = `<button type="button" class="mbtn" data-key>누르기</button>`;
-    const btn = c.ui.querySelector("[data-key]");
-    const press = () => { down = performance.now(); btn.classList.add("on"); };
-    const release = () => { if (!down) return; const ms = performance.now() - down; down = 0; btn.classList.remove("on"); typed += ms > 260 ? "−" : "·";
-      const want = MORSE[word[li]];
-      if (!want.startsWith(typed)) { c.toast(`틀렸다! ${word[li]} = ${want}`, false); typed = ""; c.add(-10); return; }
-      if (typed === want) { c.add(40); typed = ""; li++; if (li >= word.length) { c.add(80); c.toast(`📨 ${word} 전송 완료!`, true); word = pick(WORDS); li = 0; } } };
-    btn.addEventListener("pointerdown", e => { e.preventDefault(); press(); }); c.on(window, "pointerup", release);
-    c.on(window, "keydown", e => { if (e.code === "Space" && !down) press(); }); c.on(window, "keyup", e => { if (e.code === "Space") release(); });
-    return {update() {
-      const g = c.g, w = c.W(), h = c.H(); scene2(g, "telegraph", w, h, .3); g.fillStyle = "#0008"; roundRect(g, w * .14, h * .1, w * .72, h * .46, 24); g.fill();
-      text(g, "보낼 단어", w / 2, h * .16, 18, "#7dff9b");
-      [...word].forEach((ch, i) => { const x = w / 2 + (i - (word.length - 1) / 2) * Math.min(120, w / (word.length + 1)); text(g, ch, x, h * .26, 52, i < li ? "#5cffb0" : i === li ? "#ffd93d" : "#557"); text(g, MORSE[ch], x, h * .36, 34, i === li ? "#fff" : "#557"); });
-      text(g, typed || " ", w / 2, h * .48, 48, "#ffd93d"); if (down) { const k = Math.min(1, (performance.now() - down) / 260); g.fillStyle = k >= 1 ? "#ff9b3d" : "#5cd5ff"; g.fillRect(w * .3, h * .54, w * .4 * k, 10); }
+  cargo: {name: "컨테이너 싣기", icon: "🚢", view: "2D", bg: "harbor", how: "크레인에 매달린 컨테이너를 배에 실어요! <b>갑판의 칸을 탭</b>하면 그 자리에 내려놓아요. 무거운 짐(숫자가 큰 것)이 한쪽에 몰리면 <b>배가 기울어 쏟아져요</b> — 좌우 무게를 맞추세요. 맨 아래층을 다 채우면 <b>출항 보너스</b>! 배는 무게 중심이 가운데 있어야 안전해요.", start(c) {
+    const COLS = 8, MAXH = 4, LIMIT = 11, WCOL = ["#4d8dff", "#ffb23d", "#ff5b5b"]; let grid, piece, tilt = 0, spill = 0, hover = -1, timer = 0, fall = null;
+    const newPiece = () => { piece = {wide: Math.random() < .3 ? 2 : 1, wt: 1 + R(3)}; timer = 4.5; }, reset = () => { grid = Array.from({length: MAXH}, () => Array(COLS).fill(null)); }; reset(); newPiece();
+    const hgt = col => { let r = 0; while (r < MAXH && grid[r][col]) r++; return r; }, tq = () => grid.reduce((a, row) => a + row.reduce((b, v, j) => b + (v ? v.wt / v.wide * (j - (COLS - 1) / 2) : 0), 0), 0);
+    const geo = () => { const w = c.W(), h = c.H(), cw = w * .59 / COLS; return {w, h, cw, ch: cw * .6, dx: w / 2 - w * .37, dy: h * .6}; };
+    const colAt = x => { const {cw, dx} = geo(); return Math.max(0, Math.min(COLS - piece.wide, Math.floor((x - dx) / cw - (piece.wide - 1) / 2))); };
+    const drop = col => { if (spill || fall) return; const r = Math.max(hgt(col), piece.wide > 1 ? hgt(col + 1) : 0); if (r >= MAXH) return c.toast("거긴 너무 높아요!", false); fall = {col, r, k: 0, p: piece}; sfx("tap"); };
+    const land = () => { const {col, r, p} = fall; fall = null; for (let k = 0; k < p.wide; k++) grid[r][col + k] = {...p, head: k === 0}; c.add(10); sfx("take");
+      if (Math.abs(tq()) > LIMIT) { spill = 1.3; c.add(-40); c.toast("💦 한쪽이 너무 무거워 쏟아졌어요!", false); sfx("bad"); splash(); setTimeout(() => { reset(); spill = 0; }, 1300); }
+      else if (grid[0].every(Boolean)) { const bal = Math.abs(tq()) < 3; c.add(100 + (bal ? 50 : 0)); c.toast(bal ? "⛵ 균형 완벽! 출항 +150" : "⛵ 한 층 완성! 출항 +100", true); sfx("win"); grid.shift(); grid.push(Array(COLS).fill(null)); }
+      newPiece(); };
+    c.on(window, "pointermove", e => { hover = colAt(e.clientX); });
+    c.on(window, "pointerdown", e => { if (e.target.closest?.("button, .tyquiz")) return; hover = colAt(e.clientX); drop(hover); });
+    c.on(window, "keydown", e => { if (hover < 0) hover = 3; if (e.key === "ArrowLeft") hover = Math.max(0, hover - 1); if (e.key === "ArrowRight") hover = Math.min(COLS - piece.wide, hover + 1); if (e.key === "ArrowDown" || e.code === "Space") drop(Math.min(hover, COLS - piece.wide)); });
+    const quiz = quizPop(c, 15);
+    return {update(dt, t) { quiz(dt);
+      const g = c.g, {w, h, cw, ch, dy} = geo(), T0 = tq(); tilt += (Math.max(-LIMIT, Math.min(LIMIT, T0)) * .012 + (spill ? Math.sign(T0) * .25 : 0) - tilt) * Math.min(1, dt * 5);
+      if (!fall && !spill) { timer -= dt; if (timer <= 0) { const free = [...Array(COLS - piece.wide + 1).keys()].filter(j => Math.max(hgt(j), piece.wide > 1 ? hgt(j + 1) : 0) < MAXH); free.length ? drop(pick(free)) : reset(); } } // 너무 오래 끌면 아무 데나 떨어진다
+      if (fall) { fall.k += dt * 3.2; if (fall.k >= 1) land(); }
+      scene2(g, "harbor", w, h);
+      const box = (x, y, p) => { const bw = cw * p.wide - 3; if (!pic(g, "container", x + bw / 2, y + ch / 2, ch * 1.25)) { g.fillStyle = "#3a6fb0"; g.fillRect(x, y, bw, ch - 2); } if (p.wide > 1) pic(g, "container", x + bw * .75, y + ch / 2, ch * 1.25); g.globalAlpha = .55; g.fillStyle = WCOL[p.wt - 1]; roundRect(g, x, y + 1, bw, ch - 3, 4); g.fill(); g.globalAlpha = 1; g.strokeStyle = "#0008"; g.lineWidth = 2; g.stroke(); text(g, `${p.wt}t`, x + bw / 2, y + ch / 2, ch * .5, "#fff"); };
+      g.save(); g.translate(w / 2, dy + Math.sin(t / 500) * 4 + (spill ? 26 : 0)); g.rotate(tilt);
+      const sim = img("ship"), sw = w * .86, sh = sim.naturalWidth ? sw * sim.naturalHeight / sim.naturalWidth : sw * .3; if (sim.naturalWidth) g.drawImage(sim, -sw / 2, -sh * SHIP_DECK, sw, sh); else { g.fillStyle = "#b5402f"; g.fillRect(-w * .38, -10, w * .76, 60); }
+      const X = j => -w * .37 + j * cw, Yr = r => -6 - (r + 1) * ch;
+      for (let j = 0; j < COLS; j++) { g.strokeStyle = "#ffffff55"; g.lineWidth = 1.5; g.setLineDash([5, 5]); g.strokeRect(X(j) + 1, Yr(hgt(j)), cw - 3, ch - 2); g.setLineDash([]); }
+      grid.forEach((row, r) => row.forEach((v, j) => { if (v && v.head) box(X(j), Yr(r) + (spill ? spill * 0 : 0), v); }));
+      if (hover >= 0 && !fall && !spill) { const j = Math.min(hover, COLS - piece.wide), r = Math.max(hgt(j), piece.wide > 1 ? hgt(j + 1) : 0); if (r < MAXH) { g.globalAlpha = .45; box(X(j), Yr(r), piece); g.globalAlpha = 1; } }
+      if (fall) box(X(fall.col), Yr(MAXH + 2) + (Yr(fall.r) - Yr(MAXH + 2)) * fall.k * fall.k, fall.p);
+      g.restore(); g.fillStyle = "#1f6fd0aa"; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * .68 + Math.sin(x / 40 + t / 400) * 5); g.lineTo(w, h); g.fill();
+      // 크레인에 매달린 다음 짐 + 남은 시간 + 무게 균형 막대
+      if (!fall && !spill) { const hx = hover >= 0 ? w / 2 - w * .37 + (Math.min(hover, COLS - piece.wide) + piece.wide / 2) * cw : w / 2, hy = h * .2; g.strokeStyle = "#222"; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, 44); g.lineTo(hx, hy); g.stroke(); box(hx - cw * piece.wide / 2, hy, piece); g.fillStyle = "#0008"; g.fillRect(hx - 40, hy - 12, 80, 6); g.fillStyle = timer < 1.5 ? "#ff5b5b" : "#5cffb0"; g.fillRect(hx - 40, hy - 12, 80 * Math.max(0, timer / 4.5), 6); }
+      const mx = w / 2, my = h * .93, mw = Math.min(w * .6, 420); g.fillStyle = "#000b"; roundRect(g, mx - mw / 2 - 10, my - 20, mw + 20, 40, 12); g.fill(); g.fillStyle = "#5cffb0"; g.fillRect(mx - mw * .14, my - 6, mw * .28, 12); g.fillStyle = "#ff5b5b"; g.fillRect(mx - mw / 2, my - 6, mw * .12, 12); g.fillRect(mx + mw * .38, my - 6, mw * .12, 12);
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(mx + Math.max(-1, Math.min(1, T0 / LIMIT)) * mw * .44, my, 10, 0, 7); g.fill(); text(g, "◀ 왼쪽 무거움", mx - mw / 2 + 58, my - 28, 12, "#fff"); text(g, "오른쪽 무거움 ▶", mx + mw / 2 - 62, my - 28, 12, "#fff"); text(g, "⚖️ 무게 중심", mx, my - 28, 13, "#ffd93d");
+      c.banner?.("갑판 칸을 탭해 싣기 — 좌우 무게를 맞춰요");
     }};
   }},
 
   // ⚖️ 화물선 균형: 상자를 놓을 자리를 골라 배가 뒤집히지 않게
-  cargo: {name: "화물선 균형 잡기", icon: "⚖️", view: "2D", bg: "harbor", how: "상자가 오면 <b>갑판 칸을 눌러</b> 실어요. 한쪽으로 너무 기울면 짐이 쏟아져요! 5칸을 다 채우면 출항 보너스.", start(c) {
-    let slots, box, tilt = 0, sink = 0; const reset = () => { slots = [0, 0, 0, 0, 0]; box = 1 + Math.floor(Math.random() * 3); };
-    reset(); const tq = () => slots.reduce((a, w, i) => a + w * (i - 2), 0);
-    c.ui.innerHTML = `<div class="cgslots">${[0, 1, 2, 3, 4].map(i => `<button type="button" data-cg="${i}"></button>`).join("")}</div>`;
-    const btns = [...c.ui.querySelectorAll("[data-cg]")];
-    const draw = () => btns.forEach((b, i) => { b.textContent = slots[i] ? `📦${slots[i]}` : "+"; b.classList.toggle("full", !!slots[i]); });
-    btns.forEach((b, i) => b.onclick = () => { if (slots[i] || sink) return; slots[i] = box; c.add(15); box = 1 + Math.floor(Math.random() * 3);
-      if (Math.abs(tq()) > 3) { sink = 1.2; c.add(-40); c.toast("💦 기울어서 짐이 쏟아졌다!", false); setTimeout(() => { reset(); draw(); sink = 0; }, 1200); }
-      else if (slots.every(Boolean)) { c.add(120); c.toast("⛵ 수평 유지! 출항!", true); setTimeout(() => { reset(); draw(); }, 600); }
-      draw(); });
-    draw(); const quiz = quizPop(c, 14);
-    return {update(dt, t) { quiz(dt);
-      const g = c.g, w = c.W(), h = c.H(); tilt += (Math.max(-4, Math.min(4, tq())) * .07 - tilt) * Math.min(1, dt * 6);
-      scene2(g, "harbor", w, h);
-      g.save(); g.translate(w / 2, h * .6 + Math.sin(t / 500) * 4 + (sink ? 30 : 0)); g.rotate(tilt + (sink ? .3 : 0));
-      const sim = img("ship"), sw = w * .86, sh = sim.naturalWidth ? sw * sim.naturalHeight / sim.naturalWidth : sw * .3; if (sim.naturalWidth) g.drawImage(sim, -sw / 2, -sh * SHIP_DECK, sw, sh); else { g.fillStyle = "#b5402f"; g.fillRect(-w * .38, -10, w * .76, 60); }
-      slots.forEach((s, i) => { if (!s) return; const bw = w * .105, x0 = -w * .37 + i * w * .118; for (let k = 0; k < s; k++) { const y0 = -6 - (k + 1) * 26; if (pic(g, "container", x0 + bw / 2, y0 + 12, 30)) continue; g.fillStyle = ["#e0563a", "#3a8fe0", "#e0b13a"][(i + k) % 3]; roundRect(g, x0, y0, bw, 24, 3); g.fill(); g.strokeStyle = "#0004"; g.lineWidth = 2; for (let r = 1; r < 6; r++) { g.beginPath(); g.moveTo(x0 + bw * r / 6, y0 + 3); g.lineTo(x0 + bw * r / 6, y0 + 21); g.stroke(); } } text(g, s, x0 + bw / 2, -6 - s * 26 - 14, 18, "#fff"); });
-      g.restore(); g.fillStyle = "#1f6fd0aa"; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 20) g.lineTo(x, h * .66 + Math.sin(x / 40 + t / 400) * 5); g.lineTo(w, h); g.fill(); g.save();
-      g.restore();
-      banner(g, w, `다음 상자 무게: ${"📦".repeat(box)} (${box})`, 58, "#0b4a7acc");
-      text(g, Math.abs(tq()) <= 1 ? "⚖️ 수평" : tq() < 0 ? "↙ 왼쪽으로 기울어짐" : "↘ 오른쪽으로 기울어짐", w / 2, h * .2, 22, Math.abs(tq()) > 2 ? "#ffef5c" : "#0b2a4a");
-    }};
-  }},
 };

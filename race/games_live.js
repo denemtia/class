@@ -44,7 +44,7 @@ export const GLIVE = {
       c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); steer(+b.dataset.k); });
       c.on(window, "pointerdown", e => { if (!e.target.closest("button")) steer(e.clientX < c.W() / 2 ? -1 : 1); });
       c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); });
-      const rankEl = c.ui.querySelector("#lr-rank"), mapEl = c.ui.querySelector("#lr-map"); let uiT = 0; c.toast(`트랙: ${TR.name}`, true);
+      const rankEl = c.ui.querySelector("#lr-rank"), mapEl = c.ui.querySelector("#lr-map"); let uiT = 0, near = null; c.toast(`트랙: ${TR.name}`, true);
       return {update(dt, t) {
         boostT = Math.max(0, boostT - dt); slowT = Math.max(0, slowT - dt); const want = boostT ? BOOST + Math.min(streak, 5) * 1.5 : slowT ? SLOW : BASE; sp += (want - sp) * Math.min(1, dt * 3);
         d += sp * dt; lx += (LX[lane] - lx) * Math.min(1, dt * 10);
@@ -62,11 +62,11 @@ export const GLIVE = {
         c.send && c.send({d: Math.round(d * 10) / 10, x: lane, s: Math.round(sp), t: c.now()});
         // 상대 위치
         let ps = c.peers ? c.peers().filter(p => p.rp) : [];
-        if (!c.live) ps = bots.map(b => { b.bot.v += (BASE * (.8 + Math.random() * .45) - b.bot.v) * dt * .5; b.bot.d += b.bot.v * dt; if (Math.random() < dt * .3) b.bot.x = Math.floor(Math.random() * 3); return {...b, rp: {d: b.bot.d, x: b.bot.x, s: b.bot.v, t: c.now()}}; });
+        if (!c.live || ps.length < 2) ps = [...ps, ...bots.slice(0, c.live ? 3 : bots.length).map(b => { b.bot.v += (BASE * (.8 + Math.random() * .45) - b.bot.v) * dt * .5; b.bot.d += b.bot.v * dt; if (Math.random() < dt * .3) b.bot.x = Math.floor(Math.random() * 3); return {...b, rp: {d: b.bot.d, x: b.bot.x, s: b.bot.v, t: c.now()}}; })];
         const all = [{uid: "me", name: "나", d}];
         for (const p of ps) { const r = rivalObj(p), pd = p.rp.d + (p.rp.s || 0) * Math.max(0, Math.min(2, (c.now() - (p.rp.t || c.now())) / 1000));
-          r.d += (pd - r.d) * Math.min(1, dt * 5); r.x += (LX[p.rp.x ?? 1] - r.x) * Math.min(1, dt * 6); r.car.position.set(bend(-r.d) + r.x, 0, -r.d); r.car.visible = r.d - d < 120 && r.d - d > -7; all.push({uid: p.uid, name: p.name, d: r.d}); }
-        uiT -= dt; if (uiT <= 0) { uiT = .3; all.sort((a, b) => b.d - a.d); const k = all.findIndex(a => a.uid === "me") + 1, lo = all[all.length - 1].d, hi = Math.max(lo + 1, all[0].d);
+          r.d += (pd - r.d) * Math.min(1, dt * 5); r.x += (LX[p.rp.x ?? 1] - r.x) * Math.min(1, dt * 6); r.car.position.set(bend(-r.d) + r.x, 0, -r.d); r.car.visible = r.d - d < 120 && r.d - d > -7 && (!near || near.has(p.uid)); all.push({uid: p.uid, name: p.name, d: r.d}); }
+        uiT -= dt; if (uiT <= 0) { uiT = .3; near = all.length > 9 ? new Set([...all].sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d)).slice(0, 9).map(a => a.uid)) : null; /* 반 전체가 달려도 가까운 8대만 그린다(패드 성능) */ all.sort((a, b) => b.d - a.d); const k = all.findIndex(a => a.uid === "me") + 1, lo = all[all.length - 1].d, hi = Math.max(lo + 1, all[0].d);
           rankEl.textContent = `🏁 ${k}등 / ${all.length}명`; mapEl.innerHTML = all.map(a => `<i class="${a.uid === "me" ? "me" : ""}" style="left:${(a.d - lo) / (hi - lo) * 100}%" title="${a.name}"></i>`).join(""); }
       }};
     }},
