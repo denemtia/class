@@ -5,7 +5,7 @@ import * as M from "./models.js";
 import {asset} from "./assets.js";
 import * as S from "./scenery.js";
 import {quizPop} from "./games2d.js";
-import {sfx} from "./core.js";
+import {sfx, zap} from "./core.js";
 
 const pad = (c, dirs) => { c.ui.innerHTML = `<div class="pad3">${dirs.map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join("")}</div>`; return [...c.ui.querySelectorAll("[data-k]")]; };
 const sky = (T, scene, col, fog = [20, 120]) => { scene.background = new T.Color(col); scene.fog = new T.Fog(col, ...fog); scene.add(new T.HemisphereLight(0xffffff, 0x445566, 2.3)); };
@@ -107,89 +107,64 @@ export const G3B = {
   }},
 
   // 🚀 로켓 분사: 탭할 때마다 가스를 아래로 뿜어(작용) 위로(반작용)
-  rocket: {name: "로켓 분사 비행", icon: "🚀", view: "3D", bg: "space", how: "화면을 <b>탭할 때마다 엔진 분사!</b> 가스를 아래로 뿜으면 로켓은 위로 올라가요(작용·반작용). <b>미션에 맞는 이름이 적힌 고리</b>만 통과하고, 틀린 고리와 우주 쓰레기는 피해요!", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, 0x05081a, [10, 80]); M.backdrop(T, scene, "nebula");
-    const stars = new T.Points(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(Array.from({length: 1500}, () => (Math.random() - .5) * 120), 3)), new T.PointsMaterial({color: 0xffffff, size: .2})); scene.add(stars);
-    scene.add(new T.DirectionalLight(0xffffff, 2)); const rk = M.rocket(T), flame = S.glow(T, "#ff7a1a", 1.4); flame.position.set(-1.9, 0, -.05); rk.add(flame); scene.add(rk);
-    const planet = M.earth(T, 14); planet.position.set(0, -24, -30); scene.add(planet);
-    let x = 0, y = 0, vy = 0, items = [], sp = 0, burn = 0, el = 0, mi = -1;
-    const MS = shuffle([{q: "🚀 우주 수송 수단 고리만!", pool: VEH, ok: v => v.c === "우주"}, {q: "✈️ 항공 수송 수단 고리만!", pool: VEH, ok: v => v.c === "항공"}, {q: "📶 무선 통신 고리만!", pool: COMM, ok: v => v.c === "무선"}, {q: "🚢 해상 수송 수단 고리만!", pool: VEH, ok: v => v.c === "해상"}]);
-    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) { vy = 4.2; burn = .25; } }); c.on(window, "keydown", e => { if (e.code === "Space") { vy = 4.2; burn = .25; } });
-    return {update(dt) {
-      vy -= 7 * dt; y = Math.max(-4, Math.min(4, y + vy * dt)); if (Math.abs(y) >= 4) vy = 0; x += 6 * dt; burn = Math.max(0, burn - dt);
-      rk.position.set(x, y, 0); rk.spr.material.rotation = vy * .06; flame.scale.setScalar(burn ? 2.6 : .9);
-      camera.position.set(x - 6, y * .5, 7); camera.lookAt(x + 2, y * .5, 0); stars.position.x = x * .9; planet.position.x = x * .95;
-      el += dt; const mNow = Math.floor(el / 12) % MS.length; if (mNow !== mi) { mi = mNow; items.forEach(o => scene.remove(o.m)); items = []; c.banner(`🎯 ${MS[mi].q} (탭 = 분사)`); }
-      sp -= dt; if (sp <= 0) { sp = 1.5; const Mi = MS[mi], rock = Math.random() < .22, good = Math.random() < .5, v = rock ? null : pick(Mi.pool.filter(p => Mi.ok(p) === good)), m = new T.Group();
-        if (rock) m.add(M.asteroid(T)); else { const ring = S.prop(T, "hoop", 2.3, 1.03); ring.center.set(.5, .5); const tag = label(T, `${v.e} ${v.n}`, {w: 3.4, h: .9, bg: "#0b0d2aee", fg: "#fff", font: 62}); tag.position.y = 1.7; m.add(ring, tag); }
-        m.position.set(x + 20, (Math.random() - .5) * 5, 0); scene.add(m); items.push({m, good, rock, v}); }
-      items = items.filter(o => { if (o.m.position.x < x - 4) { scene.remove(o.m); return false; } if (Math.abs(o.m.position.x - x) < .6 && Math.abs(o.m.position.y - y) < 1) { scene.remove(o.m); c.add(o.rock ? -30 : o.good ? 50 : -20); c.toast(o.rock ? "💥 우주 쓰레기!" : o.good ? "⭐ 맞는 고리!" : `✖ ${o.v.n}`, !o.rock && o.good); return false; } if (o.rock) o.m.children[0].spr.material.rotation += dt; return true; });
-
+  rocket: {name: "로켓 우주 비행", icon: "🚀", view: "3D", bg: "space", how: "로켓을 타고 <b>우주를 앞으로</b> 날아가요! <b>화면을 누른 채 끌면</b>(또는 방향키) 그쪽으로 움직여요. <b>미션에 맞는 이름이 적힌 고리</b>만 통과하고, 틀린 고리와 운석은 피해요. 로켓은 가스를 뒤로 뿜는 힘의 <b>반작용</b>으로 앞으로 나아가요!", start(c) {
+    const {T, scene, camera} = c; sky(T, scene, 0x05081a, [30, 150]); M.backdrop(T, scene, "nebula");
+    const starP = new Float32Array(900 * 3); for (let i = 0; i < 900; i++) { starP[i * 3] = (Math.random() - .5) * 70; starP[i * 3 + 1] = (Math.random() - .5) * 44; starP[i * 3 + 2] = -Math.random() * 120; }
+    const stars = new T.Points(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(starP, 3)), new T.PointsMaterial({color: 0xffffff, size: .16})), stars2 = stars.clone(); scene.add(stars, stars2);
+    const rk = S.prop(T, "rocketback", 2.8, .89); rk.center.set(.5, .5); scene.add(rk); const flame = S.glow(T, "#ff9a3d", 3); scene.add(flame);
+    const planet = M.earth(T, 16); scene.add(planet); const moon = M.asteroid(T); moon.scale.setScalar(5); scene.add(moon);
+    const BX = Math.min(7, 1.5 + 4.2 * c.W() / c.H()), BY = 3.8; let z = 0, px = 0, py = 0, vx = 0, vy = 0, sx = 0, sy = 0, items = [], sp = 1, el = 0, mi = -1, streak = 0, hurt = 0, drag = null; const keys = {};
+    const MS = shuffle([{q: "🚀 우주 수송 수단 고리만!", pool: VEH, ok: v => v.c === "우주"}, {q: "✈️ 항공 수송 수단 고리만!", pool: VEH, ok: v => v.c === "항공"}, {q: "📶 무선 통신 고리만!", pool: COMM, ok: v => v.c === "무선"}, {q: "🚢 해상 수송 수단 고리만!", pool: VEH, ok: v => v.c === "해상"}, {q: "🔌 유선 통신 고리만!", pool: COMM, ok: v => v.c === "유선"}]);
+    c.ui.innerHTML = `<div class="stick"><i></i></div>`; const stick = c.ui.firstChild, knob = stick.firstChild;
+    c.on(window, "pointerdown", e => { drag = {x: e.clientX, y: e.clientY}; stick.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; knob.style.transform = ""; });
+    c.on(window, "pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, m = Math.max(1, Math.hypot(dx, dy) / 70); sx = dx / 70 / m; sy = -dy / 70 / m; knob.style.transform = `translate(${sx * 34}px,${-sy * 34}px)`; });
+    const up = () => { drag = null; sx = sy = 0; stick.style.display = "none"; }; c.on(window, "pointerup", up); c.on(window, "pointercancel", up);
+    c.on(window, "keydown", e => keys[e.key] = 1); c.on(window, "keyup", e => keys[e.key] = 0);
+    return {update(dt, t) {
+      hurt = Math.max(0, hurt - dt); const spd = (hurt ? 9 : 16 + Math.min(streak, 6) * 2.2); z -= spd * dt;
+      const ix = sx + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), iy = sy + (keys.ArrowUp || keys.w ? 1 : 0) - (keys.ArrowDown || keys.s ? 1 : 0), k = Math.min(1, dt * (ix || iy ? 4 : 2));
+      vx += (ix * 9 - vx) * k; vy += (iy * 7 - vy) * k; px = Math.max(-BX, Math.min(BX, px + vx * dt)); py = Math.max(-BY, Math.min(BY, py + vy * dt));
+      const rz = z - 7.5; rk.position.set(px + (hurt ? Math.sin(t / 22) * .2 : 0), py, rz); rk.material.rotation = -vx * .05; flame.position.set(px, py - 1.2, rz + .3); flame.scale.setScalar(2.2 + Math.random() * .9 + streak * .2);
+      camera.position.set(px * .55, py * .55 + 1.1, z); camera.rotation.set(-.06, 0, -vx * .012); camera.fov = 72 + (spd - 16) * .8; camera.updateProjectionMatrix();
+      stars.position.z = z - ((-z) % 120) + 120 - 120; stars2.position.z = stars.position.z - 120; planet.position.set(-26 + px * .1, -13, z - 80); moon.position.set(20, 9, z - 110);
+      el += dt; const mNow = Math.floor(el / 12) % MS.length; if (mNow !== mi) { mi = mNow; items.forEach(o => scene.remove(o.m)); items = []; c.banner(`🎯 ${MS[mi].q}`); }
+      sp -= dt; if (sp <= 0) { sp = Math.max(.6, 1.15 - streak * .06); const Mi = MS[mi], rock = Math.random() < .2, good = Math.random() < .55, v = rock ? null : pick(Mi.pool.filter(p => Mi.ok(p) === good)), m = new T.Group();
+        if (rock) { const a = M.asteroid(T); a.scale.setScalar(1.8); m.add(a); } else { const ring = S.prop(T, "warpgate", 3.6, 1.01); ring.center.set(.5, .5); const tag = label(T, `${v.e} ${v.n}`, {w: 3.6, h: 1, bg: "#0b0d2a", fg: "#fff", font: 66}); tag.position.set(0, 0, .05); m.add(ring, tag); }
+        m.position.set((Math.random() * 2 - 1) * (BX - .8), (Math.random() * 2 - 1) * (BY - .6), z - 95); scene.add(m); items.push({m, good, rock, v}); }
+      items = items.filter(o => { if (o.rock) o.m.children[0].spr.material.rotation += dt; if (o.m.position.z < rz) return true;
+        if (Math.hypot(o.m.position.x - px, o.m.position.y - py) < (o.rock ? 1.5 : 1.75)) { if (o.rock) { hurt = .8; streak = 0; c.add(-30); c.toast("💥 운석 충돌!", false); sfx("bad"); } else if (o.good) { streak++; c.add(50 + streak * 10); c.toast(streak > 1 ? `⭐ ${streak}연속! 가속` : "⭐ 맞는 고리!", true); sfx("take"); } else { streak = 0; c.add(-20); c.toast(`✖ ${o.v.n}는 아니에요`, false); sfx("bad"); } }
+        scene.remove(o.m); return false; });
     }};
   }},
 
   // 📡 안테나 조준: 움직이는 위성에 조준을 계속 맞추기
-  dish: {name: "위성 안테나 조준", icon: "📡", view: "3D", bg: "space", how: "하늘을 움직이는 <b>통신 위성</b>에 조준(⊕)을 <b>손가락으로 끌어</b> 계속 맞춰요. 맞추고 있는 동안 신호가 들어와 점수가 올라요! (송신 → 위성 → 수신)", start(c) {
+  dish: {name: "위성 관제 센터", icon: "📡", view: "3D", bg: "space", how: "우주 관제 센터예요! 임무를 읽고 하늘을 떠다니는 것 중 <b>알맞은 위성</b>을 찾아요. 조준(⊕)을 <b>손가락으로 끌어</b> 그 위성을 계속 따라가면 <b>자동으로 조준이 잠기고 신호 빔</b>이 나가요. 틀린 위성을 쏘면 감점! 우주 쓰레기는 회수 임무 때만 잡아요.", start(c) {
     const {T, scene, camera} = c; sky(T, scene, 0x0a1230, [30, 200]); M.backdrop(T, scene, "nebula");
     const stars = new T.Points(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(Array.from({length: 1200}, () => (Math.random() - .5) * 200), 3)), new T.PointsMaterial({color: 0xffffff, size: .3})); scene.add(stars);
-    scene.add(new T.DirectionalLight(0xffffff, 2)); const sat = M.satellite(T); scene.add(sat);
-    const planet = M.earth(T, 40); planet.position.set(0, -46, -30); scene.add(planet); const moon = M.asteroid(T); moon.scale.setScalar(3); moon.position.set(-25, 14, -60); scene.add(moon);
-    camera.position.set(0, 0, 0); let ax = 0, ay = 0, t0 = 0, lockT = 0;
-    c.ui.innerHTML = `<div class="aim">⊕</div>`; const aim = c.ui.firstChild; M.overlay(c, "cockpit-station");
-    c.on(window, "pointermove", e => { if (e.buttons || e.pointerType === "touch") { ax = e.clientX / c.W() * 2 - 1; ay = -(e.clientY / c.H() * 2 - 1); } }); c.on(window, "pointerdown", e => { ax = e.clientX / c.W() * 2 - 1; ay = -(e.clientY / c.H() * 2 - 1); });
-    const v = new T.Vector3();
-    const quiz = quizPop(c, 12); return {update(dt) { quiz(dt);
-      t0 += dt; sat.position.set(Math.sin(t0 * .5) * 8 + Math.sin(t0 * 1.3) * 2, 3 + Math.cos(t0 * .37) * 3, -18); sat.rotation.y += dt * .6; planet.rotation.y += dt * .03;
-      v.copy(sat.position).project(camera); const d = Math.hypot(v.x - ax, (v.y - ay) * c.H() / c.W()), on = d < .09;
-      aim.style.left = (ax + 1) / 2 * 100 + "%"; aim.style.top = (1 - ay) / 2 * 100 + "%"; aim.classList.toggle("on", on);
-      if (on) { lockT += dt; if (lockT > .25) { c.add(2); lockT = 0; } } c.banner(on ? "📶 신호 수신 중!" : "📡 위성을 따라가요!");
+    const planet = M.earth(T, 44); planet.position.set(0, -44, -40); scene.add(planet);
+    const KINDS = [{n: "GPS 위성", m: "🧭 길 안내에 쓸 위치 신호가 필요해요"}, {n: "기상 위성", m: "🌦 태풍 구름 사진이 필요해요"}, {n: "방송 위성", m: "📺 TV 방송을 전국에 보내야 해요"}, {n: "통신 위성", m: "📞 먼 나라와 통화·인터넷을 이어요"}, {n: "관측 위성", m: "🗺 지도에 쓸 지구 사진이 필요해요"}, {n: "우주 쓰레기", m: "🧹 고장 난 위성 조각을 회수해요", junk: 1}];
+    camera.position.set(0, 0, 0); camera.rotation.set(.12, 0, 0); let objs = [], goal = null, ax = 0, ay = .2, lock = 0, cur = null, streak = 0, t0 = 0, wait = 0; const wide = Math.min(1, c.W() / c.H() * .75);
+    const round = () => { objs.forEach(o => scene.remove(o.g)); const ks = shuffle(KINDS).slice(0, 4); goal = ks[0];
+      objs = shuffle(ks).map((k, i) => { const g = new T.Group(), m = k.junk ? M.asteroid(T) : M.satellite(T); if (k.junk) m.scale.setScalar(1.7); const l = label(T, k.n, {w: 3.8, h: 1, bg: "#0b1230", fg: "#fff", font: 72}); l.position.y = -2; g.add(m, l); g.scale.setScalar(1.5); scene.add(g);
+        return {k, g, m, a: Math.random() * 7, sp: (.35 + Math.random() * .35) * (1 + Math.min(streak, 5) * .12), cx: (i - 1.5) * 6 * wide, cy: 4 + (i % 2) * 3.2, rx: 1.6 + Math.random() * 2, ry: .8 + Math.random() * 1.4}; }); c.banner(`📡 ${goal.m}`); };
+    c.ui.innerHTML = `<div class="tracer"></div><div class="aim"><i></i></div>`; const aim = c.ui.querySelector(".aim"), tracer = c.ui.querySelector(".tracer"); M.overlay(c, "cockpit-station");
+    const setAim = e => { ax = e.clientX / c.W() * 2 - 1; ay = -(e.clientY / c.H() * 2 - 1); };
+    c.on(window, "pointermove", e => { if (e.buttons || e.pointerType === "touch") setAim(e); }); c.on(window, "pointerdown", setAim);
+    const v = new T.Vector3(); round();
+    return {update(dt) {
+      t0 += dt; wait = Math.max(0, wait - dt); let near = null, nd = .11;
+      for (const o of objs) { o.a += o.sp * dt; o.g.position.set(o.cx + Math.sin(o.a) * o.rx, o.cy + Math.cos(o.a * 1.3) * o.ry, -22); if (o.m.spr) o.m.spr.material.rotation = Math.sin(o.a * .7) * .2;
+        v.copy(o.g.position).project(camera); const d = Math.hypot(v.x - ax, (v.y - ay) * c.H() / c.W()); if (d < nd) { nd = d; near = o; } }
+      if (near !== cur) { cur = near; lock = 0; } if (cur && !wait) lock += dt; // 같은 것을 계속 따라가야 조준이 잠긴다
+      aim.style.left = (ax + 1) / 2 * 100 + "%"; aim.style.top = (1 - ay) / 2 * 100 + "%"; aim.classList.toggle("on", !!cur); aim.style.transform = `translate(-50%,-50%) scale(${1.25 - Math.min(1, lock / .9) * .55})`;
+      if (cur && lock >= .9) { const ok = cur.k === goal, W = c.W(), H = c.H(), x1 = (ax + 1) / 2 * W, y1 = (1 - ay) / 2 * H, x0 = W / 2, y0 = H * .6; tracer.style.cssText = `left:${x0}px;top:${y0}px;width:${Math.hypot(x1 - x0, y1 - y0)}px;transform:rotate(${Math.atan2(y1 - y0, x1 - x0)}rad);opacity:1;transition:none`; requestAnimationFrame(() => { tracer.style.transition = "opacity .3s"; tracer.style.opacity = 0; }); zap(ok);
+        streak = ok ? streak + 1 : 0; c.add(ok ? 110 + streak * 15 : -30); c.toast(ok ? (goal.junk ? "🧹 우주 쓰레기 회수!" : `📶 ${goal.n} 연결!` + (streak > 1 ? ` ${streak}연속` : "")) : `❌ 그건 ${cur.k.n}!`, ok); lock = 0; wait = .6; if (ok) { cur = null; round(); } }
     }};
   }},
 
   // 🚙 자율 주행: 센서가 감지한 장애물을 피해 차선 변경
-  auto: {name: "자율 주행 장애물 피하기", icon: "🚙", view: "3D", bg: "kart", how: "센서(📡)가 장애물을 <b>감지</b>하면 경고가 떠요. 빨리 <b>판단</b>해서 <b>◀ ▶</b>로 차선을 바꿔 <b>작동</b>! 부딪히지 않고 오래 달릴수록 점수가 올라요.", start(c) {
-    const {T, scene, camera} = c; M.sky(T, scene, "#5aa8ff", "#cfe6f5", [40, 170]);
-    // 배경은 그림: 낮 하늘 지평선 + 아스팔트 길 + 길가 나무·가로등
-    const pano = S.panorama(T, scene, "pano-sky", {horizon: .21, sky: "#3f8fe0"}), flo = S.floor(T, scene, "#5c9a4c"), rd = S.road(T, scene), side = [S.roadside(T, scene, [["tree", 6.5, .99, 2], ["lamp-red", 6, .38], ["tree", 5, .99, 5], ["planter", 1.3, 1.62], ["palm", 9, .67, 3]], {step: 9, count: 32, edge: 7})];
-    const L = [-2.4, 0, 2.4]; let z = 0, lane = 1, lx = 0, obs = [], sp = 0, hurt = 0;
-    const steer = d => lane = Math.max(0, Math.min(2, lane + d));
-    pad(c, [["-1", "◀"], ["1", "▶"]]).forEach(b => b.onpointerdown = e => { e.stopPropagation(); steer(+b.dataset.k); });
-    c.ui.insertAdjacentHTML("afterbegin", `<img class="cockpit" src="img/cockpit-car.webp" alt=""><img class="swheel" src="img/wheel.webp" alt=""><div class="warnlamp">⚠️ 장애물 감지</div>`); c.ui.querySelector(".pad3").classList.add("side"); const wheel = c.ui.querySelector(".swheel"), warn = c.ui.querySelector(".warnlamp");
-    c.on(window, "pointerdown", e => { if (!e.target.closest("button")) steer(e.clientX < c.W() / 2 ? -1 : 1); }); c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); });
-    const quiz = quizPop(c, 14); return {update(dt, t) { quiz(dt);
-      hurt = Math.max(0, hurt - dt); const v = hurt ? 6 : 17; z -= v * dt; c.add(Math.round(v * dt * .5)); lx += (L[lane] - lx) * Math.min(1, dt * 10);
-      camera.position.set(lx, 1.6, z); camera.rotation.set(-.2, 0, hurt ? Math.sin(t / 30) * .05 : 0); pano.follow(lx, z); flo.follow(z); rd.follow(z); side.forEach(s => s.follow(z));
-      sp -= dt; if (sp <= 0) { sp = .9; const j = Math.floor(Math.random() * 3), r = Math.random(), m = r < .25 ? M.cone(T) : r < .5 ? S.prop(T, "barrier", 1.2, 1.85) : S.racecar(T, Math.floor(Math.random() * 6)); m.position.set(L[j], 0, z - 60); scene.add(m); obs.push({m, j}); }
-      const near = obs.find(o => o.m.position.z < z && o.m.position.z > z - 18 && o.j === lane); c.banner(near ? "⚠️ 감지! 차선을 바꿔요" : "📡 센서 정상"); warn.classList.toggle("on", !!near);
-      wheel.style.transform = `translateX(-50%) rotate(${(L[lane] - lx) * -28}deg)`;
-      obs = obs.filter(o => { if (o.m.position.z > z + 2) { scene.remove(o.m); return false; } if (Math.abs(o.m.position.z - z) < 1 && o.j === lane && !hurt) { hurt = 1; c.add(-30); c.toast("💥 쿵! 센서를 잘 봐요", false); } return true; });
-    }};
-  }},
 
   // ☂️ 귀환 캡슐: 알맞은 높이에서 낙하산, 바다 착수 지점으로
-  chute: {name: "귀환 캡슐 착수", icon: "☂️", view: "3D", bg: "sea", how: "우주에서 돌아온 캡슐이 떨어져요! 바다에 <b>답이 적힌 착수 지점 2곳</b>이 있어요. <b>◀ ▶</b>로 <b>정답 지점</b> 위로 움직이고, <b>🟢 초록 신호일 때 낙하산</b>을 펴요(공기 저항으로 속도를 줄여요). 너무 빨리 펴면 바람에 밀리고, 늦으면 쿵!", start(c) {
-    const {T, scene, camera} = c; M.sky(T, scene, "#4fa8ff", "#d8eeff", [30, 160]);
-    for (let i = 0; i < 16; i++) { const cl = M.cloud(T, 2 + Math.random() * 2); cl.position.set((Math.random() - .5) * 60, 15 + Math.random() * 50, -10 - Math.random() * 30); scene.add(cl); }
-    const sea = S.floor(T, scene, "#1b6fc2", 400).mesh;
-    const TX = [-6, 6], tg = TX.map((x, i) => { const m = new T.Mesh(new T.RingGeometry(1.6, 2.5, 32), new T.MeshBasicMaterial({color: i ? 0x4d8dff : 0xff4655, side: T.DoubleSide})); m.rotation.x = -Math.PI / 2; m.position.set(x, .05, 0); scene.add(m); return m; });
-    const cap = M.capsule(T), chute = M.parachute(T), boat = M.ship(T); chute.visible = false; boat.position.set(0, 0, -18); boat.rotation.y = .6; scene.add(cap, chute, boat);
-    let x, y, vy, open, mv = 0, state = 0, q, ans, tags = []; const hud = document.createElement("div"); hud.className = "opts2";
-    const reset = () => { x = (Math.random() - .5) * 4; y = 60; vy = -14; open = false; state = 0; mv = 0; chute.scale.setScalar(.1); q = pick(MCQ); const opts = shuffle([q.opts[0], q.opts[1]]); ans = opts.indexOf(q.opts[0]);
-      hud.innerHTML = opts.map((o, i) => `<span class="${i ? "b" : "a"}">${i ? "" : "◀ "}${o}${i ? " ▶" : ""}</span>`).join(""); tags.forEach(s => scene.remove(s)); tags = opts.map((o, i) => { const s = label(T, o, {w: 5, h: 1.4, bg: i ? "#1c3f9eee" : "#b3243aee", fg: "#fff", font: 70}); s.position.set(TX[i], 3.2, 0); scene.add(s); return s; }); };
-    reset();
-    const btns = pad(c, [["-1", "◀"], ["chute", "낙하산"], ["1", "▶"]]); c.ui.appendChild(hud); btns[1].style.fontSize = "18px";
-    btns.forEach(b => { b.onpointerdown = e => { e.stopPropagation(); const k = b.dataset.k; if (k === "chute") { if (!open && !state) { open = true; if (y > 30) { c.toast("너무 일찍 폈다! 바람에 밀린다", false); mv = (Math.random() < .5 ? -1 : 1) * 3; } } } else mv = +k * 6; }; b.onpointerup = b.onpointerleave = () => { if (b.dataset.k !== "chute") mv = 0; }; });
-    c.on(window, "keydown", e => { if (e.key === "ArrowLeft") mv = -6; if (e.key === "ArrowRight") mv = 6; if (e.code === "Space" && !open) open = true; }); c.on(window, "keyup", e => { if (e.key.startsWith("Arrow")) mv = 0; });
-    return {update(dt) {
-      if (state) { state -= dt; if (state <= 0) reset(); return; }
-      vy = open ? Math.min(-3, vy + 30 * dt) : vy - 6 * dt; y += vy * dt; x = Math.max(-11, Math.min(11, x + mv * dt)); // 낙하산을 펴면 공기 저항으로 느려질 뿐, 위로 올라가지는 않는다
-      cap.position.set(x, y, 0); chute.visible = open; chute.position.set(x, y + 3, 0); if (open) chute.scale.setScalar(Math.min(1, chute.scale.x + dt * 3));
-      camera.position.set(x * .5, y + 7, 13); camera.lookAt(x * .5, y - 5, 0);
-      const zone = y < 30 && y > 8; c.banner(`❓ ${q.q} · ${open ? "☂️ 천천히 내려가는 중" : zone ? "🟢 지금 낙하산!" : y >= 30 ? "⬇ 아직 높아요" : "🔴 너무 낮아요!"}`);
-      if (y <= .6) { const hit = TX.findIndex(t => Math.abs(x - t) < 2.8), soft = open, right = hit === ans; c.add(soft ? (right ? 130 : hit >= 0 ? 30 : 20) : 0);
-        c.toast(!soft ? "💥 쿵! 낙하산이 늦었다" : right ? "🎯 정답 지점에 착수!" : hit >= 0 ? `🌊 착수는 했지만 정답은 「${q.opts[0]}」` : "🌊 착수 성공 — 과녁 밖", soft && right); state = 1.3; }
-    }};
-  }},
 
   // 🛰️ 인공위성 궤도 미션: 임무에 맞는 궤도(저궤도·중궤도·정지 궤도)로 올리고 내려 신호를 중계
   orbit: {name: "인공위성 궤도 미션", icon: "🛰️", view: "3D", bg: "space", how: "인공위성은 하는 일에 따라 도는 높이가 달라요. <b>임무에 맞는 궤도</b>로 <b>▲ 추진(올리기)</b> · <b>▼ 역추진(내리기)</b>! 맞는 궤도에 머무는 동안 지구와 <b>신호를 주고받아</b> 점수가 올라요. 가만히 두면 지구 쪽으로 조금씩 끌려 내려가요.", start(c) {

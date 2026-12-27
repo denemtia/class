@@ -51,7 +51,7 @@ input{font:inherit;font-size:22px;width:100%;padding:12px;border-radius:12px;bor
 .aim{position:absolute;transform:translate(-50%,-50%);font-size:64px;color:#ff4655;pointer-events:none;text-shadow:0 0 8px #000}.aim.on{color:#5cffb0}
 /* 사격장 조준선·빛줄기 */
 .aim{left:50%;top:45%;width:54px;height:54px;border:3px solid #ff4655;border-radius:50%;box-shadow:0 0 10px #ff4655,inset 0 0 8px #ff465588;font-size:0}.aim:before,.aim:after{content:"";position:absolute;left:50%;top:50%;background:#ff4655;transform:translate(-50%,-50%)}.aim:before{width:74px;height:2px}.aim:after{width:2px;height:74px}.aim i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff}
-.aim.hit{animation:aimhit .25s}.aim.miss{animation:aimmiss .2s}@keyframes aimhit{from{transform:translate(-50%,-50%) scale(1.7);border-color:#5cffb0;box-shadow:0 0 26px #5cffb0}}@keyframes aimmiss{from{transform:translate(-50%,-50%) scale(1.35)}}
+.aim.on{border-color:#5cffb0;box-shadow:0 0 14px #5cffb0}.aim.on:before,.aim.on:after{background:#5cffb0}.aim.hit{animation:aimhit .25s}.aim.miss{animation:aimmiss .2s}@keyframes aimhit{from{transform:translate(-50%,-50%) scale(1.7);border-color:#5cffb0;box-shadow:0 0 26px #5cffb0}}@keyframes aimmiss{from{transform:translate(-50%,-50%) scale(1.35)}}
 .tracer{position:absolute;height:5px;border-radius:3px;background:linear-gradient(90deg,#fff,#6cf 40%,#6cf0);box-shadow:0 0 12px #6cf;transform-origin:0 50%;opacity:0;pointer-events:none}
 .pad3{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;pointer-events:none}.pad3 button{pointer-events:auto;width:min(20vw,96px);height:min(20vw,96px);border-radius:22px;border:3px solid #fff8;background:#0008;font-size:38px}
 .mgrid{position:absolute;inset:110px 12px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -109,7 +109,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 .opts2{position:absolute;left:0;right:0;bottom:calc(128px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:14px;pointer-events:none!important;z-index:2}.opts2 span{font-size:20px;color:#fff;padding:6px 16px;border-radius:14px;border:3px solid #fff}.opts2 .a{background:#d93a52}.opts2 .b{background:#2f62d9}
 #gui .tyquiz{z-index:3;top:150px}
 /* 교통 타이쿤: 살 수 있을 때만 버튼이 밝게 빛나고, 문제 상자는 왼쪽 아래(교차로를 안 가리게) */
-#gui .tyquiz{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));left:10px}.tyquiz button{background:#ffffff;color:#1a2040;border:2px solid #ffd93d}
+#gui .tyshop~.tyquiz{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));left:10px}.tyquiz button{background:#ffffff;color:#1a2040;border:2px solid #ffd93d}
 .tyshop{align-items:center}.tyshop span{background:#000b;color:#ffd93d;font-weight:800;font-size:14px;padding:6px 10px;border-radius:10px}
 .tyshop button{font-size:17px}.tyshop button:not(.can):not(:disabled){filter:grayscale(.85) brightness(.75)}.tyshop button.can{animation:canbuy 1s infinite alternate}@keyframes canbuy{to{box-shadow:0 6px 0 #b35c00,0 0 22px 6px #ffe66d}}
 .switch{position:absolute;left:50%;transform:translateX(-50%);top:112px;background:#0b0d2acc;border:3px solid #5cffb0;border-radius:12px;padding:4px 14px;color:#bfffe0;font-size:17px;pointer-events:none!important;z-index:2}.switch b{color:#ffd93d;font-size:20px}

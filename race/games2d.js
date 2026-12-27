@@ -6,6 +6,8 @@ import {pick, shuffle, VEH, VCAT, COMM, DATA, FLOW, MCQ, HIST, MORSE} from "./qs
 const IMG = {}; export const img = n => IMG[n] ||= (() => { const i = new Image(); i.src = `img/${n}.webp`; return i; })();
 // 그림을 가운데(cx, cy) 기준 높이 h로 그린다. 아직 안 불러왔으면 false
 export function pic(g, n, cx, cy, h, flip) { const im = img(n); if (!im.complete || !im.naturalWidth) return false; const w = h * im.naturalWidth / im.naturalHeight; if (flip) { g.save(); g.translate(cx, 0); g.scale(-1, 1); g.drawImage(im, -w / 2, cy - h / 2, w, h); g.restore(); } else g.drawImage(im, cx - w / 2, cy - h / 2, w, h); return true; }
+// 아이 캐릭터(그림 6종, 색 번호로 고른다). 그림이 아직 없으면 블록 아바타
+export function kid(g, x, y, s, ava = {}, opt = {}) { const im = img("kid" + ((ava.c || 0) % 6)); if (!im.complete || !im.naturalWidth) return avatar(g, x, y, s, ava, opt); const hh = s * 1.25, ww = hh * im.naturalWidth / im.naturalHeight; g.save(); g.translate(x, y); if (opt.tilt) g.rotate(opt.tilt); g.drawImage(im, -ww / 2, -hh / 2, ww, hh); g.restore(); }
 export function cover(g, im, W, H, ox = 0) {
   if (!im.complete || !im.naturalWidth) { g.fillStyle = "#1b2440"; g.fillRect(0, 0, W, H); return; }
   const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s, x = -((ox % w) + w) % w;
