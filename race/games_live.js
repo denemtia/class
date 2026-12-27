@@ -8,7 +8,7 @@ import * as M from "./models.js";
 import * as S from "./scenery.js";
 
 const BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇", "바람봇"];
-const T1 = .6, T2 = 1.3, /* 드리프트를 이만큼(초) 끌면 미니 부스터 / 터보 */ HALF = 8, BASE = 21, BOOST = 35, SLOW = 9;
+const T1 = .6, T2 = 1.3, /* 드리프트를 이만큼(초) 끌면 미니 부스터 / 터보 */ HALF = 11, /* 길 반폭(m). 30명이 같이 달려서 넓게 */ BASE = 21, BOOST = 35, SLOW = 9;
 // 트랙 3개: 조절점(미터)을 부드럽게 이어 닫힌 길을 만든다. 같은 판 학생은 모두 같은 트랙(c.seed로 고름)
 const TRACKS = [
   {name: "🌇 노을 시티 서킷", sky: ["#ff9a55", "#e39a6c"], pano: ["pano-sunset", .25], bg: ["b-city-far", 3.93, 24, "b-city-stand", 3.87, 7.5], floor: "#3b5234", road: "#4a4d57", pts: [[0,0],[50,0],[100,0],[140,10],[156,44],[136,76],[100,78],[78,56],[52,56],[32,78],[42,110],[24,134],[-14,134],[-36,108],[-30,72],[-46,46],[-38,12]],
@@ -34,14 +34,14 @@ export function buildTrack(pts) {
 function findCut(P, N, ds, at) {
   let best = null; const st = 3;
   for (let i = Math.round(40 / ds); i < N - Math.round(90 / ds); i += st) for (let j = i + Math.round(70 / ds); j < N - Math.round(30 / ds) && (j - i) * ds < 260; j += st) {
-    const a = P[i], b = P[j], len = Math.hypot(b.x - a.x, b.z - a.z), save = (j - i) * ds - len; if (len < 28 || save < 40 || save > 130 || (best && save <= best.save)) continue;
+    const a = P[i], b = P[j], len = Math.hypot(b.x - a.x, b.z - a.z), save = (j - i) * ds - len; if (len < 28 || save < 40 || save > 170 || (best && save <= best.save)) continue;
     const dx = (b.x - a.x) / len, dz = (b.z - a.z) / len; if (dx * a.tx + dz * a.tz < .2 || dx * b.tx + dz * b.tz < .2) continue; /* 들어가고 나오는 각도가 너무 꺾이면 안 됨 */
-    let ok = true; for (let m = 13; m <= len - 13 && ok; m += 4) { const px = a.x + dx * m, pz = a.z + dz * m; for (let q = 0; q < N; q += 2) { if ((q > i - 4 && q < i + 40 / ds) || (q > j - 40 / ds && q < j + 4)) continue; /* 갈라지고 합쳐지는 바로 옆 길은 봐준다 */ if (Math.hypot(P[q].x - px, P[q].z - pz) < 13) { ok = false; break; } } }
+    let ok = true; for (let m = 16; m <= len - 16 && ok; m += 4) { const px = a.x + dx * m, pz = a.z + dz * m; for (let q = 0; q < N; q += 2) { if ((q > i - 4 && q < i + 40 / ds) || (q > j - 40 / ds && q < j + 4)) continue; /* 갈라지고 합쳐지는 바로 옆 길은 봐준다 */ if (Math.hypot(P[q].x - px, P[q].z - pz) < 17) { ok = false; break; } } }
     if (ok) best = {s1: i * ds, s2: j * ds, len, save, dx, dz, side1: Math.sign(dx * a.nx + dz * a.nz) || 1, side2: -(Math.sign(dx * b.nx + dz * b.nz) || 1)};
   }
   if (!best) return null;
   // 샛길 모양: 트랙에서 같은 방향으로 갈라져 나가(오른쪽·왼쪽 차로에서 자연스럽게 빠진다) 부드럽게 휘어, 다시 같은 방향으로 합쳐지는 곡선
-  const A = at(best.s1, best.side1 * 5), B = at(best.s2, best.side2 * 5), M = Math.hypot(B.x - A.x, B.z - A.z) * .9, fine = [];
+  const A = at(best.s1, best.side1 * (HALF - 3.5)), B = at(best.s2, best.side2 * (HALF - 3.5)), M = Math.hypot(B.x - A.x, B.z - A.z) * .9, fine = [];
   for (let i = 0; i <= 300; i++) { const u = i / 300, u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2; fine.push([h00 * A.x + h10 * M * A.tx + h01 * B.x + h11 * M * B.tx, h00 * A.z + h10 * M * A.tz + h01 * B.z + h11 * M * B.tz]); }
   const cum = [0]; for (let i = 0; i < 300; i++) cum.push(cum[i] + Math.hypot(fine[i + 1][0] - fine[i][0], fine[i + 1][1] - fine[i][1]));
   const len = cum[300], n = Math.round(len), step = len / n, pts = []; let j = 0; for (let i = 0; i <= n; i++) { const m = i * step; while (j < 299 && cum[j + 1] < m) j++; const f = (m - cum[j]) / (cum[j + 1] - cum[j] || 1); pts.push({x: fine[j][0] + (fine[j + 1][0] - fine[j][0]) * f, z: fine[j][1] + (fine[j + 1][1] - fine[j][1]) * f}); }
@@ -65,12 +65,12 @@ export const GLIVE = {
         for (let i = 0; i < n; i++) { const p = pts[i % pts.length]; if (i) { const q = pts[(i - 1) % pts.length]; run += Math.hypot(p.x - q.x, p.z - q.z); } pos.set([p.x + p.nx * o1, y1 + lift, p.z + p.nz * o1, p.x + p.nx * o2, y2 + lift, p.z + p.nz * o2], i * 6); uv.set([run / uvLen, 0, run / uvLen, 1], i * 4); nor[i * 6 + 1] = nor[i * 6 + 4] = 1; if (i < n - 1 && !(skip && skip(p, i))) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.BufferAttribute(uv, 2)); geo.setAttribute("normal", new T.BufferAttribute(nor, 3)); geo.setIndex(idx); const m = new T.Mesh(geo, mat); m.frustumCulled = false; scene.add(m); return m; };
       const load = k => { world.forEach(o => scene.remove(o));
-        TR = TRACKS[k % TRACKS.length]; TK = buildTrack(TR.pts); L = TK.L; const before = new Set(scene.children); M.sky(T, scene, TR.sky[0], TR.sky[1], [50, 210]);
+        TR = TRACKS[k % TRACKS.length]; TK = buildTrack(TR.pts.map(p => [p[0] * 1.25, p[1] * 1.25])); /* 길이 넓어진 만큼 트랙도 키워 굽이가 접히지 않게 */ L = TK.L; const before = new Set(scene.children); M.sky(T, scene, TR.sky[0], TR.sky[1], [50, 210]);
         dome = TR.pano ? S.skydome(T, scene, TR.pano[0], {horizon: TR.pano[1], sky: TR.pano[2]}) : (M.backdrop(T, scene, TR.back), null);
         const cxm = TK.P.reduce((a, p) => a + p.x, 0) / TK.N, czm = TK.P.reduce((a, p) => a + p.z, 0) / TK.N; if (TR.floor) { const f = S.floor(T, scene, TR.floor, 900); f.mesh.position.set(cxm, 0, czm); }
         // 길: 트랙 점들을 따라 한 바퀴 이어 붙인 띠(한 번만 만든다)
         { const n = TK.N + 1, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), nor = new Float32Array(n * 6), idx = [], hw = HALF + .6; for (let i = 0; i < n; i++) { const p = TK.P[i % TK.N]; pos.set([p.x - p.nx * hw, .02, p.z - p.nz * hw, p.x + p.nx * hw, .02, p.z + p.nz * hw], i * 6); uv.set([0, i * TK.ds / 10, 1, i * TK.ds / 10], i * 4); nor[i * 6 + 1] = nor[i * 6 + 4] = 1; if (i < n - 1) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
-          const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.BufferAttribute(uv, 2)); geo.setAttribute("normal", new T.BufferAttribute(nor, 3)); geo.setIndex(idx); const rm = new T.Mesh(geo, new T.MeshLambertMaterial({map: S.roadTex(T, 4, TR.road, TR.curb, TR.line), side: T.DoubleSide})); rm.frustumCulled = false; scene.add(rm); }
+          const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.BufferAttribute(uv, 2)); geo.setAttribute("normal", new T.BufferAttribute(nor, 3)); geo.setIndex(idx); const rm = new T.Mesh(geo, new T.MeshLambertMaterial({map: S.roadTex(T, 6, TR.road, TR.curb, TR.line), side: T.DoubleSide})); rm.frustumCulled = false; scene.add(rm); }
         // 트랙 턱(양쪽 낮은 벽): 밖으로 못 나가게 막는다. 지름길 들머리·날머리만 틔워 둔다
         for (const side of [-1, 1]) band(TK.P, [side * (HALF + .1), 0, side * (HALF + .1), .75], new T.MeshBasicMaterial({map: wallTex(T, TR.curb), side: T.DoubleSide}), 0, p => TK.cut && TK.cut.near(p.x + p.nx * side * (HALF + .1), p.z + p.nz * side * (HALF + .1), 4.6), true);
         // 배경 채우기: 트랙 양옆을 따라 관중석 띠(가까이) + 건물·마을 띠(그 뒤)를 빙 둘러 세운다 → 뻥 뚫린 곳이 없다
@@ -86,7 +86,7 @@ export const GLIVE = {
         // 결승선(바닥 체크무늬 + 구조물), 아이템 상자 줄, 문제 부스터, 고깔 — 모두 트랙 위 정해진 자리(같은 판이면 누구에게나 같다)
         { const p = TK.at(0); flat(HALF * 2, 3, new T.MeshBasicMaterial({map: chkTex(T)}), p, .04); const gan = S.prop(T, "startarch", 14, 1.57), l = label(T, "기술 파티 GP", {w: 8, h: 1.5, bg: "#c62828", fg: "#fff", font: 96}); gan.position.set(p.x, 0, p.z); l.position.set(p.x, 14.6, p.z); scene.add(gan, l); }
         const rnd = n => { const v = Math.sin(n * 127.1 + TRACKS.indexOf(TR) * 31.7) * 43758.5453; return v - Math.floor(v); };
-        boxes = []; for (let s = 70; s < L - 40; s += 140) for (let j = 0; j < 5; j++) { const x = (j - 2) * 3.2, p = TK.at(s, x), b = S.glow(T, ["#ff5b8a", "#ffd93d", "#5cffb0", "#5cd5ff", "#c77dff"][j], 2.6), l = label(T, "🎁", {w: 1.1, h: 1.1, bg: "#00000000", font: 200}); b.add(l); l.scale.setScalar(.42); b.position.set(p.x, 1.1, p.z); scene.add(b); boxes.push({s, x, m: b, off: 0}); }
+        boxes = []; for (let s = 70; s < L - 40; s += 140) for (let j = 0; j < 5; j++) { const x = (j - 2) * 4.4, p = TK.at(s, x), b = S.glow(T, ["#ff5b8a", "#ffd93d", "#5cffb0", "#5cd5ff", "#c77dff"][j], 2.6), l = label(T, "🎁", {w: 1.1, h: 1.1, bg: "#00000000", font: 200}); b.add(l); l.scale.setScalar(.42); b.position.set(p.x, 1.1, p.z); scene.add(b); boxes.push({s, x, m: b, off: 0}); }
         pads = [.3, .76].map(f => { const s = Math.round(L * f), p = TK.at(s); flat(HALF * 2, 4.5, new T.MeshBasicMaterial({map: padTex(T)}), p, .04); const sign = label(T, "❓ 문제 부스터", {w: 7, h: 1.4, bg: "#ff9a1f", fg: "#fff", font: 80}); sign.position.set(p.x, 5.5, p.z); scene.add(sign); return {s, lap: -1}; });
         cones = []; for (let i = 0; i < 9; i++) { const s = 45 + i * (L - 60) / 9 + rnd(i) * 18, x = (rnd(i + 20) * 2 - 1) * (HALF - 1.5); if (boxes.some(b => Math.abs(b.s - s) < 12) || pads.some(p => Math.abs(p.s - s) < 14)) continue; const p = TK.at(s, x), m = M.cone(T); m.scale.setScalar(1.5); m.position.set(p.x, 0, p.z); scene.add(m); cones.push({s, x, m, off: 0}); }
         bx = TK.P.reduce((a, p) => [Math.min(a[0], p.x), Math.max(a[1], p.x), Math.min(a[2], p.z), Math.max(a[3], p.z)], [1e9, -1e9, 1e9, -1e9]); msc = 112 / Math.max(bx[1] - bx[0], bx[3] - bx[2]);
@@ -96,11 +96,11 @@ export const GLIVE = {
       const fire = S.glow(T, "#ff7a1a", 1.8); fire.position.set(0, .45, .25); fire.visible = false; const sparkL = S.glow(T, "#5cd5ff", 1), sparkR = S.glow(T, "#5cd5ff", 1), bubble = S.glow(T, "#7cf0ff", 4.2); sparkL.position.set(-1, .25, 0); sparkR.position.set(1, .25, 0); bubble.position.y = .9; bubble.material.opacity = .45;
       const me = S.kart(T, c.ava?.c || 0); scene.add(me); me.add(fire, sparkL, sparkR, bubble);
       const meTag = label(T, "나", {w: 1.2, h: .5, bg: "#ffd93dee", font: 60}); meTag.position.y = 2.5; me.add(meTag);
-      let d = 0, x = (Math.random() - .5) * 11, vx = 0, sp = 0, steer = 0, boostT = 0, slowT = 0, shieldT = 0, starT = 0, gave = 0, lap = 0, item = null, drift = false, charge = 0, quiz = null, quizT = 0, streak = 0, stage = 0, tot0 = 0, lastK = 0, getT = 0, cut = false, camOK = false, drag = null, oilN = 0, myOil = null, uiT = 0, near = null, now = 0; const keys = {}, hitOil = new Set();
+      let d = 0, x = (Math.random() - .5) * 17, vx = 0, sp = 0, steer = 0, boostT = 0, slowT = 0, shieldT = 0, starT = 0, gave = 0, lap = 0, item = null, drift = false, charge = 0, quiz = null, quizT = 0, streak = 0, stage = 0, tot0 = 0, lastK = 0, getT = 0, cut = false, camOK = false, drag = null, oilN = 0, myOil = null, uiT = 0, near = null, now = 0; const keys = {}, hitOil = new Set();
       const camP = new T.Vector3(), camL = new T.Vector3(), place = (dl, xx, ct) => { const C = TK.cut; if (!ct || !C) return TK.at(dl, xx); return C.pos(((((dl % L) + L) % L) - C.s1) / C.ratio, xx); }; /* 지름길 위에서는 곧은 샛길을 따라 놓는다 */
       const oilMesh = new Map(), putOil = (id, od, ox) => { if (oilMesh.has(id)) return; const p = TK.at(od, ox), m = new T.Mesh(new T.CircleGeometry(1.6, 18), new T.MeshBasicMaterial({color: 0x120a1e, transparent: true, opacity: .85})); m.rotation.x = -Math.PI / 2; m.position.set(p.x, .06, p.z); scene.add(m); oilMesh.set(id, {m, d: od, x: ox}); };
       // 친구들(연습이거나 친구가 1명 이하면 봇이 같이 달린다)
-      const rivals = new Map(), bots = BOTS.map((n, k) => ({uid: "bot" + k, name: n, ava: {c: (k * 3 + 1) % COLORS.length}, bot: {d: -4 - k * 3, x: (k - 2) * 2.6, ph: k * 1.7, v: BASE * (.85 + Math.random() * .2)}}));
+      const rivals = new Map(), bots = BOTS.map((n, k) => ({uid: "bot" + k, name: n, ava: {c: (k * 3 + 1) % COLORS.length}, bot: {d: -4 - k * 3, x: (k - 2) * 3.6, ph: k * 1.7, v: BASE * (.85 + Math.random() * .2)}}));
       const rivalObj = p => { let r = rivals.get(p.uid); if (r) return r; const car = S.kart(T, p.ava?.c || 0), tag = label(T, p.name, {w: 2, h: .55, bg: "#ffffffdd", font: 56}); tag.position.y = 2.5; car.add(tag); scene.add(car); r = {car, d: 0, x: 0}; rivals.set(p.uid, r); return r; };
       c.ui.innerHTML = `<div class="stick"><i></i></div><button type="button" class="kbtn kitem" id="k-item" disabled>🎁<small>아이템</small></button><button type="button" class="kbtn kdrift" id="k-drift">💨<small>드리프트</small></button><div class="lrank"><b id="lr-rank">-</b><div id="lr-map"></div></div><canvas class="kmap" width="132" height="132"></canvas><div class="krank"><b id="k-rank">1</b>등</div><div class="klap">🏁 <b id="k-lap">1</b>바퀴째</div><div class="kquiz" hidden></div><div class="kget" hidden></div>`;
       const stick = c.ui.querySelector(".stick"), knob = stick.firstChild, itemB = c.ui.querySelector("#k-item"), driftB = c.ui.querySelector("#k-drift"), qEl = c.ui.querySelector(".kquiz"), getEl = c.ui.querySelector(".kget"), rankEl = c.ui.querySelector("#lr-rank"), mapEl = c.ui.querySelector("#lr-map"), mm = c.ui.querySelector(".kmap").getContext("2d"), kRank = c.ui.querySelector("#k-rank"), kLap = c.ui.querySelector("#k-lap");
@@ -131,7 +131,7 @@ export const GLIVE = {
         if (quiz) { quizT -= dt; qEl.lastChild.style.width = Math.max(0, quizT / 6 * 100) + "%"; if (quizT <= 0) { c.toast(`⏰ 정답은 「${quiz.opts[0]}」`, false); quiz = null; qEl.hidden = true; streak = 0; } }
         const st = Math.max(-1, Math.min(1, steer + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0))), C = TK.cut, WALL = cut ? 3.4 : HALF - .8, off = Math.abs(x) >= WALL - .05; /* off: 턱(벽)에 붙었다 → 느려진다 */
         const curve = Math.min(1, Math.abs(lastK) * 28), /* 굽은 정도 0~1. 그냥 돌면 굽이에서 속도가 크게 줄고, 드리프트하면 오히려 조금 빨라진다 */ want = boostT ? BOOST : slowT ? SLOW : off ? 12 : keys.ArrowDown ? 10 : drift ? BASE * (1 + .08 * curve) : BASE * (1 - .32 * curve); sp += (want - sp) * Math.min(1, dt * (want > sp ? 2.2 : 3.5)); d += sp * dt * (cut ? C.ratio : 1);
-        const s = ((d % L) + L) % L; if (!cut && C && Math.abs(s - C.s1) < 2 && x * C.side1 > 3.6) { cut = true; x = Math.max(-3.3, Math.min(3.3, x - C.side1 * 5)); c.toast("⚡ 지름길!", true); sfx("take"); } /* 갈림목에서 그쪽 차로에 있으면 그대로 샛길로 이어진다(자리·방향이 끊기지 않음) */ else if (cut && s >= C.s2) { cut = false; x = C.side2 * 5 + x; }
+        const s = ((d % L) + L) % L; if (!cut && C && Math.abs(s - C.s1) < 2 && x * C.side1 > HALF - 6.5) { cut = true; x = Math.max(-3.3, Math.min(3.3, x - C.side1 * (HALF - 3.5))); c.toast("⚡ 지름길!", true); sfx("take"); } /* 갈림목에서 그쪽 차로에 있으면 그대로 샛길로 이어진다(자리·방향이 끊기지 않음) */ else if (cut && s >= C.s2) { cut = false; x = C.side2 * (HALF - 3.5) + x; }
         const kk = cut ? 0 : TK.at(d).k; lastK = cut ? 0 : TK.at(d + 6).k;
         // 옆 움직임: 조종 + 굽은 길에서 바깥으로 밀리는 힘(빠를수록·급할수록 크다). 드리프트 중에는 더 날카롭게 돌고 덜 밀린다
         vx += (st * (drift ? 15 : 11) - vx) * Math.min(1, dt * (drift ? 5 : 7)); x += vx * dt - kk * sp * sp * (drift ? .08 : .2) * dt; { const lim = cut ? 3.4 : HALF - .8; if (Math.abs(x) > lim) { x = Math.sign(x) * lim; vx = 0; } }
@@ -149,7 +149,7 @@ export const GLIVE = {
         c.send && c.send({d: Math.round((tot0 + d) * 10) / 10, b: Math.round(tot0 * 10) / 10, c: cut ? 1 : 0, x: Math.round(x * 10) / 10, s: Math.round(sp), t: c.now(), o: myOil});
         // 상대 위치 + 상대가 뿌린 기름
         let ps = c.peers ? c.peers().filter(p => p.rp) : [];
-        if (!c.live || ps.length < 2) ps = [...ps, ...bots.slice(0, c.live ? 3 : bots.length).map(b => { b.bot.v += (BASE * (.8 + Math.random() * .45) - b.bot.v) * dt * .5; b.bot.d += b.bot.v * dt; b.bot.ph += dt * .5; return {...b, rp: {d: b.bot.d, b: tot0, x: b.bot.x + Math.sin(b.bot.ph) * 2.5, s: b.bot.v, t: c.now()}}; })];
+        if (!c.live || ps.length < 2) ps = [...ps, ...bots.slice(0, c.live ? 3 : bots.length).map(b => { b.bot.v += (BASE * (.8 + Math.random() * .45) - b.bot.v) * dt * .5; b.bot.d += b.bot.v * dt; b.bot.ph += dt * .5; return {...b, rp: {d: b.bot.d, b: tot0, x: b.bot.x + Math.sin(b.bot.ph) * 3, s: b.bot.v, t: c.now()}}; })];
         const all = [{uid: "me", name: "나", d: tot0 + d, l: d}];
         for (const p of ps) { const r = rivalObj(p), pd = p.rp.d + (p.rp.s || 0) * Math.max(0, Math.min(2, (c.now() - (p.rp.t || c.now())) / 1000));
           r.d += (pd - r.d) * Math.min(1, dt * 5); r.x += ((p.rp.x || 0) - r.x) * Math.min(1, dt * 5); const rl = r.d - (p.rp.b || 0), rp = place(rl, r.x, p.rp.c); r.car.position.set(rp.x, 0, rp.z); r.car.visible = Math.hypot(rp.x - mpos.x, rp.z - mpos.z) < 150 && (!near || near.has(p.uid)); all.push({uid: p.uid, name: p.name, d: r.d, l: rl});
