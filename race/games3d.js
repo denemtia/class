@@ -33,7 +33,7 @@ export const G3D = {
     // 내 캐릭터: 뒤에서 본 달리는 학생(6장짜리 달리기 그림을 차례로 보여 준다)
     const rt = S.tex(T, "chibi6").clone(); rt.repeat.set(1 / 6, 1); const me = new T.Group(), body = new T.Sprite(new T.SpriteMaterial({map: rt, transparent: true, alphaTest: .25})); body.center.set(.5, 0); body.scale.set(3.5 * .545, 3.5, 1); me.add(body); scene.add(me);
     const shadow = new T.Mesh(new T.CircleGeometry(.55, 16), new T.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .25})); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
-    const SEE = 20; let passed = 0, d = 0, lane = 1, lx = 0, y = 0, vy = 0, stun = 0, slow = 0, gave = 0, items = [], gate = null, genTo = 12;
+    const SEE = 26; let passed = 0, d = 0, lane = 1, lx = 0, y = 0, vy = 0, stun = 0, slow = 0, gave = 0, items = [], gate = null, genTo = 12;
     const mkGate = z => { const q = pick(MCQ), opts = shuffle(q.opts), grp = new T.Group(), doors = [], tags = [];
       for (const x of [-3.7, -1.2, 1.2, 3.7]) { const p = box(.4, 3.2, .5, 0xffffff); p.position.set(x, 1.6, 0); grp.add(p); }
       const top = box(7.8, .5, .5, 0x5b6cff); top.position.y = 3.2; grp.add(top);
@@ -44,11 +44,11 @@ export const G3D = {
         const lines = o.length > 6 ? [o.slice(0, Math.ceil(o.length / 2)), o.slice(Math.ceil(o.length / 2))] : [o]; fg.fillStyle = "#fff"; fg.textAlign = "center"; fg.textBaseline = "middle"; fg.font = `bold ${o.length > 6 ? 46 : o.length > 3 ? 58 : 80}px sans-serif`; lines.forEach((ln, k) => fg.fillText(ln.trim(), 128, 128 + (k - (lines.length - 1) / 2) * 62, 232));
         const ft = new T.CanvasTexture(fc); ft.colorSpace = T.SRGBColorSpace; const mat2 = new T.Mesh(new T.PlaneGeometry(2.2, 2.2), new T.MeshBasicMaterial({map: ft})); mat2.rotation.x = -Math.PI / 2; mat2.position.set(lanes3[j], .03, 2.4); mat2.visible = false; grp.add(mat2); tags.push(mat2); });
       grp.position.z = -z; scene.add(grp); return {z, q, ans: opts.indexOf(q.opts[0]), grp, doors, tags, shown: false, wrong: 0}; };
-    const course = (from, to) => { for (let z = from; z < to; z += 7 + Math.random() * 3) { if (Math.random() < .4) { const m = new T.Group(); for (const hx of lanes3) { const hd = S.prop(T, "hurdle", 1.35, 1.74); hd.position.x = hx; m.add(hd); }
+    const course = (from, to) => { for (let z = from; z < to; z += 13 + Math.random() * 4) { if (Math.random() < .4) { const m = new T.Group(); for (const hx of lanes3) { const hd = S.prop(T, "hurdle", 1.35, 1.74); hd.position.x = hx; m.add(hd); }
           const warn = label(T, "⬆ 점프!", {w: 2.6, h: .8, bg: "#ffd400ee", fg: "#111", font: 70}); warn.position.set(0, 2.1, 0); m.add(warn); m.position.set(0, 0, -z); scene.add(m); items.push({z, m, hurdle: true}); }
         else { const free = Math.floor(Math.random() * 3); for (let j = 0; j < 3; j++) if (j !== free && Math.random() < .7) { const m = S.prop(T, "brick", 1.9, 1.21); m.position.set(lanes3[j], 0, -z); scene.add(m); items.push({z, m, lane: j}); }
           const cm = S.prop(T, "coin", .95, 1.01); cm.position.set(lanes3[free], .3, -z); scene.add(cm); items.push({z, m: cm, lane: free, coin: true}); } } };
-    const nextGate = from => { const z = from + 44; course(from + 9, z - SEE - 2); gate = mkGate(z); };
+    const nextGate = from => { const z = from + 72; course(from + 13, z - SEE - 4); gate = mkGate(z); };
     nextGate(0); c.banner("🏃 블록은 피하고, 허들은 점프!");
     const steer = k => { if (!stun) lane = Math.max(0, Math.min(2, lane + k)); }, jump = () => { if (y <= .001 && !stun) { vy = 8.5; sfx("tap"); } };
     steerUI(c, [["-1", "◀"], ["j", "⬆"], ["1", "▶"]]); c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); b.dataset.k === "j" ? jump() : steer(+b.dataset.k); });
@@ -57,7 +57,7 @@ export const G3D = {
     return {update(dt, t) {
       stun = Math.max(0, stun - dt); slow = Math.max(0, slow - dt);
       const near = gate.z - d < SEE; if (near && !gate.shown) { gate.shown = true; gate.tags.forEach(s => s.visible = true); c.banner(`🚪 ${gate.q.q}`); sfx("tap"); }
-      const fast = Math.min(7, passed * 1.2), sp = stun ? 0 : slow ? 3.5 : near ? 5.5 + fast * .35 : 9 + fast, d0 = d; d += sp * dt; lx += (lanes3[lane] - lx) * Math.min(1, dt * 12);
+      const fast = Math.min(4, passed * .7), sp = stun ? 0 : slow ? 3.5 : near ? 5.5 + fast * .35 : 9 + fast, d0 = d; d += sp * dt; lx += (lanes3[lane] - lx) * Math.min(1, dt * 12);
       vy -= 20 * dt; y = Math.max(0, y + vy * dt); if (!y) vy = 0;
       // 문: 정답 줄이면 부수고 통과, 아니면 튕겨 나옴
       if (d > gate.z - .7) { if (lane === gate.ans) { passed++; c.add((gate.wrong ? 50 : 100) + passed * 10); c.toast(passed > 1 ? `💥 정답! 속도 UP ×${passed}` : "💥 정답! 문 부수기", true); const g0 = gate; g0.doors[g0.ans].visible = false; setTimeout(() => scene.remove(g0.grp), 1500); c.banner("🏃 블록은 피하고, 허들은 점프!"); nextGate(g0.z); }
