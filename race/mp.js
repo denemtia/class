@@ -21,7 +21,7 @@ function put(force) {
 async function startNet() {
   if (!room || typeof fb !== "function") return;
   try { net = await connect(room); put(true); $("net").textContent = "📡 연결됨";
-    net.db.onValue(net.all, s => { const v = s.val() || {}; roomV = v; host = Object.values(v).filter(x => x && x.host && x.party).sort((a, b) => (b.seen || 0) - (a.seen || 0))[0] || null; control(); });
+    net.db.onValue(net.all, s => { const n0 = performance.now(); queueMicrotask(() => { netMs += performance.now() - n0; netN++; }); const v = s.val() || {}; roomV = v; host = Object.values(v).filter(x => x && x.host && x.party).sort((a, b) => (b.seen || 0) - (a.seen || 0))[0] || null; control(); });
   } catch { $("net").textContent = "⚠ 연결 안 됨"; }
 }
 
@@ -59,7 +59,7 @@ function lobby() {
 }
 
 // ── 시간표 따라가기 ──
-const FPS = new URLSearchParams(location.search).get("fps"); let fpsN = 0, fpsT = 0;
+const FPS = new URLSearchParams(location.search).get("fps"); const NODRAW = new URLSearchParams(location.search).get("nodraw"); let fpsN = 0, fpsT = 0, upMs = 0, drMs = 0, netMs = 0, netN = 0, nd = 0;
 let solo = null, running = -1, stopGame = null, prac = false;
 const plan = () => solo || (host && host.phase === "party" ? host : null);
 setInterval(tick, 200);
@@ -123,8 +123,9 @@ async function play(i, gid, endAt) {
   try { game = G.start(ctx); } catch (e) { oops(e); }
   let last = performance.now(), raf = 0;
   const frame = t => { if (done) return; const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = Math.max(last, t);
-    try { game && game.update(dt, t); if (is3 && game) ctx.renderer.render(ctx.scene, ctx.camera); } catch (e) { oops(e); }
-    if (FPS) { fpsN++; if (t - fpsT > 1000) { $("net").textContent = `${fpsN}fps` + (is3 ? ` · ${ctx.renderer.info.render.calls}번 그림 · ${ctx.renderer.info.render.triangles}△` : ""); console.log("FPS", $("net").textContent); fpsN = 0; fpsT = t; } } /* 주소에 ?fps=1 을 붙이면 성능 표시 */
+    if (NODRAW && (nd = (nd + 1) % 6)) { raf = requestAnimationFrame(frame); return; } /* 부하 시험용 가짜 학생: 6프레임에 한 번만 계산하고 그림은 안 그린다 */
+    const p0 = performance.now(); let p1 = p0; try { game && game.update(NODRAW ? Math.min(.1, dt * 6) : dt, t); p1 = performance.now(); if (is3 && game && !NODRAW) ctx.renderer.render(ctx.scene, ctx.camera); } catch (e) { oops(e); } if (FPS) { upMs += p1 - p0; drMs += performance.now() - p1; }
+    if (FPS) { fpsN++; if (t - fpsT > 1000) { $("net").textContent = `${fpsN}fps · 계산 ${(upMs / fpsN).toFixed(1)}ms · 그리기 ${(drMs / fpsN).toFixed(1)}ms · 통신 ${netN}번 ${netMs.toFixed(0)}ms/초` + (is3 ? ` · ${ctx.renderer.info.render.calls}번 그림` : ""); console.log("FPS", G.name, Object.keys(roomV).length + "명", $("net").textContent); fpsN = 0; fpsT = t; upMs = drMs = netMs = netN = 0; } } /* 주소에 ?fps=1 을 붙이면 성능 표시 */
     const left = Math.max(0, Math.ceil((endAt - now()) / 1000)); const tv = left >= 60 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : `⏱ ${left}`, bv = Math.round(Math.min(100, (1 - (endAt - now()) / (playLen(gid) * 1000)) * 100)); if (tv !== timerV) $("timer").textContent = timerV = tv; if (bv !== barV) $("bar").style.width = (barV = bv) + "%"; /* 화면 글자는 바뀔 때만 고친다 */
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
   stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
