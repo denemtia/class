@@ -69,34 +69,44 @@ export const G2B = {
   }},
 
   // 💡 광케이블 잇기: 조각을 돌려 빛을 집까지
-  fiber: {name: "광케이블 잇기", icon: "💡", view: "2D", bg: "key", how: "케이블 조각을 <b>탭해서 돌려</b> 왼쪽 빛(💡)이 오른쪽 집(🏠)까지 가게 이어요. 이으면 다음 판!", start(c) {
-    const O = {"-": [1, 3], L: [0, 1]}, D = [[-1, 0], [0, 1], [1, 0], [0, -1]];
-    let N = 4, tiles, rot, sr, er;
-    const gen = () => { // 왼→오 무작위 경로를 만들고 섞는다
-      tiles = Array.from({length: N}, () => Array(N).fill(null)); rot = Array.from({length: N}, () => Array(N).fill(0)); sr = R(N); let r = sr, cc = 0, prev = 3; const path = [];
-      while (cc < N) { const opts = [[r, cc + 1, 1]]; if (r > 0 && !path.some(p => p[0] === r - 1 && p[1] === cc)) opts.push([r - 1, cc, 0]); if (r < N - 1 && !path.some(p => p[0] === r + 1 && p[1] === cc)) opts.push([r + 1, cc, 2]);
-        const [nr, nc, dir] = cc === N - 1 && Math.random() < .5 ? [r, N, 1] : pick(opts); path.push([r, cc, prev, dir]); prev = (dir + 2) % 4; r = nr; cc = nc; if (cc >= N) break; }
-      er = path[path.length - 1][0];
-      for (const [pr, pc, a, b] of path) { const straight = (a + 2) % 4 === b; tiles[pr][pc] = straight ? "-" : "L"; const want = straight ? (a % 2 === 1 ? 0 : 1) : [0, 1, 2, 3].find(k => { const s = O.L.map(d => (d + k) % 4); return s.includes(a) && s.includes(b); }); rot[pr][pc] = (want + 1 + R(3)) % 4; }
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!tiles[i][j]) { tiles[i][j] = pick(["-", "L"]); rot[i][j] = R(4); }
-    };
-    const lit = () => { const seen = new Set(), st = [[sr, 0, 3]]; let done = false;
-      while (st.length) { const [r, cc, from] = st.pop(), k = r + "," + cc; if (r < 0 || r >= N || cc < 0) continue; if (cc >= N) { if (r === er) done = true; continue; }
-        const op = O[tiles[r][cc]].map(d => (d + rot[r][cc]) % 4); if (!op.includes(from) || seen.has(k)) continue; seen.add(k);
-        for (const d of op) if (d !== from) st.push([r + D[d][0], cc + D[d][1], (d + 2) % 4]); }
-      return {seen, done}; };
-    gen(); let flash = 0;
-    c.on(window, "pointerdown", e => { const w = c.W(), h = c.H(), s = Math.min(w * .8, h * .62) / N, x0 = (w - s * N) / 2, y0 = h * .25, j = Math.floor((e.clientX - x0) / s), i = Math.floor((e.clientY - y0) / s);
-      if (i >= 0 && i < N && j >= 0 && j < N && !flash) { rot[i][j] = (rot[i][j] + 1) % 4; if (lit().done) { c.add(100 + N * 10); c.toast("💡 빛이 집까지!", true); flash = .8; } } });
-    const quiz = quizPop(c, 14); return {update(dt) { quiz(dt);
-      const g = c.g, w = c.W(), h = c.H(), s = Math.min(w * .8, h * .62) / N, x0 = (w - s * N) / 2, y0 = h * .25, {seen} = lit();
-      if (flash) { flash -= dt; if (flash <= 0) { flash = 0; N = Math.min(6, N + (Math.random() < .5 ? 1 : 0)); gen(); } }
-      scene2(g, "key", w, h, .5); c.banner?.("빛을 집까지 이어라!");
-      text(g, "💡", x0 - s * .45, y0 + (sr + .5) * s, s * .5); text(g, "🏠", x0 + N * s + s * .45, y0 + (er + .5) * s, s * .5);
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = x0 + j * s, y = y0 + i * s, on = seen.has(i + "," + j);
-        g.fillStyle = "#16233f"; roundRect(g, x + 2, y + 2, s - 4, s - 4, 8); g.fill();
-        g.save(); g.translate(x + s / 2, y + s / 2); g.rotate(rot[i][j] * Math.PI / 2); g.strokeStyle = on ? "#7cf0ff" : "#56617a"; g.lineWidth = s * .16; g.lineCap = "round"; g.shadowColor = on ? "#7cf0ff" : "transparent"; g.shadowBlur = on ? 14 : 0; g.beginPath();
-        for (const d of O[tiles[i][j]]) { g.moveTo(0, 0); g.lineTo([0, s / 2, 0, -s / 2][d], [-s / 2, 0, s / 2, 0][d]); } g.stroke(); g.restore(); }
+  fiber: {name: "광케이블 깔기", icon: "💡", view: "2D", bg: "key", how: "통신국에서 나온 <b>빛</b>을 광케이블로 <b>모든 집</b>까지 보내요! 케이블 조각을 <b>탭해서 돌려</b> 길을 이어요. 갈림(분배기) 조각은 빛을 여러 집으로 나눠 줘요. 집에 불이 다 켜지면 다음 동네! 광케이블은 <b>전기 대신 빛</b>으로 정보를 보내서 빠르고 멀리 가요.", start(c) {
+    // 조각 = 열린 방향 4비트(0 위·1 오른쪽·2 아래·3 왼쪽). 돌리면 비트가 한 칸씩 돈다
+    const D = [[-1, 0], [0, 1], [1, 0], [0, -1]], rotm = (m, k) => { let o = 0; for (let d = 0; d < 4; d++) if (m >> d & 1) o |= 1 << ((d + k) % 4); return o; };
+    let N = 4, lvl = 0, mask, rot, sr, homes, flash = 0, done0 = 0, speedUp = 1;
+    const gen = () => { const want = Math.min(3, 1 + Math.floor((lvl + 1) / 2)), conn = Array.from({length: N}, () => Array(N).fill(0)), link = (r, cc, d) => { conn[r][cc] |= 1 << d; const nr = r + D[d][0], nc = cc + D[d][1]; if (nr >= 0 && nr < N && nc >= 0 && nc < N) conn[nr][nc] |= 1 << ((d + 2) % 4); };
+      // 첫 길: 왼쪽 통신국에서 오른쪽 끝까지 오르내리며 간다
+      sr = R(N); let r = sr; conn[r][0] |= 8; for (let cc = 0; cc < N; cc++) { if (cc < N - 1 || Math.random() < .5) { const to = R(N), s = Math.sign(to - r); while (r !== to) { link(r, cc, s > 0 ? 2 : 0); r += s; } } if (cc < N - 1) link(r, cc, 1); }
+      conn[r][N - 1] |= 2; homes = [r];
+      // 나머지 집: 이미 깔린 길에서 갈라져 나와(너비 우선 탐색) 오른쪽 끝의 다른 줄까지
+      for (let h = 1; h < want; h++) { const free = [...Array(N).keys()].filter(i => !homes.includes(i) && !conn[i][N - 1]); if (!free.length) break; const tr = pick(free), prev = new Map(), q = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (conn[i][j]) { q.push([i, j]); prev.set(i + "," + j, null); }
+        let hit = null; while (q.length && !hit) { const [i, j] = q.shift(); for (let d = 0; d < 4; d++) { const ni = i + D[d][0], nj = j + D[d][1], k = ni + "," + nj; if (ni < 0 || ni >= N || nj < 0 || nj >= N || prev.has(k)) continue; prev.set(k, [i, j, d]); if (ni === tr && nj === N - 1) { hit = k; break; } q.push([ni, nj]); } }
+        if (!hit) break; let k = hit; while (prev.get(k)) { const [i, j, d] = prev.get(k); link(i, j, d); k = i + "," + j; } conn[tr][N - 1] |= 2; homes.push(tr); }
+      mask = conn.map(row => row.map(m => m || pick([5, 10, 3, 6, 12, 9]))); rot = mask.map(row => row.map(() => R(4))); mask = mask.map((row, i) => row.map((m, j) => rotm(m, (4 - rot[i][j]) % 4))); // 섞기: 지금 모습 = rotm(mask, rot)
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) rot[i][j] = (rot[i][j] + 1 + R(3)) % 4; };
+    const cur = (i, j) => rotm(mask[i][j], rot[i][j]);
+    const lit = () => { const seen = new Set(), st = []; if (cur(sr, 0) & 8) st.push([sr, 0]); while (st.length) { const [i, j] = st.pop(), k = i + "," + j; if (seen.has(k)) continue; seen.add(k); const m = cur(i, j); for (let d = 0; d < 4; d++) if (m >> d & 1) { const ni = i + D[d][0], nj = j + D[d][1]; if (ni >= 0 && ni < N && nj >= 0 && nj < N && (cur(ni, nj) >> ((d + 2) % 4) & 1)) st.push([ni, nj]); } }
+      const on = homes.map(h => seen.has(h + "," + (N - 1)) && !!(cur(h, N - 1) & 2)); return {seen, on}; };
+    gen();
+    const geo = () => { const w = c.W(), h = c.H(), s = Math.min(w * .62, h * .66) / N; return {w, h, s, x0: (w - s * N) / 2, y0: h * .2}; };
+    c.on(window, "pointerdown", e => { if (e.target.closest("button") || flash) return; const {s, x0, y0} = geo(), j = Math.floor((e.clientX - x0) / s), i = Math.floor((e.clientY - y0) / s); if (i < 0 || i >= N || j < 0 || j >= N) return; rot[i][j] = (rot[i][j] + 1) % 4; sfx("tap");
+      const {on} = lit(), n = on.filter(Boolean).length; if (n > done0) { c.add(40); sfx("take"); c.toast(`🏠 ${n}/${homes.length}집 연결!`, true); } done0 = n;
+      if (n === homes.length) { lvl++; speedUp = Math.min(10, speedUp * 2); c.add(100 + N * 15 + homes.length * 20); c.toast(`💡 동네 전체 개통! 인터넷 ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, true); sfx("win"); flash = 1.2; } });
+    const quiz = quizPop(c, 16); return {update(dt, t) { quiz(dt);
+      const g = c.g, {w, h, s, x0, y0} = geo(), {seen, on} = lit();
+      if (flash) { flash -= dt; if (flash <= 0) { flash = 0; N = Math.min(6, 4 + Math.floor(lvl / 2)); done0 = 0; gen(); } }
+      scene2(g, "city", w, h, .72); c.banner?.("케이블을 돌려 통신국의 빛을 모든 집에!");
+      g.fillStyle = "#0b1226cc"; roundRect(g, x0 - 8, y0 - 8, s * N + 16, s * N + 16, 16); g.fill();
+      // 통신국(왼쪽)과 집(오른쪽): 선이 닿으면 집에 불이 켜진다
+      const arm = (x1, y1, x2, y2, live) => { g.lineCap = "round"; g.strokeStyle = "#0a0f1e"; g.lineWidth = s * .26; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = live ? "#1d6f8f" : "#2c3550"; g.lineWidth = s * .18; g.stroke(); g.shadowColor = "#7cf0ff"; g.shadowBlur = live ? 16 : 0; g.strokeStyle = live ? "#aef6ff" : "#4a5570"; g.lineWidth = s * .07; g.stroke(); g.shadowBlur = 0; };
+      const sy = y0 + (sr + .5) * s; arm(x0 - s * .55, sy, x0, sy, true); pic(g, "telco", x0 - s * .95, sy - s * .1, s * 1.15) || text(g, "🏢", x0 - s * .8, sy, s * .6);
+      homes.forEach((hr, k) => { const hy = y0 + (hr + .5) * s; arm(x0 + N * s, hy, x0 + N * s + s * .5, hy, on[k]); pic(g, on[k] ? "house1" : "house0", x0 + N * s + s * .95, hy - s * .05, s * .9) || text(g, "🏠", x0 + N * s + s * .8, hy, s * .6); if (on[k]) text(g, "📶", x0 + N * s + s * .95, hy - s * .55, s * .26); });
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = x0 + j * s, y = y0 + i * s, cx = x + s / 2, cy = y + s / 2, live = seen.has(i + "," + j), m = cur(i, j), n = [0, 1, 2, 3].filter(d => m >> d & 1);
+        g.fillStyle = live ? "#14304a" : "#16203a"; roundRect(g, x + 2, y + 2, s - 4, s - 4, 10); g.fill(); g.strokeStyle = live ? "#2ee6ff66" : "#ffffff14"; g.lineWidth = 2; g.stroke();
+        for (const d of n) arm(cx, cy, cx + D[d][1] * s / 2, cy + D[d][0] * s / 2, live);
+        if (n.length > 2) { if (!pic(g, "cabinet", cx, cy, s * .46)) { g.fillStyle = "#9aa4b8"; g.fillRect(cx - s * .14, cy - s * .14, s * .28, s * .28); } } // 갈림 = 분배기
+        if (live) for (const d of n) { const k = (t / 500 + (i + j) * .3) % 1; g.fillStyle = "#fff"; g.beginPath(); g.arc(cx + D[d][1] * s / 2 * k, cy + D[d][0] * s / 2 * k, s * .035, 0, 7); g.fill(); } } // 빛 알갱이가 흐른다
+      const nOn = on.filter(Boolean).length; g.fillStyle = "#000b"; roundRect(g, 10, 54, 250, 36, 12); g.fill(); text(g, `🏠 ${nOn}/${homes.length}집 · 동네 ${lvl + 1} · ⚡ ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, 135, 72, 15, "#7cf0ff");
+      if (flash) { g.fillStyle = `rgba(124,240,255,${Math.min(.35, flash * .3)})`; g.fillRect(0, 0, w, h); }
     }};
   }},
 

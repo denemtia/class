@@ -65,7 +65,7 @@ function tick() {
   const el = (now() - P.t0) / 1000, i = Math.floor(el / CYCLE), sub = el - i * CYCLE;
   if (el < 0) return countdown(-el);
   if (i >= P.plan.length || (host && host.phase === "end")) return end(P);
-  const gid = P.plan[i], G = GAMES[gid] || GAMES.conveyor; // 모르는 게임 이름(옛 판)이면 기본 게임으로
+  const gid = P.plan[i], G = GAMES[gid] || GAMES.catch; // 모르는 게임 이름(옛 판)이면 기본 게임으로
   S.gi = i;
   if (sub < TL.ready) return ready(i, G, TL.ready - sub);
   if (sub < TL.ready + TL.how) return how(i, G, TL.ready + TL.how - sub);
@@ -93,7 +93,7 @@ async function getThree() {
   return three = {T, renderer};
 }
 async function play(i, gid, endAt) {
-  running = i; cur = 0; let G = GAMES[gid] || GAMES.conveyor; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
+  running = i; cur = 0; let G = GAMES[gid] || GAMES.catch; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
   const ui = $("gui"), cv = $("cv"), cv3 = $("cv3"), g = cv.getContext("2d"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let toastT = 0;
   const ctx = {g, ui, ava: S.ava, W: () => innerWidth, H: () => innerHeight,
@@ -107,7 +107,7 @@ async function play(i, gid, endAt) {
   // 예외 처리: 3D를 못 쓰는 기기는 2D 게임으로 바꾸고, 게임이 멈추면 안내만 띄우고 점수·시간표는 그대로 간다
   const oops = why => { console.error(why && (why.stack || why)); if (ui.querySelector(".oops")) return; game = null; ui.insertAdjacentHTML("beforeend", `<div class="oops"><b>😵</b>이 게임에 문제가 생겼어요.<br>지금까지 점수는 그대로예요 — 다음 게임을 기다려요!</div>`); };
   let game = null, three3 = null;
-  if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["conveyor", "catch", "tower", "packet", "fiber"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요", false); } }
+  if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["catch", "tower", "packet", "fiber", "cross"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요", false); } }
   const is3 = G.view === "3D"; cv.hidden = is3; cv3.hidden = !is3;
   const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1); cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (three) { three.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
   if (is3) { const {T, renderer} = three3; ctx.on(cv3, "webglcontextlost", e => { e.preventDefault(); oops("webgl context lost"); }); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
