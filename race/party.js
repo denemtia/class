@@ -13,6 +13,6 @@ const TEST = location.hash === "#test";
 export const TL = TEST ? {ready: 2, how: 3, play: 15, res: 3} : {ready: 3, how: 8, play: 120, res: 6};
 export const CYCLE = TL.ready + TL.how + TL.play + TL.res;
 export const LIVE = TEST ? 30 : 180; /* 실시간 카트 레이싱 진행 시간(초). 3개 트랙을 1/3씩 달린다 */
-export const playLen = gid => GAMES[gid]?.live ? LIVE : TL.play;
-// 지금 몇 번째 게임의 몇 초째인지. 실시간 게임은 항상 맨 마지막이라, 마지막 칸만 길게 잡는다
-export const slot = (el, plan) => { const n = plan.length, lastLen = n ? playLen(plan[n - 1]) : TL.play, start = (n - 1) * CYCLE; if (n && el >= start) { const sub = el - start, cyc = CYCLE - TL.play + lastLen; return sub < cyc ? {i: n - 1, sub, len: lastLen, cyc} : {i: n, sub: 0, len: TL.play, cyc: CYCLE}; } const i = Math.floor(el / CYCLE); return {i, sub: el - i * CYCLE, len: TL.play, cyc: CYCLE}; };
+export const playLen = gid => { const G = GAMES[gid]; return G?.live ? LIVE : TEST ? TL.play : G?.len || TL.play; }; /* 게임마다 len(초)을 따로 줄 수 있다 */
+// 지금 몇 번째 게임의 몇 초째인지(게임마다 길이가 달라서 앞에서부터 더해 간다). start = 그 게임 칸이 시작하는 때(초)
+export const slot = (el, plan) => { let start = 0; for (let i = 0; i < plan.length; i++) { const len = playLen(plan[i]), cyc = TL.ready + TL.how + len + TL.res; if (el < start + cyc) return {i, sub: el - start, len, cyc, start}; start += cyc; } return {i: plan.length, sub: 0, len: TL.play, cyc: CYCLE, start}; };

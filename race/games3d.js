@@ -18,7 +18,7 @@ const lanes3 = [-2.4, 0, 2.4];
 
 export const G3D = {
   // 🧱 블록 오비 런: 위에서 내려다보는 3인칭. 블록은 피하고 허들은 점프, 문 앞에서 문제가 나오면 정답 문으로
-  run: {name: "블록 오비 런", icon: "🧱", view: "3D", bg: "run", how: "위에서 내려다보며 달려요! <b>◀ ▶</b>로 줄을 바꿔 주황 블록을 피하고, <b>⬆ 점프</b>로 낮은 허들을 넘어요. <b>문 앞</b>에 가면 문제가 나와요 — <b>정답이 적힌 문</b>으로 들어가면 문이 부서져요!", start(c) {
+  run: {name: "블록 오비 런", icon: "🧱", view: "3D", bg: "run", how: "위에서 내려다보며 달려요! <b>◀ ▶</b>로 줄을 바꿔 주황 블록을 피하고, <b>⬆ 점프</b>로 낮은 허들을 넘어요(공중에서 한 번 더 누르면 <b>이중 점프</b>). <b>문 앞</b>에 가면 문제가 나와요 — <b>정답이 적힌 문</b>으로 들어가면 문이 부서져요!", start(c) {
     const {T, scene, camera} = c; sky(T, scene, "#5ec8ff", "#cfeecb", [60, 170]); const pano = S.panorama(T, scene, "pano-fairy", {w: 520, dist: 150, horizon: .2, sky: "#4aa3f5", wide: true});
     const mat = (col, o) => new T.MeshLambertMaterial({color: col, flatShading: true, ...o}), box = (w, h, d, col) => new T.Mesh(new T.BoxGeometry(w, h, d), mat(col));
     // 길: 잔디밭 위의 육상 트랙(3레인). 무늬가 미끄러지지 않게 5m 단위로만 옮긴다
@@ -50,15 +50,15 @@ export const G3D = {
           const cm = S.prop(T, "coin", .95, 1.01); cm.position.set(lanes3[free], .3, -z); scene.add(cm); items.push({z, m: cm, lane: free, coin: true}); } } };
     const nextGate = from => { const z = from + 72; course(from + 13, z - SEE - 4); gate = mkGate(z); };
     nextGate(0); c.banner("🏃 블록은 피하고, 허들은 점프!");
-    const steer = k => { if (!stun) lane = Math.max(0, Math.min(2, lane + k)); }, jump = () => { if (y <= .001 && !stun) { vy = 8.5; sfx("tap"); } };
-    steerUI(c, [["-1", "◀"], ["j", "⬆"], ["1", "▶"]]); c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); b.dataset.k === "j" ? jump() : steer(+b.dataset.k); });
+    const steer = k => { if (!stun) lane = Math.max(0, Math.min(2, lane + k)); }, jump = () => { if (stun || jumps >= 2) return; jumps++; vy = jumps === 1 ? 8.5 : 7.5; sfx("tap"); if (jumps === 2) c.toast("⬆⬆ 이중 점프!", true); }; let jumps = 0; /* 공중에서 한 번 더 뛸 수 있다 */
+    steerUI(c, [["-1", "◀"], ["1", "▶"], ["j", "⬆"]]); c.ui.querySelector(".pad3")?.classList.add("split"); /* 패드에서 양손으로: 왼쪽 아래 ◀▶, 오른쪽 아래 큰 점프 */ c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); b.dataset.k === "j" ? jump() : steer(+b.dataset.k); });
     c.on(window, "pointerdown", e => { if (e.target.closest("button")) return; const f = e.clientX / c.W(); f < .33 ? steer(-1) : f > .67 ? steer(1) : jump(); });
     c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); if (e.code === "Space" || e.key === "ArrowUp") jump(); });
     return {update(dt, t) {
       stun = Math.max(0, stun - dt); slow = Math.max(0, slow - dt);
       const near = gate.z - d < SEE; if (near && !gate.shown) { gate.shown = true; gate.tags.forEach(s => s.visible = true); c.banner(`🚪 ${gate.q.q}`); sfx("tap"); }
       const fast = Math.min(4, passed * .7), sp = stun ? 0 : slow ? 3.5 : near ? 5.5 + fast * .35 : 9 + fast, d0 = d; d += sp * dt; lx += (lanes3[lane] - lx) * Math.min(1, dt * 12);
-      vy -= 20 * dt; y = Math.max(0, y + vy * dt); if (!y) vy = 0;
+      vy -= 20 * dt; y = Math.max(0, y + vy * dt); if (!y) { vy = 0; jumps = 0; }
       // 문: 정답 줄이면 부수고 통과, 아니면 튕겨 나옴
       if (d > gate.z - .7) { if (lane === gate.ans) { passed++; c.add((gate.wrong ? 50 : 100) + passed * 10); c.toast(passed > 1 ? `💥 정답! 속도 UP ×${passed}` : "💥 정답! 문 부수기", true); const g0 = gate; g0.doors[g0.ans].visible = false; setTimeout(() => scene.remove(g0.grp), 1500); c.banner("🏃 블록은 피하고, 허들은 점프!"); nextGate(g0.z); }
         else { const dr = gate.doors[lane]; dr.material.color.setHex(0x555555); gate.wrong++; d = gate.z - 4.5; stun = .5; c.toast("쿵! 틀린 문 — 다른 문으로!", false); } }
@@ -76,7 +76,7 @@ export const G3D = {
   // 🏎️ 스피드 카트: 노을 진 네온 도시 고속도로. 연속으로 맞출수록 점점 빨라진다
 
   // 🛸 1인칭 드론 링: 네 개의 링 중 정답 링으로 비행
-  drone: {name: "레이싱 드론 게이트", icon: "🛸", view: "3D", bg: "run", how: "레이싱 드론으로 하늘을 <b>자유롭게</b> 날아요! <b>화면을 누른 채 끌면</b>(또는 방향키) 그쪽으로 날아가요. 하늘에 흩어진 게이트 중 <b>정답 게이트</b>를 찾아 통과하고, 가는 길의 <b>🔋 배터리</b>도 모아요. 연속으로 맞출수록 빨라져요!", start(c) {
+  drone: {len: 60, name: "레이싱 드론 게이트", icon: "🛸", view: "3D", bg: "run", how: "레이싱 드론으로 하늘을 <b>자유롭게</b> 날아요! <b>화면을 누른 채 끌면</b>(또는 방향키) 그쪽으로 날아가요. 하늘에 흩어진 게이트 중 <b>정답 게이트</b>를 찾아 통과하고, 가는 길의 <b>🔋 배터리</b>도 모아요. 연속으로 맞출수록 빨라져요!", start(c) {
     const {T, scene, camera} = c; sky(T, scene, "#3f8fe0", "#cfe6f5", [60, 230]);
     // 배경은 그림: 구름 낀 하늘 지평선 + 아래로 흐르는 들판 + 사이사이 뭉게구름
     const pano = S.panorama(T, scene, "pano-sky", {horizon: .3, y: -26, sky: "#3f8fe0"}), land = S.fields(T, scene, -26);

@@ -2,7 +2,7 @@
 // 선생님은 자기 기록의 ctl[uid]로 이름 바꾸기(n)·내보내기(k: 시각)를 보낸다. 학생은 다른 화면으로 가면 away를 올린다.
 import {COLORS, HATS, avatar, avatarURL, connect, sfx, music} from "./core.js";
 import {setTopic} from "./qs.js";
-import {GAMES, TL, CYCLE, makePlan, slot, playLen} from "./party.js";
+import {GAMES, TL, CYCLE, makePlan, slot, playLen, fits} from "./party.js";
 const $ = id => document.getElementById(id);
 const room = typeof ROOM === "string" ? ROOM : "";
 const KEY = "party-" + (room || "solo");
@@ -50,27 +50,31 @@ function joinScreen() {
 }
 function lobby() {
   show("lobby"); $("lb-ava").src = avatarURL(S.ava, 128); $("lb-name").textContent = `${S.no}번 ${S.name}`;
-  $("lb-solo").hidden = !!room; $("lb-wait").hidden = !room; $("lb-prac").hidden = $("lb-prac-note").hidden = !room;
-  $("lb-prac").onclick = () => { if (running !== -1 || plan()) return; const ids = Object.keys(GAMES); prac = true; const g = ids[Math.floor(Math.random() * ids.length)]; play(-1, g, now() + playLen(g) * 1000); };
+  $("lb-solo").hidden = !!room; $("lb-wait").hidden = !room; $("lb-prac").hidden = $("lb-prac-note").hidden = !room; $("lb-games").hidden = true;
+  // 연습: 버튼을 누르면 게임 목록이 펼쳐지고, 고른 게임을 바로 해 본다(점수는 순위에 안 들어감)
+  const list = $("lb-games"), topic = host && host.topic; list.innerHTML = `<button type="button" data-g="">🎲<span>아무거나</span></button>` + Object.entries(GAMES).filter(([, G]) => fits(G, topic)).map(([k, G]) => `<button type="button" data-g="${k}">${G.icon}<span>${G.name}</span></button>`).join("");
+  $("lb-prac").onclick = () => { list.hidden = !list.hidden; };
+  list.onclick = e => { const b = e.target.closest("[data-g]"); if (!b || prac || plan()) return; const ids = [...list.querySelectorAll("[data-g]")].map(x => x.dataset.g).filter(Boolean), g = b.dataset.g || ids[Math.floor(Math.random() * ids.length)]; if (stopGame) stopGame(); prac = true; list.hidden = true; play(-1, g, now() + playLen(g) * 1000); };
   $("lb-solo").onclick = () => { const f = new URLSearchParams(location.search).get("g"); solo = {plan: f && GAMES[f] ? [f] : makePlan(new URLSearchParams(location.search).get("topic")), t0: Date.now() + 500}; S.gs = {}; save(); };
 }
 
 // ── 시간표 따라가기 ──
+const FPS = new URLSearchParams(location.search).get("fps"); let fpsN = 0, fpsT = 0;
 let solo = null, running = -1, stopGame = null, prac = false;
 const plan = () => solo || (host && host.phase === "party" ? host : null);
 setInterval(tick, 200);
 function tick() {
   if (!S.name || !$("join").hidden) return;
-  if (host && host.phase === "lobby" && running < 0 && $("lobby").hidden && !solo) { S.gs = {}; save(); lobby(); }
+  if (host && host.phase === "lobby" && running < 0 && !prac && $("lobby").hidden && !solo) { /* !prac: 연습 중에는 대기실로 되돌리지 않는다(연습이 바로 꺼지던 버그) */ S.gs = {}; save(); lobby(); }
   const P = plan(); if (prac) { if (P && stopGame) stopGame(); else return; } if (!P) return;
-  const el = (now() - P.t0) / 1000, {i, sub, len, cyc} = slot(el, P.plan);
+  const el = (now() - P.t0) / 1000, {i, sub, len, cyc, start} = slot(el, P.plan);
   if (el < 0) return countdown(-el);
   if (i >= P.plan.length || (host && host.phase === "end")) return end(P);
   const gid = P.plan[i], G = GAMES[gid] || GAMES.catch; // 모르는 게임 이름(옛 판)이면 기본 게임으로
   S.gi = i;
   if (sub < TL.ready) return ready(i, G, TL.ready - sub);
   if (sub < TL.ready + TL.how) return how(i, G, TL.ready + TL.how - sub);
-  if (sub < TL.ready + TL.how + len) { if (running !== i && !(i in (S.gs || {}))) play(i, gid, P.t0 + (i * CYCLE + TL.ready + TL.how + len) * 1000); return; }
+  if (sub < TL.ready + TL.how + len) { if (running !== i && !(i in (S.gs || {}))) play(i, gid, P.t0 + (start + TL.ready + TL.how + len) * 1000); return; }
   if (running === i && stopGame) stopGame();
   result(i, G, cyc - sub);
 }
@@ -90,7 +94,7 @@ let three = null;
 async function getThree() {
   if (three) return three;
   const T = await import("../escape/vendor/three.module.min.js");
-  const renderer = new T.WebGLRenderer({canvas: $("cv3"), antialias: true}); renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1)); // ponytail: 학교 패드 성능 때문에 해상도를 낮게 고정
+  const renderer = new T.WebGLRenderer({canvas: $("cv3"), antialias: false, powerPreference: "high-performance"}); /* 계단 현상 줄이기(antialias)는 학교 패드에서 느려서 끔 */ renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1)); // ponytail: 학교 패드 성능 때문에 해상도를 낮게 고정
   return three = {T, renderer};
 }
 async function play(i, gid, endAt) {
@@ -118,6 +122,7 @@ async function play(i, gid, endAt) {
   let last = performance.now(), done = false, raf = 0;
   const frame = t => { if (done) return; const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = Math.max(last, t);
     try { game && game.update(dt, t); if (is3 && game) ctx.renderer.render(ctx.scene, ctx.camera); } catch (e) { oops(e); }
+    if (FPS) { fpsN++; if (t - fpsT > 1000) { $("net").textContent = `${fpsN}fps` + (is3 ? ` · ${ctx.renderer.info.render.calls}번 그림 · ${ctx.renderer.info.render.triangles}△` : ""); console.log("FPS", $("net").textContent); fpsN = 0; fpsT = t; } } /* 주소에 ?fps=1 을 붙이면 성능 표시 */
     const left = Math.max(0, Math.ceil((endAt - now()) / 1000)); $("timer").textContent = left >= 60 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : `⏱ ${left}`; $("bar").style.width = Math.min(100, (1 - (endAt - now()) / (playLen(gid) * 1000)) * 100) + "%";
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
   stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
