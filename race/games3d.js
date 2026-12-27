@@ -19,18 +19,19 @@ const lanes3 = [-2.4, 0, 2.4];
 export const G3D = {
   // 🧱 블록 오비 런: 위에서 내려다보는 3인칭. 블록은 피하고 허들은 점프, 문 앞에서 문제가 나오면 정답 문으로
   run: {name: "블록 오비 런", icon: "🧱", view: "3D", bg: "run", how: "위에서 내려다보며 달려요! <b>◀ ▶</b>로 줄을 바꿔 주황 블록을 피하고, <b>⬆ 점프</b>로 낮은 허들을 넘어요. <b>문 앞</b>에 가면 문제가 나와요 — <b>정답이 적힌 문</b>으로 들어가면 문이 부서져요!", start(c) {
-    const {T, scene, camera} = c; sky(T, scene, "#5ec8ff", "#cfeecb", [34, 90]);
+    const {T, scene, camera} = c; sky(T, scene, "#5ec8ff", "#cfeecb", [60, 170]); const pano = S.panorama(T, scene, "pano-fairy", {w: 520, dist: 150, horizon: .2, sky: "#4aa3f5", wide: true});
     const mat = (col, o) => new T.MeshLambertMaterial({color: col, flatShading: true, ...o}), box = (w, h, d, col) => new T.Mesh(new T.BoxGeometry(w, h, d), mat(col));
     // 길: 잔디밭 위의 육상 트랙(3레인). 무늬가 미끄러지지 않게 5m 단위로만 옮긴다
-    const cv = document.createElement("canvas"); cv.width = cv.height = 256; const cg = cv.getContext("2d"); cg.fillStyle = "#c4553a"; cg.fillRect(0, 0, 256, 256);
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256; const cg = cv.getContext("2d"); cg.fillStyle = "#ffb8d9"; cg.fillRect(0, 0, 256, 256); cg.fillStyle = "#ffd0e6"; cg.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 1800; i++) { cg.fillStyle = Math.random() < .5 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.09)"; cg.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
     cg.fillStyle = "#fff"; for (const x of [0, 85, 170, 250]) cg.fillRect(x, 0, 6, 256); cg.fillStyle = "rgba(255,255,255,.35)"; cg.fillRect(0, 0, 256, 5);
     const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1, 40); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const path = new T.Mesh(new T.PlaneGeometry(7.5, 200), new T.MeshLambertMaterial({map: tex})); path.rotation.x = -Math.PI / 2; path.position.y = .03; scene.add(path);
-    const edge = [], grass = S.floor(T, scene, "#58a84a", 300);
-    const deco = []; for (let i = 0; i < 26; i++) { const m = i % 3 ? tree(T, 1 + Math.random()) : S.prop(T, i % 2 ? "planter" : "palm", i % 2 ? 1.6 : 6, i % 2 ? 1.62 : .67); m.position.set((i % 2 ? -1 : 1) * (6 + Math.random() * 8), 0, -i * 7); scene.add(m); deco.push(m); }
+    const edge = [], grass = S.floor(T, scene, "#7fd06a", 300);
+    const DECO = [["f-balloon", 4.5, .64], ["f-mush", 4.2, .87], ["f-lolli", 5.5, .82], ["f-flag", 4, .95], ["f-tree", 5.5, .96], ["f-sign", 2.6, .79], ["f-trophy", 3.4, .64], ["f-island", 5, .79]];
+    const deco = []; for (let i = 0; i < 26; i++) { const [nm, hh, aa] = DECO[i % DECO.length], m = S.prop(T, nm, hh, aa); m.position.set((i % 2 ? -1 : 1) * (5.6 + (i * 37 % 9)), nm === "f-island" ? 3 : 0, -i * 7); scene.add(m); deco.push(m); }
     // 내 캐릭터: 뒤에서 본 달리는 학생(6장짜리 달리기 그림을 차례로 보여 준다)
-    const rt = S.tex(T, "runner6").clone(); rt.repeat.set(1 / 6, 1); const me = new T.Group(), body = new T.Sprite(new T.SpriteMaterial({map: rt, transparent: true, alphaTest: .25})); body.center.set(.5, 0); body.scale.set(3.1 * .353, 3.1, 1); me.add(body); scene.add(me);
+    const rt = S.tex(T, "chibi6").clone(); rt.repeat.set(1 / 6, 1); const me = new T.Group(), body = new T.Sprite(new T.SpriteMaterial({map: rt, transparent: true, alphaTest: .25})); body.center.set(.5, 0); body.scale.set(3.5 * .545, 3.5, 1); me.add(body); scene.add(me);
     const shadow = new T.Mesh(new T.CircleGeometry(.55, 16), new T.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .25})); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
     const SEE = 20; let passed = 0, d = 0, lane = 1, lx = 0, y = 0, vy = 0, stun = 0, slow = 0, gave = 0, items = [], gate = null, genTo = 12;
     const mkGate = z => { const q = pick(MCQ), opts = shuffle(q.opts), grp = new T.Group(), doors = [], tags = [];
@@ -67,7 +68,7 @@ export const G3D = {
       gave += d - d0; if (gave >= 2) { c.add(2); gave -= 2; }
       // 그리기
       me.position.set(lx, y, -d); if (sp) rt.offset.x = Math.floor(d * 1.6 % 6) / 6; body.material.rotation = slow ? Math.sin(t / 50) * .25 : 0; shadow.position.set(lx, .02, -d); shadow.scale.setScalar(1 - y * .25);
-      camera.position.set(lx * .45, 10.5, -d + 7); camera.lookAt(lx * .45, 0, -d - 6.5);
+      camera.position.set(lx * .45, 7.2, -d + 8.5); camera.lookAt(lx * .45, 0, -d - 13); pano.follow(0, -d);
       const snap = -Math.floor(d / 5) * 5 - 80; path.position.z = snap; edge.forEach(e => e.position.z = snap); grass.follow(-d + 60); deco.forEach(o => { if (o.position.z > -d + 12) o.position.z -= 182; });
     }};
   }},
@@ -112,16 +113,15 @@ export const G3D = {
   }},
 
   // 🎯 1인칭 네온 사격장: 미션에 맞는 표적만
-  shoot: {name: "네온 사격장", icon: "🎯", view: "3D", bg: "shoot", how: "위에 나온 <b>미션에 맞는 표적만</b> 탭해서 맞혀요. 틀린 표적은 점수가 깎여요. 15초마다 미션이 바뀌어요.", start(c) {
+  shoot: {name: "네온 사격장", icon: "🎯", view: "3D", bg: "shoot", how: "위에 나온 <b>미션에 맞는 표적만</b> 쏴요! <b>화면을 끌어 조준선(⊕)을 표적에 맞추고 🔥 발사 버튼</b>을 눌러요(마우스는 클릭하면 바로 발사). 틀린 표적은 점수가 깎여요. 15초마다 미션이 바뀌어요.", start(c) {
     const {T, scene, camera, renderer} = c; scene.background = new T.Color(0x0b1020); scene.fog = new T.Fog(0x0b1020, 10, 40); backdrop(T, scene, "shoot");
     scene.add(new T.AmbientLight(0xffffff, 1.2)); const pl = new T.PointLight(0xff4655, 30, 30); pl.position.set(0, 4, -4); scene.add(pl);
     camera.position.set(0, 0, 4); camera.rotation.set(0, 0, 0); scene.add(camera);
-    c.ui.insertAdjacentHTML("beforeend", `<img class="blaster" src="img/blaster.webp" alt=""><div class="bflash"></div><div class="tracer"></div><div class="aim"><i></i></div>`); const gun = c.ui.querySelector(".blaster"), flash = c.ui.querySelector(".bflash"), tracer = c.ui.querySelector(".tracer"), aim = c.ui.querySelector(".aim"); let kick = 0;
-    const pew = zap;
-    // 조준선은 손가락·마우스를 따라다니고, 쏘면 총구에서 그 자리까지 빛줄기가 나간다
-    const aimAt = e => { const r = c.ui.getBoundingClientRect(); aim.style.left = e.clientX - r.left + "px"; aim.style.top = e.clientY - r.top + "px"; return r; };
-    c.on(renderer.domElement, "pointermove", aimAt);
-    const shot = (e, hit) => { const r = aimAt(e), x1 = e.clientX - r.left, y1 = e.clientY - r.top, x0 = r.width * .74, y0 = r.height * .62, len = Math.hypot(x1 - x0, y1 - y0); tracer.style.cssText = `left:${x0}px;top:${y0}px;width:${len}px;transform:rotate(${Math.atan2(y1 - y0, x1 - x0)}rad);opacity:1;transition:none`; requestAnimationFrame(() => { tracer.style.transition = "opacity .18s"; tracer.style.opacity = 0; }); aim.classList.remove("hit", "miss"); void aim.offsetWidth; aim.classList.add(hit ? "hit" : "miss"); pew(hit); };
+    c.ui.insertAdjacentHTML("beforeend", `<img class="blaster" src="img/blaster.webp" alt=""><div class="bflash"></div><div class="tracer"></div><div class="aim"><i></i></div><button type="button" class="kbtn kitem" id="b-fire">🔥<small>발사</small></button>`); const gun = c.ui.querySelector(".blaster"), flash = c.ui.querySelector(".bflash"), tracer = c.ui.querySelector(".tracer"), aim = c.ui.querySelector(".aim"), fireB = c.ui.querySelector("#b-fire");
+    // 조준: 마우스는 움직이면 조준·클릭하면 발사. 터치는 화면을 끌어 조준(손가락에 안 가리게 조준선이 조금 위에 뜬다)하고 🔥 버튼으로 발사
+    let kick = 0, ax = c.W() / 2, ay = c.H() * .42; const gx = () => (ax / c.W() - .5) * c.W() * .3; // 총과 손이 조준 쪽으로 따라 움직이는 양
+    const setAim = e => { const r = c.ui.getBoundingClientRect(), up = e.pointerType === "mouse" ? 0 : 64; ax = Math.max(8, Math.min(r.width - 8, e.clientX - r.left)); ay = Math.max(8, Math.min(r.height - 8, e.clientY - r.top - up)); };
+    c.on(window, "pointermove", e => { if (e.pointerType === "mouse" || e.buttons || e.pressure > 0) setAim(e); });
     const missions = shuffle([
       {q: "📶 무선 통신만!", src: COMM, pool: COMM.map(x => [`${x.e} ${x.n}`, x.c === "무선"])},
       {q: "🚢 해상 수송만!", src: VEH, pool: VEH.map(x => [`${x.e} ${x.n}`, x.c === "해상"])},
@@ -130,11 +130,13 @@ export const G3D = {
       {q: "📥 받는 장치(수신)만!", src: FLOW, pool: FLOW.map(x => [`${x.e} ${x.n}`, x.c === "수신"])},
     ].filter(m => allowed(m.src)));
     let el = 0, spawn = 0, targets = [], mi = -1; const ray = new T.Raycaster(), v2 = new T.Vector2();
-    c.on(renderer.domElement, "pointerdown", e => { const r = renderer.domElement.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(v2, camera);
-      kick = .15; const hit = ray.intersectObjects(targets.map(o => o.disc))[0]; shot(e, !!hit); if (!hit) return; const o = targets.find(x => x.disc === hit.object); if (!o || o.dead) return; o.dead = true;
-      if (o.good) { c.add(50); c.toast("+50", true); } else { c.add(-30); c.toast(`−30 (${o.txt})`, false); } scene.remove(o.grp); });
+    const fire = () => { v2.set(ax / c.W() * 2 - 1, -(ay / c.H()) * 2 + 1); ray.setFromCamera(v2, camera); kick = .15; const hit = ray.intersectObjects(targets.map(o => o.disc))[0], o = hit && targets.find(x => x.disc === hit.object && !x.dead);
+      const x0 = c.W() * .74 + gx(), y0 = c.H() * .62; tracer.style.cssText = `left:${x0}px;top:${y0}px;width:${Math.hypot(ax - x0, ay - y0)}px;transform:rotate(${Math.atan2(ay - y0, ax - x0)}rad);opacity:1;transition:none`; requestAnimationFrame(() => { tracer.style.transition = "opacity .18s"; tracer.style.opacity = 0; }); aim.classList.remove("hit", "miss"); void aim.offsetWidth; aim.classList.add(o ? "hit" : "miss"); zap(!!o);
+      if (!o) return; o.dead = true; if (o.good) { c.add(50); c.toast("+50", true); } else { c.add(-30); c.toast(`−30 (${o.txt})`, false); } scene.remove(o.grp); };
+    c.on(window, "pointerdown", e => { if (e.target.closest?.("button")) return; setAim(e); if (e.pointerType === "mouse") fire(); });
+    fireB.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); fire(); }; c.on(window, "keydown", e => { if (e.code === "Space" || e.key === "Enter") fire(); });
     return {update(dt) {
-      kick = Math.max(0, kick - dt); gun.style.transform = `translate(${kick * 60}px,${kick * 90}px) rotate(${kick * 40}deg)`; flash.style.opacity = kick > .1 ? 1 : 0;
+      kick = Math.max(0, kick - dt); const tilt = (ax / c.W() - .5) * -16 + (.45 - ay / c.H()) * 10; gun.style.transform = `translate(${gx() + kick * 60}px,${kick * 90}px) rotate(${tilt + kick * 40}deg)`; flash.style.transform = `translateX(${gx()}px)`; flash.style.opacity = kick > .1 ? 1 : 0; aim.style.left = ax + "px"; aim.style.top = ay + "px";
       el += dt; const m = Math.floor(el / 15) % missions.length; if (m !== mi) { mi = m; c.banner(`🎯 ${missions[m].q}`); targets.forEach(o => scene.remove(o.grp)); targets = []; }
       spawn -= dt; if (spawn <= 0) { spawn = .8; const pool = missions[m].pool, goods = pool.filter(p => p[1]), bads = pool.filter(p => !p[1]), [txt, good] = Math.random() < .55 ? pick(goods) : pick(bads);
         const grp = new T.Group(), disc = new T.Mesh(new T.CircleGeometry(1.15, 20), new T.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false})), bot = S.prop(T, "bot", 2.3, 1.06); bot.material.color.setHSL(Math.random(), .75, .72); const l = label(T, txt, {w: 3.2, h: .9, bg: "#0f1923ee", fg: "#fff", font: 70}); l.position.set(0, -1.5, .02); bot.center.set(.5, .5); bot.position.set(0, 0, -.1); l.position.y = -1.7; grp.add(bot, disc, l);

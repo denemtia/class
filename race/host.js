@@ -1,7 +1,7 @@
 // 기술 파티 — 선생님(프로젝터) 화면. 미니게임 5개를 무작위로 뽑아 같은 시간표로 진행하고, 게임마다 순위 점수를 매겨 1등을 정한다.
 import {avatarURL, connect, sfx, music as playMusic, musicMute, musicIsOff} from "./core.js";
 let trying = false; const music = n => playMusic(trying ? "" : n);
-import {GAMES, TL, CYCLE, makePlan, fits} from "./party.js";
+import {GAMES, TL, CYCLE, makePlan, fits, slot} from "./party.js";
 
 const $ = id => document.getElementById(id);
 const PTS = [10, 8, 6, 5, 4, 3, 2];          // 게임 순위 점수(8등부터 2점, 참여 0점이면 1점)
@@ -32,7 +32,7 @@ async function start() {
 $("b-new").onclick = () => { if (H.phase === "party" && !confirm("진행 중인 파티를 버리고 새 코드로 시작할까요?")) return; try { localStorage.setItem("party-code", newCode()); } catch {} location.reload(); };
 $("b-start").onclick = () => { if (!players().length) return alert("아직 들어온 학생이 없어요.");
   H = {phase: "party", topic: $("b-topic").value, plan: makePlan($("b-topic").value), t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
-$("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, i = Math.floor(el / CYCLE), sub = el - i * CYCLE, marks = [TL.ready, TL.ready + TL.how, TL.ready + TL.how + TL.play, CYCLE], nx = marks.find(m => m > sub + .5);
+$("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, {sub, len, cyc} = slot(el, H.plan), marks = [TL.ready, TL.ready + TL.how, TL.ready + TL.how + len, cyc], nx = marks.find(m => m > sub + .5);
   H.t0 -= (nx - sub) * 1000; push(); };
 
 function award(i) {
@@ -50,15 +50,15 @@ function tick() {
   if (H.phase === "end") { music("win"); return endView(ps); }
   const el = (net.now() - H.t0) / 1000;
   if (el < 0) { stage("🎉 파티 시작!", "", "", "", Math.ceil(-el)); return; }
-  const i = Math.floor(el / CYCLE), sub = el - i * CYCLE;
+  const {i, sub, len, cyc} = slot(el, H.plan);
   if (i >= H.plan.length) { H.phase = "end"; const best = ps.sort((a, b) => (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0))[0]; H.winner = best ? best.uid : ""; push(); sfx("win"); return; }
   const G = GAMES[H.plan[i]] || GAMES.catch;
   if (sub < TL.ready) { stage(`GAME ${i + 1} / ${H.plan.length}`, "🎲", "", "룰렛이 돌아가요…", Math.ceil(TL.ready - sub), true, i); bg("key"); return; }
   if (sub < TL.ready + TL.how) { stage(`GAME ${i + 1} / ${H.plan.length}`, G.icon, G.name, `${G.view === "3D" ? "🕶️ 1인칭 3D" : "🖼️ 2D"} · ${G.how}`, Math.ceil(TL.ready + TL.how - sub)); bg(G.bg || "key"); return; }
-  music(sub < TL.ready + TL.how + TL.play ? bgmOf(G) : "lobby");
-  if (sub < TL.ready + TL.how + TL.play) return board(ps, i, G, Math.ceil(TL.ready + TL.how + TL.play - sub), false);
-  if (sub > TL.ready + TL.how + TL.play + 1.5) award(i);
-  board(ps, i, G, Math.ceil(CYCLE - sub), true);
+  music(sub < TL.ready + TL.how + len ? bgmOf(G) : "lobby");
+  if (sub < TL.ready + TL.how + len) return board(ps, i, G, Math.ceil(TL.ready + TL.how + len - sub), false);
+  if (sub > TL.ready + TL.how + len + 1.5) award(i);
+  board(ps, i, G, Math.ceil(cyc - sub), true);
 }
 let roulT = 0;
 function stage(top, icon, name, sub, big, roul, gi) {
