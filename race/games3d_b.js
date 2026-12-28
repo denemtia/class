@@ -42,7 +42,7 @@ export const G3B = {
       const face = new T.Mesh(rough(new T.PlaneGeometry(34, 24, 12, 8), .9), darkM); grp.add(face);
       opts.forEach((o, j) => { const [hx, hy] = pos[j], hole = new T.Mesh(new T.CircleGeometry(HOLE, 20), new T.MeshBasicMaterial({color: 0x01060c})); hole.scale.y = .85; hole.position.set(hx, hy, .5);
         const rim = S.glow(T, COL[j], HOLE * 3.4); rim.material.opacity = .95; rim.position.set(hx, hy, .45);
-        const s = label(T, o, {w: 4.6, h: 1.4, bg: "#021626", fg: COL[j], font: 76}); s.position.set(hx, hy, .9); grp.add(rim, hole, s); });
+        const s = label(T, o, {w: 4.6, h: 1.4, bg: "#021626", fg: COL[j], font: 76, far: [24, 1.6]}); s.position.set(hx, hy, .9); grp.add(rim, hole, s); });
       grp.position.z = wz; scene.add(grp); wall = {z: wz, ans: opts.indexOf(q.opts[0]), grp, q, pos}; c.banner(`❓ ${q.q}`); };
     c.ui.innerHTML = `<img class="cockpit" src="img/cockpit-sub.webp" alt=""><div class="depth">수심 <b id="dp">200</b> m · <span id="tank">⚖️ 중립 부력</span></div><div class="stick"><i></i></div>`;
     const dp = c.ui.querySelector("#dp"), tank = c.ui.querySelector("#tank"), stick = c.ui.querySelector(".stick"), knob = stick.firstChild;
@@ -93,7 +93,7 @@ export const G3B = {
       stars.position.z = z - ((-z) % 120) + 120 - 120; stars2.position.z = stars.position.z - 120; planet.position.set(-26 + px * .1, -13, z - 80); moon.position.set(20, 9, z - 110);
       el += dt; const mNow = Math.floor(el / 12) % MS.length; if (mNow !== mi) { mi = mNow; items.forEach(o => scene.remove(o.m)); items = []; c.banner(`🎯 ${MS[mi].q}`); }
       sp -= dt; if (sp <= 0) { sp = Math.max(.6, 1.15 - streak * .06); const Mi = MS[mi], rock = Math.random() < .2, good = Math.random() < .55, v = rock ? null : pick(Mi.pool.filter(p => Mi.ok(p) === good)), m = new T.Group();
-        if (rock) { const a = M.asteroid(T); a.scale.setScalar(1.8); m.add(a); } else { const ring = S.prop(T, "warpgate", 3.6, 1.01); ring.center.set(.5, .5); const tag = label(T, `${v.e} ${v.n}`, {w: 3.6, h: 1, bg: "#0b0d2a", fg: "#fff", font: 66}); tag.position.set(0, 0, .05); m.add(ring, tag); }
+        if (rock) { const a = M.asteroid(T); a.scale.setScalar(1.8); m.add(a); } else { const ring = S.prop(T, "warpgate", 3.6, 1.01); ring.center.set(.5, .5); const tag = label(T, `${v.e} ${v.n}`, {w: 4.2, h: 1.2, bg: "#0b0d2a", fg: "#fff", font: 70, far: [16, 3, 52]}); tag.position.set(0, 0, .05); m.add(ring, tag); }
         m.position.set((Math.random() * 2 - 1) * (BX - .8), (Math.random() * 2 - 1) * (BY - .6), z - 95); scene.add(m); items.push({m, good, rock, v}); }
       items = items.filter(o => { if (o.rock) o.m.children[0].spr.material.rotation += dt; if (o.m.position.z < rz) return true;
         if (Math.hypot(o.m.position.x - px, o.m.position.y - py) < (o.rock ? 1.5 : 1.75)) { if (o.rock) { hurt = .8; streak = 0; c.add(-30); c.toast("💥 운석 충돌!", false); sfx("bad"); } else if (o.good) { streak++; c.add(50 + streak * 10); c.toast(streak > 1 ? `⭐ ${streak}연속! 가속` : "⭐ 맞는 고리!", true); sfx("take"); } else { streak = 0; c.add(-20); c.toast(`✖ ${o.v.n}는 아니에요`, false); sfx("bad"); } }

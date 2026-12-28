@@ -54,13 +54,17 @@ function lobby() {
   // 연습: 버튼을 누르면 게임 목록이 펼쳐지고, 고른 게임을 바로 해 본다(점수는 순위에 안 들어감)
   const list = $("lb-games"), topic = host && host.topic; list.innerHTML = `<button type="button" data-g="">🎲<span>아무거나</span></button>` + Object.entries(GAMES).filter(([, G]) => fits(G, topic)).map(([k, G]) => `<button type="button" data-g="${k}">${G.icon}<span>${G.name}</span></button>`).join("");
   $("lb-prac").onclick = () => { list.hidden = !list.hidden; };
-  list.onclick = e => { const b = e.target.closest("[data-g]"); if (!b || prac || plan()) return; const ids = [...list.querySelectorAll("[data-g]")].map(x => x.dataset.g).filter(Boolean), g = b.dataset.g || ids[Math.floor(Math.random() * ids.length)]; if (stopGame) stopGame(); prac = true; list.hidden = true; play(-1, g, now() + playLen(g) * 1000); };
+  list.onclick = e => { const b = e.target.closest("[data-g]"); if (!b || prac || plan()) return; const ids = [...list.querySelectorAll("[data-g]")].map(x => x.dataset.g).filter(Boolean), g = b.dataset.g || ids[Math.floor(Math.random() * ids.length)]; if (stopGame) stopGame(); prac = true; list.hidden = true;
+    // 연습도 조작 설명을 먼저 보여 준다(6초, 누르면 바로 시작). 그사이 선생님이 시작하면 연습을 접고 파티로 넘어간다
+    const G = GAMES[g]; let n = 6; $("card").dataset.k = ""; how(-1, G, n); $("cd-title").textContent = "연습 · " + G.name; $("cd-how").insertAdjacentHTML("beforeend", '<br><small style="opacity:.7">화면을 누르면 바로 시작해요</small>');
+    const go = () => { clearInterval(iv); $("card").onclick = null; if (plan()) { prac = false; return; } play(-1, g, now() + playLen(g) * 1000); };
+    const iv = setInterval(() => { if (plan() || --n <= 0) go(); else $("cd-big").textContent = n; }, 1000); $("card").onclick = go; };
   $("lb-solo").onclick = () => { const f = new URLSearchParams(location.search).get("g"); solo = {plan: f && GAMES[f] ? [f] : makePlan(new URLSearchParams(location.search).get("topic")), t0: Date.now() + 500}; S.gs = {}; save(); };
 }
 
 // ── 시간표 따라가기 ──
 const FPS = new URLSearchParams(location.search).get("fps"); const NODRAW = new URLSearchParams(location.search).get("nodraw"); let fpsN = 0, fpsT = 0, upMs = 0, drMs = 0, netMs = 0, netN = 0, nd = 0;
-let solo = null, running = -1, stopGame = null, prac = false;
+let solo = null, running = -1, stopGame = null, prac = false, Q = 1; try { Q = +sessionStorage.partyQ || 1; } catch {} // Q: 그리기 해상도 배율(느린 기기는 게임 중에 저절로 낮아진다)
 const plan = () => solo || (host && host.phase === "party" ? host : null);
 setInterval(tick, 200);
 function tick() {
@@ -82,7 +86,7 @@ function countdown(s) { show("card"); $("cd-big").textContent = Math.ceil(s); $(
 function ready(i, G, left) { if (!$("card").hidden && $("card").dataset.k === "r" + i) return void ($("cd-big").textContent = Math.ceil(left)); show("card"); $("card").dataset.k = "r" + i;
   $("cd-icon").textContent = "🎲"; $("cd-title").textContent = `GAME ${i + 1} / ${host?.plan?.length || 5}`; $("cd-badge").textContent = ""; $("cd-how").textContent = "다음 게임을 뽑는 중…"; $("cd-big").textContent = Math.ceil(left); $("card").style.backgroundImage = ""; sfx("tap"); }
 function how(i, G, left) { if ($("card").dataset.k === "h" + i) return void ($("cd-big").textContent = Math.ceil(left)); show("card"); $("card").dataset.k = "h" + i;
-  $("cd-icon").textContent = G.icon; $("cd-title").textContent = G.name; $("cd-badge").textContent = G.view === "3D" ? "🕶️ 1인칭 3D" : "🖼️ 2D"; $("cd-how").innerHTML = G.how; $("cd-big").textContent = Math.ceil(left);
+  $("cd-icon").textContent = G.icon; $("cd-title").textContent = G.name; $("cd-badge").textContent = G.view === "3D" ? "🕶️ 3D" : "🖼️ 2D"; $("cd-how").innerHTML = G.how; $("cd-big").textContent = Math.ceil(left);
   $("card").style.backgroundImage = `linear-gradient(#0b1020cc,#0b1020ee),url(img/${G.bg || "key"}.webp)`; sfx("unlock"); }
 function result(i, G, left) { const k = "x" + i; if ($("res").dataset.k === k) return void ($("rs-left").textContent = Math.ceil(left)); show("res"); $("res").dataset.k = k;
   $("rs-icon").textContent = G.icon; $("rs-score").textContent = (S.gs || {})[i] ?? 0; const tot = host && host.tot && net ? host.tot[net.uid] || 0 : null; $("rs-tot").textContent = tot == null ? "" : `누적 ⭐ ${tot}점`; $("rs-left").textContent = Math.ceil(left); sfx("win"); }
@@ -117,12 +121,14 @@ async function play(i, gid, endAt) {
   let game = null, three3 = null;
   if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["catch", "tower", "fiber", "cross"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요", false); } }
   const is3 = G.view === "3D"; cv.hidden = is3; cv3.hidden = !is3;
-  const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1); cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (three) { three.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
+  const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (three) { three.renderer.setPixelRatio(r); three.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
   if (is3) { const {T, renderer} = three3; ctx.on(cv3, "webglcontextlost", e => { e.preventDefault(); oops("webgl context lost"); }); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
   fit(); ctx.on(window, "resize", fit);
   try { game = G.start(ctx); } catch (e) { oops(e); }
-  let last = performance.now(), raf = 0;
-  const frame = t => { if (done) return; const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = Math.max(last, t);
+  let last = performance.now(), raf = 0, slowN = 0, slowT = 0;
+  const slowT0 = last; const frame = t => { if (done) return; const dt = Math.max(0, Math.min(.05, (t - last) / 1000)), prev = last; last = Math.max(last, t);
+    // 느린 기기: 3초 평균이 초당 24장 아래면 그리는 해상도를 한 단계 낮춘다(최저 절반). 탭을 닫기 전까지 기억한다
+    if (!NODRAW && t - prev < 250 && t - slowT0 > 1500) { slowN++; slowT += t - prev; if (slowT > 3000) { if (slowN / slowT * 1000 < 24 && Q > .5) { Q = Math.max(.5, Q * .75); try { sessionStorage.partyQ = Q; } catch {} fit(); } slowN = slowT = 0; } }
     if (NODRAW && (nd = (nd + 1) % 6)) { raf = requestAnimationFrame(frame); return; } /* 부하 시험용 가짜 학생: 6프레임에 한 번만 계산하고 그림은 안 그린다 */
     const p0 = performance.now(); let p1 = p0; try { game && game.update(NODRAW ? Math.min(.1, dt * 6) : dt, t); p1 = performance.now(); if (is3 && game && !NODRAW) ctx.renderer.render(ctx.scene, ctx.camera); } catch (e) { oops(e); } if (FPS) { upMs += p1 - p0; drMs += performance.now() - p1; }
     if (FPS) { fpsN++; if (t - fpsT > 1000) { $("net").textContent = `${fpsN}fps · 계산 ${(upMs / fpsN).toFixed(1)}ms · 그리기 ${(drMs / fpsN).toFixed(1)}ms · 통신 ${netN}번 ${netMs.toFixed(0)}ms/초` + (is3 ? ` · ${ctx.renderer.info.render.calls}번 그림` : ""); console.log("FPS", G.name, Object.keys(roomV).length + "명", $("net").textContent); fpsN = 0; fpsT = t; upMs = drMs = netMs = netN = 0; } } /* 주소에 ?fps=1 을 붙이면 성능 표시 */
@@ -131,7 +137,7 @@ async function play(i, gid, endAt) {
   stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
     if (is3) { ctx.scene.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); }
     running = -1; stopGame = null; $("pexit").hidden = $("ptag").hidden = true; music("");
-    if (prac) { prac = false; cur = 0; if (!plan()) lobby(); return; }
+    if (prac) { prac = false; const sc = cur; cur = 0; if (!plan()) { lobby(); $("lb-prac-note").textContent = `방금 연습 ⭐ ${sc}점 · 연습 점수는 순위에 안 들어가요 · 선생님이 시작하면 바로 넘어가요`; } return; }
     S.gs = {...(S.gs || {}), [i]: cur}; save(); put(true); };
   $("hud").textContent = "⭐ 0"; raf = requestAnimationFrame(frame);
   const mates = () => { if (done) return; const el = $("mates"); if (prac || solo || !net) { el.innerHTML = ""; return; }

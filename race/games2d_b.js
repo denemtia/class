@@ -28,7 +28,7 @@ export const G2B = {
     const lit = () => { const seen = new Set(), st = []; if (cur(sr, 0) & 8) st.push([sr, 0]); while (st.length) { const [i, j] = st.pop(), k = i + "," + j; if (seen.has(k)) continue; seen.add(k); const m = cur(i, j); for (let d = 0; d < 4; d++) if (m >> d & 1) { const ni = i + D[d][0], nj = j + D[d][1]; if (ni >= 0 && ni < N && nj >= 0 && nj < N && (cur(ni, nj) >> ((d + 2) % 4) & 1)) st.push([ni, nj]); } }
       const on = homes.map(h => seen.has(h + "," + (N - 1)) && !!(cur(h, N - 1) & 2)); return {seen, on}; };
     gen();
-    const geo = () => { const w = c.W(), h = c.H(), s = Math.min(w * .62, h * .66) / N; return {w, h, s, x0: (w - s * N) / 2, y0: h * .2}; };
+    const geo = () => { const w = c.W(), h = c.H(), s = Math.min(w / (N + 3.2), h * .66 / N); return {w, h, s, x0: (w - s * N) / 2, y0: h * .2}; };
     c.on(window, "pointerdown", e => { if (e.target.closest("button") || flash) return; const {s, x0, y0} = geo(), j = Math.floor((e.clientX - x0) / s), i = Math.floor((e.clientY - y0) / s); if (i < 0 || i >= N || j < 0 || j >= N) return; rot[i][j] = (rot[i][j] + 1) % 4; sfx("tap");
       const {on} = lit(), n = on.filter(Boolean).length; if (n > done0) { c.add(40); sfx("take"); c.toast(`🏠 ${n}/${homes.length}집 연결!`, true); } done0 = n;
       if (n === homes.length) { lvl++; speedUp = Math.min(10, speedUp * 2); c.add(100 + N * 15 + homes.length * 20); c.toast(`💡 동네 전체 개통! 인터넷 ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, true); sfx("win"); flash = 1.2; } });
@@ -39,14 +39,15 @@ export const G2B = {
       g.fillStyle = "#0b1226cc"; roundRect(g, x0 - 8, y0 - 8, s * N + 16, s * N + 16, 16); g.fill();
       // 통신국(왼쪽)과 집(오른쪽): 선이 닿으면 집에 불이 켜진다
       const arm = (x1, y1, x2, y2, live) => { g.lineCap = "round"; g.strokeStyle = "#0a0f1e"; g.lineWidth = s * .26; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = live ? "#1d6f8f" : "#2c3550"; g.lineWidth = s * .18; g.stroke(); g.shadowColor = "#7cf0ff"; g.shadowBlur = live ? 16 : 0; g.strokeStyle = live ? "#aef6ff" : "#4a5570"; g.lineWidth = s * .07; g.stroke(); g.shadowBlur = 0; };
-      const sy = y0 + (sr + .5) * s; arm(x0 - s * .55, sy, x0, sy, true); pic(g, "telco", x0 - s * .95, sy - s * .1, s * 1.15) || text(g, "🏢", x0 - s * .8, sy, s * .6);
-      homes.forEach((hr, k) => { const hy = y0 + (hr + .5) * s; arm(x0 + N * s, hy, x0 + N * s + s * .5, hy, on[k]); pic(g, on[k] ? "house1" : "house0", x0 + N * s + s * .95, hy - s * .05, s * .9) || text(g, "🏠", x0 + N * s + s * .8, hy, s * .6); if (on[k]) text(g, "📶", x0 + N * s + s * .95, hy - s * .55, s * .26); });
+      const pad = (cx, cy) => { g.fillStyle = "#0b1226cc"; roundRect(g, cx - s * .62, cy - s * .62, s * 1.24, s * 1.24, 14); g.fill(); };
+      const sy = y0 + (sr + .5) * s; pad(x0 - s * .95, sy); arm(x0 - s * .55, sy, x0, sy, true); pic(g, "telco", x0 - s * .95, sy - s * .1, s * 1.15) || text(g, "🏢", x0 - s * .8, sy, s * .6);
+      homes.forEach((hr, k) => { const hy = y0 + (hr + .5) * s; pad(x0 + N * s + s * .95, hy); arm(x0 + N * s, hy, x0 + N * s + s * .5, hy, on[k]); pic(g, on[k] ? "house1" : "house0", x0 + N * s + s * .95, hy - s * .05, s * .9) || text(g, "🏠", x0 + N * s + s * .8, hy, s * .6); if (on[k]) text(g, "📶", x0 + N * s + s * .95, hy - s * .55, s * .26); });
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = x0 + j * s, y = y0 + i * s, cx = x + s / 2, cy = y + s / 2, live = seen.has(i + "," + j), m = cur(i, j), n = [0, 1, 2, 3].filter(d => m >> d & 1);
         g.fillStyle = live ? "#14304a" : "#16203a"; roundRect(g, x + 2, y + 2, s - 4, s - 4, 10); g.fill(); g.strokeStyle = live ? "#2ee6ff66" : "#ffffff14"; g.lineWidth = 2; g.stroke();
         for (const d of n) arm(cx, cy, cx + D[d][1] * s / 2, cy + D[d][0] * s / 2, live);
         if (n.length > 2) { if (!pic(g, "cabinet", cx, cy, s * .46)) { g.fillStyle = "#9aa4b8"; g.fillRect(cx - s * .14, cy - s * .14, s * .28, s * .28); } } // 갈림 = 분배기
         if (live) for (const d of n) { const k = (t / 500 + (i + j) * .3) % 1; g.fillStyle = "#fff"; g.beginPath(); g.arc(cx + D[d][1] * s / 2 * k, cy + D[d][0] * s / 2 * k, s * .035, 0, 7); g.fill(); } } // 빛 알갱이가 흐른다
-      const nOn = on.filter(Boolean).length; g.fillStyle = "#000b"; roundRect(g, 10, 54, 250, 36, 12); g.fill(); text(g, `🏠 ${nOn}/${homes.length}집 · 동네 ${lvl + 1} · ⚡ ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, 135, 72, 15, "#7cf0ff");
+      const nOn = on.filter(Boolean).length; g.fillStyle = "#000b"; roundRect(g, 10, 96, 250, 36, 12); g.fill(); text(g, `🏠 ${nOn}/${homes.length}집 · 동네 ${lvl + 1} · ⚡ ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, 135, 114, 15, "#7cf0ff");
       if (flash) { g.fillStyle = `rgba(124,240,255,${Math.min(.35, flash * .3)})`; g.fillRect(0, 0, w, h); }
     }};
   }},
@@ -274,7 +275,7 @@ export const G2B = {
       bx = Math.max(.06, Math.min(.94, bx)); const pv = px; px += (bx - px) * Math.min(1, dt * 12); if (Math.abs(px - pv) > .0008) face = px > pv ? 1 : -1; bounce = Math.max(0, bounce - dt * 4); dizzy = Math.max(0, dizzy - dt); fever = Math.max(0, fever - dt); shake = Math.max(0, shake - dt * 3); wind = Math.sin(el * .5) * .05 * Math.min(1, el / 40); /* 시간이 갈수록 바람이 세져 풍선이 옆으로 밀린다 */
       const ks = Math.min(h * .2, w * .16), by = gy - ks * 1.32; /* by: 머리 위 바구니 높이 */
       // 풍선에 매달려 내려오는 물건들(좌우로 살랑살랑). 가끔 ⭐ 보너스
-      sp -= dt; if (sp <= 0) { const fast = 1 + Math.min(.8, el / 90); sp = (fever ? .32 : .75) / fast; const r = Math.random(), star = !fever && r < .08, bomb = !fever && r > .9, good = fever || Math.random() < .5, it = star ? {e: "⭐", n: "보너스!"} : bomb ? {e: "⛈️", n: "먹구름 — 피해요!"} : pick(M.pool.filter(v => M.f(v) === good)); items.push({x: .1 + Math.random() * .8, y: -.12, it, good: !bomb && (star || good), star, bomb, ph: Math.random() * 7, v: (.2 + Math.random() * .1) * fast * (bomb ? 1.5 : 1), col: bomb ? "#495057" : pick(BAL)}); } /* 피버(5연속) 동안은 정답만 우수수 */
+      sp -= dt; if (sp <= 0) { const fast = 1 + Math.min(.8, el / 90); sp = (fever ? .32 : .75) / fast; const r = Math.random(), star = !fever && r < .08, bomb = !fever && r > .9, good = fever > 0 || Math.random() < .5, it = star ? {e: "⭐", n: "보너스!"} : bomb ? {e: "⛈️", n: "먹구름 — 피해요!"} : pick(M.pool.filter(v => M.f(v) === good)); items.push({x: .1 + Math.random() * .8, y: -.12, it, good: !bomb && (star || good), star, bomb, ph: Math.random() * 7, v: (.2 + Math.random() * .1) * fast * (bomb ? 1.5 : 1), col: bomb ? "#495057" : pick(BAL)}); } /* 피버(5연속) 동안은 정답만 우수수 */
       const R = Math.min(w, h) * .062;
       items = items.filter(o => { o.y += dt * o.v; o.x = Math.max(.05, Math.min(.95, o.x + wind * dt)); const ox = o.x + Math.sin(el * 1.6 + o.ph) * .025;
         if (Math.abs(o.y * h - by) < R * 1.3 && Math.abs(ox - px) * w < R + ks * .3) { if (o.good) { combo++; const pt = (o.star ? 100 : 40 + Math.min(combo, 5) * 4) * (fever ? 2 : 1); c.add(pt); bounce = 1; if (combo === 5 && !fever) { fever = 7; c.toast("🌈 피버 타임! 정답만 쏟아져요 ×2", true); zap(true); } else c.toast(o.star ? `⭐ 보너스 +${pt}` : combo > 1 ? `+${pt} · ${combo}연속!` : `+${pt}`, true); }

@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tyquiz{position:absolute;left:10px;top:126px;width:min(300px,44vw);background:#141a33ee;border:3px solid #ffd93d;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:15px}.tyquiz p{color:#ffd93d;font-weight:800;margin:0}.tyquiz button{font:inherit;font-weight:800;border:0;border-radius:10px;padding:8px;background:#ffffff22;color:#fff}
 .lrank{position:absolute;left:10px;right:110px;top:106px;display:flex;align-items:center;gap:10px;pointer-events:none}.lrank b{background:#000b;color:#ffd93d;font-size:20px;padding:4px 12px;border-radius:12px;white-space:nowrap}#lr-map{position:relative;flex:1;height:12px;border-radius:6px;background:#ffffff55}#lr-map i{position:absolute;top:-4px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#4d8dff;border:2px solid #fff}#lr-map i.me{background:#ffd93d;z-index:2;transform:scale(1.25)}
 #ptag{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));background:#000a;color:#ffd93d;font-size:14px;font-weight:800;padding:4px 12px;border-radius:12px;pointer-events:none;z-index:6}#ptag[hidden],#pexit[hidden]{display:none}
-#pexit{position:absolute;right:10px;top:54px;z-index:7;font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 12px;background:#ff4655;color:#fff}
+#pexit{position:absolute;right:104px;top:6px;z-index:7;font:inherit;font-size:14px;font-weight:800;border:0;border-radius:12px;padding:7px 10px;background:#ff4655;color:#fff}#ptag{display:none!important}/* 그만하기는 위 띠(시간 막대 끝)로: 게임마다 있는 오른쪽 위 표시·아래 조작 버튼을 가리지 않게 */
 .bgimg{background-image:linear-gradient(#0b1020cc,#0b1020ee),url(img/key.webp)}
 h1{font-size:clamp(28px,7vw,54px);font-weight:900;background:linear-gradient(90deg,#ffd93d,#ff6bd2,#5cd5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .card{background:#141b33ee;border:2px solid #ffffff22;border-radius:22px;padding:18px;width:min(520px,100%);box-shadow:0 10px 30px #0008}
@@ -165,7 +165,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
   <canvas id="cv"></canvas><canvas id="cv3" hidden></canvas>
   <div id="hudbar"><span id="hud">⭐ 0</span><div id="barw"><div id="bar"></div></div><span id="timer"></span></div>
   <div id="banner"></div><div id="toast"></div><div id="gui"></div>
-  <div id="mates"></div><div id="ptag" hidden></div><button id="pexit" type="button" hidden>그만하기 ✖</button>
+  <div id="mates"></div><div id="ptag" hidden></div><button id="pexit" type="button" hidden>연습 그만 ✖</button>
 </section>
 <section id="res" class="scr bgimg" hidden><p id="rs-icon"></p><p>이번 게임 점수</p><p id="rs-score">0</p><p id="rs-tot"></p><p class="pulse">선생님 화면에서 순위를 확인하세요! <b id="rs-left"></b></p></section>
 <section id="end" class="scr bgimg" hidden><h1 id="en-title">🎉 기술 파티 끝!</h1><div class="card"><p>내 누적 점수</p><p id="en-score">0</p></div></section>
