@@ -106,14 +106,22 @@ async function room(st, key) {
     if (sp.kind === "slide") await o.locator(".lid").click(); if (sp.kind === "lever") await o.locator(".knob").click();
     if (sp.kind === "torch") { const r = await o.boundingBox(); await p.mouse.move(r.x + 50, r.y + 30); await p.mouse.down(); await p.mouse.up(); }
     if (sp.kind === "mirror") await cu.locator(".go").click();
-    if (["sw", "num", "dir"].includes(sp.kind) && sp.final) { await o.locator(".go").click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 틀렸을 때 안내 없음`; }
+    if (sp.kind === "scope") { const r = await o.boundingBox(); await p.mouse.move(r.x + 5, r.y + 5); await p.mouse.move(r.x + r.width * sp.at[0] / 100, r.y + r.height * sp.at[1] / 100, {steps: 4}); }
+    if (sp.kind === "catch") await o.locator(".fl").evaluate(e => e.click());
+    if (sp.kind === "tune") { await o.locator(".go").click(); await o.locator(".sl").evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("input")); }, sp.target ?? 68); await o.locator(".go").click(); }
+    if (sp.kind === "fill") { const z = sp.zone || [62, 78], hb = await o.locator(".hold").boundingBox(); await p.mouse.move(hb.x + 20, hb.y + 10); await p.mouse.down(); await p.waitForFunction(m => +document.querySelector(".closeup .obj").dataset.v >= m, (z[0] + z[1]) / 2); await p.mouse.up(); }
+    if (sp.kind === "mine") for (let m = 0; m < (sp.hits || 4); m++) await o.locator(".blk").click();
+    if (sp.kind === "craft") { if (sp.final) { await o.locator(".go").click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 빈 제작에 안내 없음`; } for (const id of sp.ans) await o.locator(`[data-it="${id}"]`).click(); await o.locator(".go").click(); }
+    if (sp.kind === "boss") for (const R of sp.rounds) { await o.locator(`[data-b="${(R.ans + 1) % R.opts.length}"]`).click(); await o.locator(`[data-b="${R.ans}"]`).click(); }
+    if (["sw", "num", "dir", "order"].includes(sp.kind) && sp.final) { await o.locator(".go").click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 틀렸을 때 안내 없음`; }
     if (sp.kind === "sw") for (const [q, c] of [...sp.ans].entries()) if (c === "1") await o.locator(`[data-q="${q}"]`).click();
     if (sp.kind === "num") for (const [q, c] of [...sp.ans].entries()) for (let m = 0; m < +c; m++) await o.locator(`[data-n="${q}:1"]`).click();
     if (sp.kind === "dir") for (const c of sp.ans) await o.locator(`[data-d="${c}"]`).click();
-    if (["sw", "num", "dir"].includes(sp.kind)) await o.locator(".go").click();
+    if (sp.kind === "order") for (const c of sp.ans) await o.locator(`[data-o="${c}"]`).click();
+    if (["sw", "num", "dir", "order"].includes(sp.kind)) await o.locator(".go").click();
     if (sp.kind === "pick") { await o.locator(`[data-p="${(sp.ans + 1) % sp.opts.length}"]`).click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 오답 안내 없음`; await o.locator(`[data-p="${sp.ans}"]`).click(); }
     await p.waitForTimeout(250); const txt = (await cu.textContent().catch(() => "")) || "", key8 = sp.t.replace(/<[^>]+>/g, "").slice(0, 6);
-    if (sp.kind !== "torch" && sp.kind !== "mirror" && !txt.includes(key8)) throw `${key}/${st.id}: ${sp.n} 안 열림 — ${txt.slice(0, 80)}`;
+    if (!["torch", "mirror", "scope"].includes(sp.kind) && !txt.includes(key8)) throw `${key}/${st.id}: ${sp.n} 안 열림 — ${txt.slice(0, 80)}`;
     const over = await cu.evaluate(e => e.scrollHeight - e.clientHeight).catch(() => 0); if (over > 4) console.log(`VIEW ${key}/${st.id}/${sp.n}: 넘침 ${over}px`);
     if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/${key}-${st.id}-${j}.jpg`, type: "jpeg", quality: 60});
     if (sp.final) { await p.locator("#story").waitFor({timeout: 5000}); await story(); } else await cu.locator(".cx").click();
