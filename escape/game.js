@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room19"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room20"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
