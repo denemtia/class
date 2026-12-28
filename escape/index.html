@@ -702,6 +702,9 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 .obj.float{position:relative;width:min(86vw,560px);height:min(40vh,220px);border-radius:12px;background:#0006;border:2px dashed #fff5;overflow:hidden}.obj.float .fl{position:absolute;left:0;top:0;width:76px;height:76px;font-size:46px;border:0;border-radius:50%;background:#fff2;cursor:pointer;animation:drift 6s ease-in-out infinite alternate}
 .obj.float.belt .fl{top:auto;bottom:18px;border-radius:10px;animation:beltrun 3.2s linear infinite}.obj.float.belt{background:linear-gradient(#0000 62%,#333 62% 70%,#0000 70%),#0006}.obj.float .fl.got{animation-play-state:paused;transform:scale(1.4);background:#ffd76b}
 @keyframes drift{0%{left:4%;top:8%;transform:rotate(-20deg)}30%{left:72%;top:30%}60%{left:30%;top:60%;transform:rotate(25deg)}100%{left:80%;top:4%;transform:rotate(-10deg)}}@keyframes beltrun{from{left:-90px}to{left:100%}}
+/* 괴담 테마: 어둑한 화면, 깜빡이는 어둠, 등장인물 그림 없음 */
+.actor.dread{display:none}.obj.pick.inline .row{flex-direction:row;justify-content:center;align-items:flex-end;min-width:0}.obj.pick.inline .opt{background:#e9e4d6;padding:10px 14px}.fxl.dark{width:400%;height:400%;border-radius:0;background:radial-gradient(circle,#0000 9%,#000b 34%);animation:fxflick 9s infinite}@keyframes fxflick{0%,91%,95%,100%{opacity:1}92%,94%{opacity:.55}93%{opacity:1}}
+.closeup.fx-dread::before{background:radial-gradient(ellipse at center,#0008 0,#000e 75%)}.closeup.fx-dread .note{background:#e9e4d6;font-family:serif}.closeup.fx-dread .note i{color:#7a0c0c}
 #stage .spot.fin::after{background:#ffd76b;box-shadow:0 0 14px 7px #ffb300;width:16px;height:16px;margin:-8px}
 #stage .roombar{position:absolute;right:10px;top:8px;z-index:4;display:flex;gap:8px}#stage .roombar .opt{padding:7px 12px;font-size:15px;background:#0b1626dd;color:#fff;border:1px solid #fff5;border-radius:18px}
 .zoom{width:min(100%,360px);aspect-ratio:16/9;border-radius:10px;margin:0 0 8px;background-repeat:no-repeat;border:2px solid #fff5;box-shadow:0 4px 14px #0008}
@@ -1122,6 +1125,6 @@ body[data-scene=space] #ov .btn:not(.ghost){background:#7fdcff;color:#111}
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=room17"></script>
+<script type="module" src="game.js?v=room18"></script>
 </body>
 </html>
