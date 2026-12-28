@@ -680,6 +680,10 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 .obj.dir .pad{display:grid;grid-template:"x U y" "L X R" "z D w"/58px 86px 58px;gap:6px;justify-content:center}.obj.dir .pad button{height:52px;border-radius:10px;border:0;background:#ffd76b;font-size:22px;font-weight:800;cursor:pointer}.aU{grid-area:U}.aD{grid-area:D}.aL{grid-area:L}.aR{grid-area:R}.obj.dir .pad .aX{grid-area:X;background:#3a4252;color:#fff;font-size:14px}
 .obj.pick .row{flex-direction:column;align-items:stretch;min-width:min(80vw,360px)}.obj.pick .opt{font-size:18px;padding:12px}
 .obj.order .row{flex-direction:column;align-items:stretch;min-width:min(80vw,380px);gap:8px}.obj.order .ob{display:flex;align-items:center;gap:10px;font-size:18px;padding:10px 14px;text-align:left}.obj.order .ob i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:#0006;border:2px dashed #fff7}.obj.order .ob.on{background:#ffd76b;color:#2a1a00;border-color:#ffd76b}.obj.order .ob.on i{background:#2a1a00;color:#ffd76b;border-style:solid}
+.closeup .cn{position:absolute!important;right:66px;top:8px;height:44px;padding:0 14px;border-radius:22px;border:2px solid #ffd76b;background:#000a;color:#ffd76b;font-size:16px;font-weight:800;cursor:pointer;z-index:3}
+.closeup .cluebox{position:absolute!important;right:10px;top:60px;bottom:10px;width:min(46%,340px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:#06101cf2;border:2px solid #ffd76b;border-radius:12px;z-index:3}.closeup .cluebox[hidden]{display:none}.closeup .cluebox .note{transform:none;font-size:clamp(13px,1.7vw,16px);padding:8px 10px;animation:none}
+#stage .closeup.clues{padding-right:calc(min(46%,340px) + 24px)}
+@media(max-aspect-ratio:1/1){#stage .closeup.clues{padding-right:16px;padding-bottom:46%;justify-content:flex-start}.closeup .cluebox .note{max-width:none;width:100%;box-sizing:border-box}.closeup .cluebox{left:10px;right:10px;width:auto;top:auto;max-height:42%}}
 #stage .spot.fin::after{background:#ffd76b;box-shadow:0 0 14px 7px #ffb300;width:16px;height:16px;margin:-8px}
 #stage .roombar{position:absolute;right:10px;top:8px;z-index:4;display:flex;gap:8px}#stage .roombar .opt{padding:7px 12px;font-size:15px;background:#0b1626dd;color:#fff;border:1px solid #fff5;border-radius:18px}
 .zoom{width:min(100%,360px);aspect-ratio:16/9;border-radius:10px;margin:0 0 8px;background-repeat:no-repeat;border:2px solid #fff5;box-shadow:0 4px 14px #0008}
@@ -1100,6 +1104,6 @@ body[data-scene=space] #ov .btn:not(.ghost){background:#7fdcff;color:#111}
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=room14"></script>
+<script type="module" src="game.js?v=room15"></script>
 </body>
 </html>
