@@ -14,7 +14,7 @@ for (let i = 0; i < T.stations.length; i++) { const st = T.stations[i]; if (!st.
     if (sp.kind === "slide") await g.locator(".cover").click(); if (sp.kind === "lever") await g.locator(".knob").click();
     if (sp.kind === "sw") for (const [q, c] of [...sp.ans].entries()) if (c === "1") await g.locator(`[data-q="${q}"]`).click();
     if (sp.kind === "num") for (const [q, c] of [...sp.ans].entries()) for (let m = 0; m < +c; m++) await g.locator(`[data-n="${q}:1"]`).click();
-    if (sp.kind === "torch") { const r = await g.boundingBox(); await p.mouse.move(r.x + 40, r.y + 20); await p.mouse.down(); await p.mouse.up(); } if (sp.kind === "mirror") await g.click();
+    if (sp.kind === "torch") { const r = await g.boundingBox(); await p.mouse.move(r.x + 40, r.y + 20); await p.mouse.down(); await p.mouse.up(); } if (sp.kind === "mirror") await p.click("#st-text .usebtn");
     await p.waitForTimeout(350); const txt = await p.locator("#st-text").innerText(), key = sp.t.replace(/<[^>]+>/g, "").slice(0, 8); const ok = txt.includes(key); if (!ok) bad++; log.push((ok ? "✓" : "✗") + (sp.kind || "look"));
     if (j === order[1]) await p.screenshot({path: `/tmp/rm-${theme}-${st.id}-spot.jpg`, type: "jpeg", quality: 70}); await p.click("#st-next"); await p.waitForTimeout(200); }
   const lab = await p.locator(".location strong").innerText(); await p.locator("#stage .spot.dev").click({force: true}); await p.waitForTimeout(600); const cards = await p.locator("#ov .seecard:not(.lock)").count(), locked = await p.locator("#ov .seecard.lock").count();

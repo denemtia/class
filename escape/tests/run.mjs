@@ -79,7 +79,7 @@ async function fill(s) {
   if (s.type === "segment") { const SEG = {0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg"}; for (const [d, c] of [...s.ans].entries()) for (const k of SEG[c]) await box.locator(`[data-seg="${d}-${k}"]`).click(); }
   if (s.type === "maze") { await box.locator('[data-mv="U"]').click(); await p.click("#ov-ok"); if (!/부딪|밖|닿지|휘말/.test(await msg())) throw "maze crash msg: " + await msg(); for (const k of s.sol) await box.locator(`[data-mv="${k}"]`).click(); }
   if (s.type === "thrust") for (const k of s.sol) await box.locator(`[data-th="${k}"]`).click();
-  if (s.type === "cipher") for (const ch of s.ans) await box.locator(`[data-ck="${ch}"]`).click();
+  if (s.type === "cipher" && s.dial) { for (const [i, d] of [...s.ans].entries()) for (let n = 0; n < +d; n++) await box.locator(`[data-nl="${i}:1"]`).click(); } else if (s.type === "cipher") for (const ch of s.ans) await box.locator(`[data-ck="${ch}"]`).click();
   if (s.type === "logic") for (const [i, j] of s.ans.entries()) await box.locator(`[data-lg="${i}-${j}"]`).click();
   if (s.type === "track") for (const [n, d] of Object.entries(s.sol)) if (d === "R") await box.locator(`[data-tk="${n}"]`).click();
   if (s.type === "gear") { await box.locator('[data-gj="0"]').click(); await p.click("#ov-ok"); if (!/뒤로/.test(await msg())) throw "gear back msg"; await box.locator('[data-gj="1"]').click(); await box.locator(`[data-gs="${s.size}"]`).click(); }
@@ -88,7 +88,7 @@ async function fill(s) {
     for (let k = 0; k < s.pairs.length; k++) { const two = box.locator(`.pcard[data-pp="${k}"]`); await two.nth(0).click(); await two.nth(1).click(); } }
   if (s.type === "boss") { for (const [i, q] of s.qs.entries()) { if (!i) { await box.locator(`[data-bq="${(q.ans + 1) % q.opts.length}"]`).dispatchEvent("click"); if (!/으악/.test(await msg())) throw "boss wrong msg"; await p.waitForTimeout(200); } await box.locator(`[data-bq="${q.ans}"]`).dispatchEvent("click"); await p.waitForTimeout(900); } }
   if (s.type === "panel") { const wrong = s.btns.findIndex((_, i) => i !== s.order[0]); await box.locator(`[data-pb="${wrong}"]`).click(); if (!/🚨/.test(await msg())) throw "panel alarm"; for (const i of s.order) await box.locator(`[data-pb="${i}"]`).click(); }
-  if (s.type === "decode") { await box.locator('[data-fr="3"]').click(); await box.locator('[data-fr="0"]').click(); await box.locator('[data-fr="1"]').click(); await p.click("#ov-ok"); if (!/잡음/.test(await msg())) throw "decode junk msg";
+  if (s.type === "decode") { await box.locator('[data-fr="3"]').click(); await box.locator('[data-fr="0"]').click(); await box.locator('[data-fr="1"]').click(); await p.click("#ov-ok"); if (!/잡음|시각이 맞지/.test(await msg())) throw "decode junk msg";
     for (let k = 0; k < s.slots.length; k++) await box.locator(`[data-ds="${k}"]`).click();
     for (const i of s.ans) await box.locator(`.tray2 [data-fr="${i}"]`).click(); }
   if (s.type === "wave") for (const [i, d] of s.dests.entries()) { await box.locator(`[data-wv="${i}"]`).click(); if (d.ans === "air") await box.locator(`[data-wv="${i}"]`).click(); }
