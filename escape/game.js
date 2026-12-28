@@ -1265,6 +1265,7 @@ function openStation(i) {
   }
   if (!usable(st)) return story([`🔒 <b>${st.name}</b><br>${st.needs.msg}`], null, "닫기");
   S.at = st.name; net.put();
+  if (st.spots && !st.steps.length) return; /* 주변 살펴보기 방식: 가까이 본 화면(칠판) 없이 장면에서 바로 푼다 */
   let hint = 0, check, interlock;
   const show = () => {
     cleanup.forEach(f => f()); cleanup = [];
@@ -1483,38 +1484,61 @@ const missions={
   belt:"하람이의 가방을 찾아 줘",museum:"전시물을 복구하고 쪽지를 읽어 봐",garage:"터널을 통과할 차를 골라 줘",drone:"드론으로 선물을 받아 줘",desk:"선물을 찍어 승강장을 찾아 줘",gate:"안내표를 단말기에 넣어 줘",
   power:"비상 전원 연결",store:"실험에 필요한 부품 수집",labx:"수소 발전 장치 조립",map:"섬 전체에 전력 분배",village:"마을과 통신 연결",printer:"터빈 부품 출력",tower:"풍력 터빈 재가동"
 };
-// ── 방 살펴보기(포인트 앤드 클릭): 장소의 spots = 방 그림 속 진짜 물건 자리. 누르면 가까이 보고, 장치(밀어 올리기·레버·스위치·번호 자물쇠·손전등·거울)를 움직여야 속이 나온다.
-//    spot: {x, y(그림 기준 %), n 이름, t 가까이 본 글, kind?, clue?(가까이 본 화면에 뜰 단서 카드), give?(가방에 들어올 물건), req?(필요한 물건)+reqMsg, dev?(이 장소의 퍼즐 장치 열기)}
-//    kind: slide(덮개를 위로 민다) · lever(손잡이를 아래로 당긴다) · sw(스위치 ans:"101") · num(번호 ans:"1974") · torch(문질러 비춘다) · mirror(눌러 뒤집는다). ask = 장치 앞에 적힌 글
+// ── 주변 살펴보기(포인트 앤드 클릭): 장소의 spots = 장면 그림 속 진짜 물건 자리(그림 기준 %). 칠판 대화창 없이 장면을 확대한 화면(.closeup)에서 물건을 직접 만진다.
+//    steps가 빈 장소는 spots만으로 푼다: final 표시가 붙은 장치를 열면 그 장소가 풀린다(roomSolved).
+//    spot: {x, y, n 이름, t 열렸을 때 나오는 것(쪽지), kind?, ask?(장치 앞에 적힌 글), clue?(단서 수첩에 적힐 글), give?(가방), req?+reqMsg(필요한 물건), after?(이 번호 물건을 본 뒤에야 보임), final?}
+//    kind: slide(뚜껑 밀어 올리기) · lever(손잡이 당기기) · torch(문질러 비추기) · mirror(손거울 대기) · sw(스위치 ans:"101") · num(번호 ans, pics?) · dir(방향 ans:"URDL") · pick(opts, ans 번호)
+//    sw·num·dir·pick은 [확인]을 눌러야 열린다. 틀리면 why를 보여 주고, final 장치는 30초를 잃는다(막 눌러 풀기 방지).
 let spotRO=null;
+function roomSolved(i){ const st=T.stations[i]; S.sol[st.id]=true; S.inv=S.inv.filter(id=>!(st.needs?.items||[]).includes(id)); give(st.gives); if(st.note)S.notes.push(st.note); save(); labels();
+  story([`✨ ${st.reward}`, ...(st.gives?[`🎒 가방에 들어왔다: <b>${st.gives.map(id=>T.items[id].n).join(", ")}</b>`]:[]), ...(st.note?[`📒 수첩에 적었다.<br>${st.note}`]:[])], ()=>st.final&&finish()); }
 function roomSpots(i,st,btn,art,cx,cy){
-  const stage=$("stage"), k=S.prog[st.id]||0, lab=btn.querySelector("strong"), els=[];
-  btn.onclick=()=>{}; btn.classList.add("explore");
-  const n=st.spots.filter(sp=>!sp.dev).length, mark=()=>{ const m=st.spots.filter((sp,j)=>!sp.dev&&seen(st,j)).length; lab.textContent=`🔍 주변을 살펴보자 — ${m}/${n}곳`; els.forEach(([b,sp,j])=>b.classList.toggle("seen",seen(st,j))); }; 
+  const stage=$("stage"), lab=btn.querySelector("strong"), els=[], ARW={U:"⬆",D:"⬇",L:"⬅",R:"➡"}; btn.onclick=()=>{}; btn.classList.add("explore");
+  const vis=sp=>sp.after==null||seen(st,sp.after);
+  const mark=()=>{ lab.textContent=`🔍 주변을 살펴보자 — ${st.spots.filter((sp,j)=>seen(st,j)).length}/${st.spots.length}`; els.forEach(([b,sp,j])=>{ if(j<0) return; b.hidden=!vis(sp); b.classList.toggle("seen",seen(st,j)); }); const n=st.spots.filter((sp,j)=>sp.clue&&seen(st,j)).length; nb.textContent=`📒 단서 ${n}`; };
   const layout=()=>{ const r=art.getBoundingClientRect(), s0=stage.getBoundingClientRect(), iw=art.naturalWidth||1280, ih=art.naturalHeight||720, sc=Math.max(r.width/iw,r.height/ih), ox=(r.width-iw*sc)*cx/100, oy=(r.height-ih*sc)*cy/100;
-    els.forEach(([b,sp])=>{ b.style.left=(r.left-s0.left+ox+sp.x/100*iw*sc)+"px"; b.style.top=(r.top-s0.top+oy+sp.y/100*ih*sc)+"px"; }); };
-  const zoom=sp=>{ const z=3, f=v=>Math.max(0,Math.min(100,(v/100-.5/z)/(1-1/z)*100)); return `<div class="zoom" style="background-image:url(./img/scene-${st.id}.webp);background-size:${z*100}% auto;background-position:${f(sp.x)}% ${f(sp.y)}%"></div>`; };
+    const cl=(v,a,z)=>Math.max(a+34,Math.min(z-34,v)), R=Math.min(r.right,s0.right,innerWidth)-s0.left, B=Math.min(r.bottom,s0.bottom,innerHeight)-s0.top, L=Math.max(r.left,s0.left)-s0.left, Tp=Math.max(r.top,s0.top)-s0.top; /* 세로 화면에서 그림 옆이 잘려도 점은 화면 안에 남긴다 */
+    els.forEach(([b,sp,j])=>{ const x=r.left-s0.left+ox+sp.x/100*iw*sc, y=r.top-s0.top+oy+sp.y/100*ih*sc; b.style.left=(j<0?x:cl(x,L,R))+"px"; b.style.top=(j<0?y:cl(y,Tp,B))+"px"; }); };
+  const close=()=>{ stage.querySelector(".closeup")?.remove(); mark(); };
+  const panel=(sp,title,body)=>{ close(); const z=2.8, f=v=>Math.max(0,Math.min(100,(v/100-.5/z)/(1-1/z)*100)), c=el("div","closeup"+(sp?"":" plain"));
+    if(sp) c.style.cssText=`background-image:url(./img/scene-${st.id}.webp);background-size:${z*100}% auto;background-position:${f(sp.x)}% ${f(sp.y)}%`;
+    { const r=art.getBoundingClientRect(), s0=stage.getBoundingClientRect(), L=Math.max(r.left,s0.left), Tp=Math.max(r.top,s0.top), R=Math.min(r.right,s0.right,innerWidth), B=Math.min(r.bottom,s0.bottom,innerHeight); c.style.left=(L-s0.left)+"px"; c.style.top=(Tp-s0.top)+"px"; c.style.width=(R-L)+"px"; c.style.height=(B-Tp)+"px"; } /* 화면에 보이는 장면 넓이만큼만 덮는다 */
+    c.innerHTML=`<button type="button" class="cx" aria-label="닫기">✕</button><h3>${title}</h3>${body}`; c.querySelector(".cx").onclick=close; stage.append(c); return c; };
   const open=(sp,j)=>{
-    if(sp.dev) return visit(i);
-    if(sp.req&&!S.inv.includes(sp.req)) return story([zoom(sp)+`<b>${sp.n}</b>`+(sp.kind==="mirror"?`<div class="gim mirror"><div>${sp.t}</div></div>`:"<br>")+sp.reqMsg],null,"닫기");
-    const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:s:${j}`]=1; if(sp.give&&first){ give([sp.give]); } save(); mark(); if(first) sfx(sp.give?"take":"ok"); return sp.t+(sp.give?`<br>🎒 <b>${T.items[sp.give].e} ${T.items[sp.give].n}</b>을(를) 챙겼다!`:"")+(sp.clue?`<br><small>📒 단서로 적어 두었다.</small>`:""); };
-    const K=seen(st,j)&&!["torch","mirror"].includes(sp.kind)?null:sp.kind, head=zoom(sp)+`<b>${sp.n}</b>`+(sp.ask&&K?`<br>${sp.ask}`:"");
-    const body={slide:`<div class="gim slide"><div class="under"></div><div class="cover"><span>⬆</span>${sp.cover||"덮개"} — 위로 밀어 올리기</div></div>`,
-      lever:`<div class="gim lever"><div class="rail"><div class="knob">●</div></div><i>${sp.cover||"손잡이"} — 아래로 당기기 ⬇</i><div class="under"></div></div>`,
-      sw:`<div class="gim sw">${[...(sp.ans||"")].map((_,q)=>`<button type="button" data-q="${q}" class="tg"><b></b></button>`).join("")}<div class="under"></div></div>`,
-      num:`<div class="gim num">${[...(sp.ans||"")].map((_,q)=>`<div class="nw"><button type="button" data-n="${q}:1">▲</button><b>0</b><button type="button" data-n="${q}:-1">▼</button></div>`).join("")}<div class="under"></div></div>`,
-      torch:`<div class="gim torch"><div>${K==="torch"?pay():""}</div></div><small>🔦 손가락으로 문질러 비춰 보자</small>`, mirror:`<div class="gim mirror"><div>${sp.t}</div></div><button type="button" class="opt usebtn">🪞 손거울 대 보기</button>`}[K]||`<br>${pay()}`;
-    story([head+body],null,"닫기"); const gm=$("st-text").querySelector(".gim"); if(!gm) return; const under=gm.querySelector(".under"), done=()=>{ gm.classList.add("open"); under.innerHTML=pay(); sfx("unlock"); };
-    if(K==="torch"){ const mv=e=>{ const r=gm.getBoundingClientRect(); gm.style.setProperty("--x",(e.clientX-r.left)+"px"); gm.style.setProperty("--y",(e.clientY-r.top)+"px"); gm.classList.add("on"); }; gm.onpointermove=gm.onpointerdown=mv; }
-    if(K==="mirror"){ const ub=$("st-text").querySelector(".usebtn"); ub.onclick=()=>{ gm.classList.add("flip"); gm.firstChild.innerHTML=pay(); ub.remove(); sfx("unlock"); }; }
-    if(K==="slide"||K==="lever"){ const h=gm.querySelector(K==="slide"?".cover":".knob"), dir=K==="slide"?-1:1, max=K==="slide"?90:70; let y0=null,dy=0,fin=false;
-      const end=()=>{ if(fin) return; if(dy>max*.6){ fin=true; h.style.transform=`translateY(${dir*(K==="slide"?140:max)}px)`; h.style.opacity=K==="slide"?0:1; done(); } else { dy=0; h.style.transform=""; } y0=null; };
+    const lack=sp.req&&!S.inv.includes(sp.req), done=seen(st,j), K=done&&!["torch","mirror"].includes(sp.kind)?null:sp.kind;
+    const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:s:${j}`]=1; if(sp.give&&first) give([sp.give]); save(); if(first) sfx(sp.give?"take":"unlock"); return `<div class="note">${sp.t}${sp.give?`<br>🎒 <b>${T.items[sp.give].e} ${T.items[sp.give].n}</b>을(를) 챙겼다!`:""}${sp.clue?`<small>📒 단서 수첩에 적었다.</small>`:""}</div>`; };
+    const lockUI=`<div class="row"></div><button type="button" class="opt go">확인</button><p class="msg"></p>`;
+    const dev=lack?(sp.kind==="mirror"?`<div class="obj glass"><div class="flipd">${sp.t}</div></div>`:"")+`<div class="note">${sp.reqMsg}</div>`
+      :{slide:`<div class="obj crate"><div class="in"></div><div class="lid"><span>⬆</span>${sp.cover||"뚜껑"}</div></div>`,
+        lever:`<div class="obj lev"><div class="rail"><div class="knob"></div></div><i>${sp.cover||"손잡이"}<br>⬇ 당기기</i></div>`,
+        torch:`<div class="obj dark"><div>${sp.t}</div></div><p class="tip">🔦 손전등으로 문질러 비춰 보자</p>`,
+        mirror:`<div class="obj glass"><div class="flipd">${sp.t}</div></div><button type="button" class="opt go">🪞 손거울 대 보기</button>`,
+        sw:`<div class="obj lock sw">${lockUI}</div>`, num:`<div class="obj lock num">${lockUI}</div>`, dir:`<div class="obj lock dir">${lockUI}</div>`,
+        pick:`<div class="obj lock pick"><div class="row"></div><p class="msg"></p></div>`}[K]||"";
+    const c=panel(sp,sp.n,(sp.ask&&K&&!lack?`<p class="ask">${sp.ask}</p>`:"")+dev+`<div class="out">${!lack&&!K?pay():""}</div>`); if(lack||!K){ mark(); return; }
+    const o=c.querySelector(".obj"), out=c.querySelector(".out"), finishIt=()=>{ o.classList.add("open"); const m=o.querySelector(".msg"); if(m) m.textContent=""; out.innerHTML=pay(); c.querySelector(".ask")?.remove(); mark(); if(sp.final) setTimeout(()=>{ close(); roomSolved(i); },1100); };
+    const wrong=()=>{ sfx("bad"); o.classList.remove("shake"); o.offsetWidth; o.classList.add("shake"); const pn=sp.final||sp.pen; if(pn){ S.pen=(S.pen||0)+PEN; save(); } o.querySelector(".msg").innerHTML=(sp.why||"열리지 않는다.")+(pn?" <b>(+30초)</b>":""); };
+    const got=()=>{ pay(); mark(); out.innerHTML=`<p class="tip">📒 찾았다! 단서 수첩에 적었다.</p>`; if(sp.final) setTimeout(()=>{ close(); roomSolved(i); },1500); };
+    if(K==="torch"){ let paid=done; const mv=e=>{ const r=o.getBoundingClientRect(); o.style.setProperty("--x",(e.clientX-r.left)+"px"); o.style.setProperty("--y",(e.clientY-r.top)+"px"); o.classList.add("on"); if(!paid){ paid=true; got(); } }; o.onpointermove=o.onpointerdown=mv; }
+    if(K==="mirror") c.querySelector(".go").onclick=e=>{ e.target.remove(); o.classList.add("flip"); if(!done) got(); };
+    if(K==="slide"||K==="lever"){ const h=o.querySelector(K==="slide"?".lid":".knob"), dir=K==="slide"?-1:1, max=K==="slide"?110:84; let y0=null,dy=0,fin=false;
+      const end=()=>{ if(fin) return; if(dy>max*.6){ fin=true; h.style.transform=`translateY(${dir*(K==="slide"?170:max)}px)`; if(K==="slide") h.style.opacity=0; finishIt(); } else { dy=0; h.style.transform=""; } y0=null; };
       h.onpointerdown=e=>{ y0=e.clientY; h.setPointerCapture(e.pointerId); }; h.onpointermove=e=>{ if(y0==null||fin) return; dy=Math.max(0,Math.min(max,(e.clientY-y0)*dir)); h.style.transform=`translateY(${dir*dy}px)`; }; h.onpointerup=end; h.onpointercancel=end; h.onclick=()=>{ if(!fin&&dy<4){ dy=max; end(); } }; }
-    if(K==="sw"){ const v=[...sp.ans].map(()=>0); gm.querySelectorAll(".tg").forEach(b=>b.onclick=()=>{ if(gm.classList.contains("open")) return; const q=+b.dataset.q; v[q]^=1; b.classList.toggle("up",!!v[q]); sfx("tap"); if(v.join("")===sp.ans) done(); }); }
-    if(K==="num"){ const v=[...sp.ans].map(()=>0); gm.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ if(gm.classList.contains("open")) return; const [q,d]=b.dataset.n.split(":").map(Number); v[q]=(v[q]+d+10)%10; b.parentNode.querySelector("b").textContent=v[q]; sfx("tap"); if(v.join("")===sp.ans) done(); }); }
+    if(K==="sw"||K==="num"||K==="dir"){ const row=o.querySelector(".row"), v=K==="dir"?[]:[...sp.ans].map(()=>0), val=()=>v.join("");
+      const draw=()=>{ if(K==="sw") row.innerHTML=v.map((d,q)=>`<button type="button" class="tg${d?" up":""}" data-q="${q}"><b></b><small>${(sp.labels||[])[q]||q+1}</small></button>`).join("");
+        if(K==="num") row.innerHTML=v.map((d,q)=>`<div class="nw">${sp.pics?`<span class="nwpic">${sp.pics[q]}</span>`:""}<button type="button" data-n="${q}:1">▲</button><b>${d}</b><button type="button" data-n="${q}:-1">▼</button></div>`).join("");
+        if(K==="dir") row.innerHTML=`<div class="seq">${[...sp.ans].map((_,q)=>`<b>${v[q]?ARW[v[q]]:"·"}</b>`).join("")}</div><div class="pad">${["U","L","R","D"].map(d=>`<button type="button" data-d="${d}" class="a${d}">${ARW[d]}</button>`).join("")}<button type="button" data-d="X" class="aX">지우기</button></div>`;
+        row.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ v[+b.dataset.q]^=1; sfx("tap"); draw(); });
+        row.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const [q,d]=b.dataset.n.split(":").map(Number); v[q]=(v[q]+d+10)%10; sfx("tap"); draw(); });
+        row.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ if(b.dataset.d==="X") v.length=0; else if(v.length<sp.ans.length) v.push(b.dataset.d); sfx("tap"); draw(); }); };
+      draw(); o.querySelector(".go").onclick=()=>{ if(o.classList.contains("open")) return; val()===sp.ans?finishIt():wrong(); if(K==="dir"&&val()!==sp.ans){ v.length=0; draw(); } }; }
+    if(K==="pick"){ const row=o.querySelector(".row"); sp.opts.forEach((t,q)=>{ const b=el("button","opt",t); b.type="button"; b.dataset.p=q; b.onclick=()=>{ if(o.classList.contains("open")) return; q===sp.ans?finishIt():wrong(); }; row.append(b); }); }
   };
-  st.spots.forEach((sp,j)=>{ if((sp.k||0)>k&&!sp.dev&&!sp.all) return; const b=el("button","spot"+(sp.dev?" dev":""),sp.dev?"🔧 "+(st.steps[k].title||sp.n):""); b.type="button"; b.ariaLabel=sp.n; b.onclick=e=>{ e.stopPropagation(); open(sp,j); }; stage.append(b); els.push([b,sp,j]); });
+  st.spots.forEach((sp,j)=>{ const b=el("button","spot"+(sp.final?" fin":"")); b.type="button"; b.ariaLabel=sp.n; b.onclick=e=>{ e.stopPropagation(); open(sp,j); }; stage.append(b); els.push([b,sp,j]); });
   (st.fx||[]).forEach(([x,y,kd])=>{ const d=el("i","fxl "+kd); stage.append(d); els.push([d,{x,y},-1]); }); /* 배경에서 움직이는 것: 깜빡이는 불·일렁이는 빛·안개 */
+  const bar=el("div","roombar"), nb=el("button","opt"), hb=el("button","opt","💡 힌트"); nb.type=hb.type="button"; bar.append(nb,hb); stage.append(bar);
+  nb.onclick=()=>{ const L=st.spots.filter((sp,j)=>sp.clue&&seen(st,j)); panel(null,"📒 단서 수첩",L.length?L.map(sp=>`<div class="note">${sp.clue}</div>`).join(""):`<div class="note">아직 찾은 단서가 없다. 반짝이는 곳을 눌러 보자.</div>`); };
+  hb.onclick=()=>{ const H=st.hints||[], n=Math.min(((S.hk||={})[st.id]||0),H.length-1); if(!H.length) return; if((S.hk[st.id]||0)<H.length){ S.hk[st.id]=n+1; S.hints=(S.hints||0)+1; S.pen=(S.pen||0)+PEN; save(); } panel(null,`💡 힌트 ${n+1}/${H.length} (+30초)`,`<div class="note">${H[n]}</div>`); };
   mark(); art.complete?layout():art.addEventListener("load",layout); requestAnimationFrame(layout); spotRO?.disconnect(); spotRO=new ResizeObserver(layout); spotRO.observe(stage);
 }
 function sceneUI(){
