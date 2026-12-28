@@ -95,6 +95,29 @@ async function fill(s) {
   if (s.type === "dish") for (const [i, d] of s.dishes.entries()) { const n = ((d.target - d.start + 360) % 360) / 15; for (let j = 0; j < n; j++) await box.locator(`[data-dsh="${i}+"]`).click(); }
   if (s.type === "build") for (let z = 0; z < 4; z++) for (let x = 0; x < 4; x++) for (let n = 0; n < s.model[z][x]; n++) await box.locator(`[data-c="${z},${x}"]`).click();
 }
+// 주변 살펴보기 방식 장소: 물건을 차례로 눌러 장치를 움직이고, 마지막(final) 장치로 푼다
+async function room(st, key) {
+  const cu = p.locator("#stage .closeup");
+  for (const [j, sp] of st.spots.entries()) {
+    const dot = p.locator("#stage .spot").nth(j); if (await dot.isHidden()) throw `${key}/${st.id}: 물건 ${j}(${sp.n})이 안 보임`;
+    await dot.click({force: true}); await cu.waitFor(); const o = cu.locator(".obj");
+    if (sp.kind === "slide") await o.locator(".lid").click(); if (sp.kind === "lever") await o.locator(".knob").click();
+    if (sp.kind === "torch") { const r = await o.boundingBox(); await p.mouse.move(r.x + 50, r.y + 30); await p.mouse.down(); await p.mouse.up(); }
+    if (sp.kind === "mirror") await cu.locator(".go").click();
+    if (["sw", "num", "dir"].includes(sp.kind) && sp.final) { await o.locator(".go").click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 틀렸을 때 안내 없음`; }
+    if (sp.kind === "sw") for (const [q, c] of [...sp.ans].entries()) if (c === "1") await o.locator(`[data-q="${q}"]`).click();
+    if (sp.kind === "num") for (const [q, c] of [...sp.ans].entries()) for (let m = 0; m < +c; m++) await o.locator(`[data-n="${q}:1"]`).click();
+    if (sp.kind === "dir") for (const c of sp.ans) await o.locator(`[data-d="${c}"]`).click();
+    if (["sw", "num", "dir"].includes(sp.kind)) await o.locator(".go").click();
+    if (sp.kind === "pick") { await o.locator(`[data-p="${(sp.ans + 1) % sp.opts.length}"]`).click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 오답 안내 없음`; await o.locator(`[data-p="${sp.ans}"]`).click(); }
+    await p.waitForTimeout(250); const txt = (await cu.textContent().catch(() => "")) || "", key8 = sp.t.replace(/<[^>]+>/g, "").slice(0, 6);
+    if (sp.kind !== "torch" && sp.kind !== "mirror" && !txt.includes(key8)) throw `${key}/${st.id}: ${sp.n} 안 열림 — ${txt.slice(0, 80)}`;
+    const over = await cu.evaluate(e => e.scrollHeight - e.clientHeight).catch(() => 0); if (over > 4) console.log(`VIEW ${key}/${st.id}/${sp.n}: 넘침 ${over}px`);
+    if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/${key}-${st.id}-${j}.jpg`, type: "jpeg", quality: 60});
+    if (sp.final) { await p.locator("#story").waitFor({timeout: 5000}); await story(); } else await cu.locator(".cx").click();
+  }
+  await p.locator("#stage .roombar .opt").first().click().catch(() => {}); await cu.locator(".cx").click().catch(() => {});
+}
 for (const [key, T] of Object.entries(THEMES)) {
   if (process.env.ONLY && !process.env.ONLY.split(",").includes(key)) continue;
   await p.click(`[data-theme="${key}"]`); await story(); await p.waitForTimeout(600); 
@@ -111,6 +134,7 @@ for (const [key, T] of Object.entries(THEMES)) {
     if (!flagsOk) { todo.push(st); continue; }
     if ((st.needs?.items || []).some(id => !have.has(id))) { todo.push(st); continue; }
     let deferred = false;
+    if (st.spots && !st.steps.length) { await room(st, key); (st.gives || []).forEach(id => have.add(id)); continue; }
     for (let k = at[st.id] || 0; k < st.steps.length; k++) {
       const s = st.steps[k];
       // 이 단계에 필요한 물건: 장치 칸(rig), 배관 장치(connect), 열쇠(turn)
