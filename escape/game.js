@@ -1331,7 +1331,7 @@ function cinematic(lines,i){
   const fx=T.look.fx, names={ghost:"목공 선배",hearts:"하람",power:"루미",[fx]:T.cast};
 
   const film=el("div","film"), actor=el("div","actor "+fx);
-  const caption=/[“”]/.test(text)&&(intro||ending)?names[fx]:intro||ending?"나":/^✨/.test(text)?"작업 완료":/^🎒/.test(text)?"가방":"수첩";
+  const caption=/📻/.test(text)?(T.cast||names[fx]):/^R-07:/.test(text)?"R-07":/[“”]/.test(text)&&(intro||ending)?names[fx]:intro||ending?"나":/^✨/.test(text)?(T.doneLabel||"작업 완료"):/^🎒/.test(text)?"가방":"수첩";
   const shot=ending?5:lastShot;
   const backdrops={ghost:["wall0","wall3","wall0","wall1","wall0"],hearts:["gate","desk","belt","museum"],power:["tower","power","labx","map"]};
   const ids=T.stations.map(s=>s.id), backdrop=intro?(backdrops[fx]||T.backdrops||ids)[i]||ids[0]:fx==="ghost"?"wall"+(shot-2):ending?T.stations.at(-1).id:lastPlace;
