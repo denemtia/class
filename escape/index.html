@@ -703,6 +703,10 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 .obj.float.belt .fl{top:auto;bottom:18px;border-radius:10px;animation:beltrun 3.2s linear infinite}.obj.float.belt{background:linear-gradient(#0000 62%,#333 62% 70%,#0000 70%),#0006}.obj.float .fl.got{animation-play-state:paused;transform:scale(1.4);background:#ffd76b}
 @keyframes drift{0%{left:4%;top:8%;transform:rotate(-20deg)}30%{left:72%;top:30%}60%{left:30%;top:60%;transform:rotate(25deg)}100%{left:80%;top:4%;transform:rotate(-10deg)}}@keyframes beltrun{from{left:-90px}to{left:100%}}
 /* 괴담 테마: 어둑한 화면, 깜빡이는 어둠, 등장인물 그림 없음 */
+#stage[data-dark="off"] .location img{filter:brightness(.16) saturate(.25) contrast(1.15)}#stage[data-dark="dim"] .location img{filter:brightness(.5) saturate(.6)}
+#stage[data-dark="off"] .closeup::before{background:radial-gradient(ellipse at center,#000c 0,#000f 70%)}#stage[data-dark="dim"] .closeup::before{background:radial-gradient(ellipse at center,#0009 0,#000e 75%)}
+#stage[data-dark="off"] .fxl.glow{opacity:.25}#stage[data-dark="off"] .spot::after{box-shadow:0 0 10px 4px #9fb4c8;background:#cfd8e6}
+.film.fx-dread img{filter:brightness(.5) saturate(.55)}.film.fx-dread.off img{filter:brightness(.14) saturate(.2)}
 .actor.dread{display:none}.obj.pick.inline .row{flex-direction:row;justify-content:center;align-items:flex-end;min-width:0}.obj.pick.inline .opt{background:#e9e4d6;padding:10px 14px}.fxl.dark{width:400%;height:400%;border-radius:0;background:radial-gradient(circle,#0000 9%,#000b 34%);animation:fxflick 9s infinite}@keyframes fxflick{0%,91%,95%,100%{opacity:1}92%,94%{opacity:.55}93%{opacity:1}}
 .closeup.fx-dread::before{background:radial-gradient(ellipse at center,#0008 0,#000e 75%)}.closeup.fx-dread .note{background:#e9e4d6;font-family:serif}.closeup.fx-dread .note i{color:#7a0c0c}
 #stage .spot.fin::after{background:#ffd76b;box-shadow:0 0 14px 7px #ffb300;width:16px;height:16px;margin:-8px}
@@ -1125,6 +1129,6 @@ body[data-scene=space] #ov .btn:not(.ghost){background:#7fdcff;color:#111}
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=room18"></script>
+<script type="module" src="game.js?v=room19"></script>
 </body>
 </html>

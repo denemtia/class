@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room18"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room19"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1343,7 +1343,7 @@ function cinematic(lines,i){
   if(!dialogue)return;
   const fx=T.look.fx, names={ghost:"목공 선배",hearts:"하람",power:"루미",[fx]:T.cast};
 
-  const film=el("div","film"), actor=el("div","actor "+fx); if(T.radio&&!(intro&&i<2)&&!/^윤 탐정:/.test(text)) actor.className="actor "+(/📻/.test(text)?"radio":"none"); /* 붙잡힌 탐정은 화면에 안 나온다. 무전은 무전기 그림으로 */
+  const film=el("div","film fx-"+fx+(fx==="dread"&&!S.sol[T.stations[0].id]?" off":"")), actor=el("div","actor "+fx); if(T.radio&&!(intro&&i<2)&&!/^윤 탐정:/.test(text)) actor.className="actor "+(/📻/.test(text)?"radio":"none"); /* 붙잡힌 탐정은 화면에 안 나온다. 무전은 무전기 그림으로 */
   const caption=/📻/.test(text)?(T.cast||names[fx]):/^R-07:/.test(text)?"R-07":T.radio&&(intro||ending)?(/^윤 탐정:/.test(text)?T.cast:"나"):/[“”]/.test(text)&&(intro||ending)?names[fx]:intro||ending?"나":/^✨/.test(text)?(T.doneLabel||"작업 완료"):/^🎒/.test(text)?"가방":"수첩";
   const shot=ending?5:lastShot;
   const backdrops={ghost:["wall0","wall3","wall0","wall1","wall0"],hearts:["gate","desk","belt","museum"],power:["tower","power","labx","map"]};
@@ -1578,6 +1578,7 @@ function sceneUI(){
   $("mission").innerHTML="<small>"+(T.label||{ghost:"수사 수첩",hearts:"하람의 메시지",power:"LUMI  /  "+solvedN()+" 단계 복구"}[fx])+"</small><b>"+(st.mission||missions[st.id])+"</b>";
   $("mission").onclick=()=>visit(i);
   $("stage").replaceChildren();
+  $("stage").dataset.dark=fx==="dread"?(S.sol[T.stations[0].id]?"dim":"off"):""; /* 괴담 테마: 불을 켜기 전에는 캄캄하고, 켠 뒤에도 어둑하다 */
   if(fx==="ghost")return;
   const btn=el("button","location");
   const art=panoramaImage(st.id);
