@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room11"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room12"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -121,7 +121,8 @@ const usable = st => !st.needs || ((st.needs.flags || []).every(f => S.sol[f]) &
 const VO_SPLIT = new Set(["horror-intro-2", "horror-outro-1", "love-intro-2", "love-outro-1", "game-intro-2", "game-outro-2"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
 let muted = localStorage.getItem("escape-mute") === "1", bgm = null, voice = [], voiceTimer = 0;
 const SFX = {}, BGM_VOL = .22;
-const sfx = n => { if (muted) return; const a = (SFX[n] ||= new Audio(`audio/sfx/${n}.mp3`)).cloneNode(); a.volume = .7; a.play().catch(() => {}); };
+// 효과음: 소리마다 3개만 만들어 돌려 쓴다(누를 때마다 새로 만들면 아이패드에서 쌓여 갈수록 느려진다)
+const sfx = n => { if (muted) return; const p = (SFX[n] ||= {i: 0, els: [0, 1, 2].map(() => new Audio(`audio/sfx/${n}.mp3`))}), a = p.els[p.i++ % 3]; a.volume = .7; try { a.currentTime = 0; } catch (e) {} a.play().catch(() => {}); };
 const duck = on => bgm && (bgm.volume = on ? .07 : BGM_VOL);
 function music(theme) {
   if (bgm?.dataset.theme === theme) { if (!muted && bgm.paused) bgm.play().catch(() => {}); return; }
@@ -1693,7 +1694,7 @@ function buildRoom(){
     const view=String((Math.round(yaw/HALF)%4+4)%4);
     if($("game").dataset.wall!==view)$("game").dataset.wall=view;
     walls.forEach(o=>o.material.color.setScalar(level*(!calm&&Math.sin(t*2)>.993 ? .81 : 1)));
-    renderer.render(scene,cam);
+    if(fx==="ghost")renderer.render(scene,cam); /* 그림 장면을 쓰는 테마는 3D 방이 안 보이므로 그리지 않는다(패드 부담) */
   }
   requestAnimationFrame(frame);
   R3={stop(){live=false;scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});renderer.dispose()}};
