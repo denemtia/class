@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room17"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room18"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -118,7 +118,7 @@ const goals = () => T.stations.filter(s => !s.source);
 const solvedN = () => goals().filter(s => S.sol[s.id]).length;
 const usable = st => !st.needs || ((st.needs.flags || []).every(f => S.sol[f]) && (st.needs.items || []).every(i => S.inv.includes(i)));
 // ── 소리: ElevenLabs로 만든 효과음·이야기 음성·배경음 (audio/). 🔊 버튼으로 끄고 켠다 ──
-const VO_SPLIT = new Set(["horror-intro-2", "horror-outro-1", "love-intro-2", "love-outro-1", "game-intro-2", "game-outro-2"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
+const VO_SPLIT = new Set(["love-intro-2", "love-outro-1", "game-intro-2", "game-outro-2"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
 let muted = localStorage.getItem("escape-mute") === "1", bgm = null, voice = [], voiceTimer = 0;
 const SFX = {}, BGM_VOL = .22;
 // 효과음: 소리마다 3개만 만들어 돌려 쓴다(누를 때마다 새로 만들면 아이패드에서 쌓여 갈수록 느려진다)
@@ -1506,13 +1506,13 @@ function roomSpots(i,st,btn,art,cx,cy){
   const panel=(sp,title,body)=>{ close(); const z=2.8, f=v=>Math.max(0,Math.min(100,(v/100-.5/z)/(1-1/z)*100)), c=el("div","closeup fx-"+T.look.fx+(sp?"":" plain"));
     if(sp) c.style.cssText=`background-image:url(./img/scene-${st.id}.webp);background-size:${z*100}% auto;background-position:${f(sp.x)}% ${f(sp.y)}%`;
     { const r=art.getBoundingClientRect(), s0=stage.getBoundingClientRect(), L=Math.max(r.left,s0.left), Tp=Math.max(r.top,s0.top), R=Math.min(r.right,s0.right,innerWidth), B=Math.min(r.bottom,s0.bottom,innerHeight); c.style.left=(L-s0.left)+"px"; c.style.top=(Tp-s0.top)+"px"; c.style.width=(R-L)+"px"; c.style.height=(B-Tp)+"px"; } /* 화면에 보이는 장면 넓이만큼만 덮는다 */
-    c.innerHTML=`<button type="button" class="cx" aria-label="닫기">✕</button><h3>${title}</h3>${body}`; c.querySelector(".cx").onclick=close; stage.append(c);
+    c.innerHTML=`<button type="button" class="cx" aria-label="닫기">✕</button><h3>${title}</h3>${body}`.replaceAll("{me}",S.name||"나"); /* {me} = 들어올 때 적은 내 이름 */ c.querySelector(".cx").onclick=close; stage.append(c);
     if(sp){ /* 장치를 만지는 중에도 찾은 단서를 펼쳐 볼 수 있다 */ const cb=el("button","cn","📒 단서"), box=el("div","cluebox"); cb.type="button"; box.hidden=true; c.append(cb,box);
       cb.onclick=()=>{ const L=st.spots.filter((s2,j)=>s2.clue&&seen(st,j)); box.innerHTML=L.length?L.map(s2=>`<div class="note">${s2.clue}</div>`).join(""):`<div class="note">아직 찾은 단서가 없다. 닫고 주변의 반짝이는 곳을 눌러 보자.</div>`; box.hidden=!box.hidden; c.classList.toggle("clues",!box.hidden); cb.textContent=box.hidden?"📒 단서":"📒 단서 접기"; }; }
     return c; };
   const open=(sp,j)=>{
     const lack=sp.req&&!S.inv.includes(sp.req), done=seen(st,j), K=done&&!["torch","mirror"].includes(sp.kind)?null:sp.kind;
-    const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:r2:${j}`]=1; if(sp.give&&first) give([sp.give]); save(); if(first) sfx(sp.give?"take":"unlock"); return `<div class="note">${sp.t}${sp.give?`<br>🎒 <b>${T.items[sp.give].e} ${T.items[sp.give].n}</b>을(를) 챙겼다!`:""}${sp.clue?`<small>📒 단서 수첩에 적었다.</small>`:""}</div>`; };
+    const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:r2:${j}`]=1; if(sp.give&&first) give([].concat(sp.give)); save(); if(first) sfx(sp.give?"take":"unlock"); return `<div class="note">${sp.t}${sp.give?`<br>🎒 <b>${[].concat(sp.give).map(id=>T.items[id].e+" "+T.items[id].n).join(" · ")}</b>을(를) 챙겼다!`:""}${sp.clue?`<small>📒 단서 수첩에 적었다.</small>`:""}</div>`.replaceAll("{me}",S.name||"나"); };
     const lockUI=`<div class="row"></div><button type="button" class="opt go">확인</button><p class="msg"></p>`;
     const dev=lack?(sp.kind==="mirror"?`<div class="obj glass"><div class="flipd">${sp.t}</div></div>`:"")+`<div class="note">${sp.reqMsg}</div>`
       :{slide:`<div class="obj crate"><div class="in"></div><div class="lid"><span>⬆</span>${sp.cover||"뚜껑"}</div></div>`,
@@ -1520,7 +1520,7 @@ function roomSpots(i,st,btn,art,cx,cy){
         torch:`<div class="obj dark"><div>${sp.t}</div></div><p class="tip">${sp.tip||"🔦 손전등으로 문질러 비춰 보자"}</p>`,
         mirror:`<div class="obj glass"><div class="flipd">${sp.t}</div></div><button type="button" class="opt go">${sp.use||"🪞 손거울 대 보기"}</button>`,
         sw:`<div class="obj lock sw">${lockUI}</div>`, num:`<div class="obj lock num">${lockUI}</div>`, dir:`<div class="obj lock dir">${lockUI}</div>`, order:`<div class="obj lock order">${lockUI}</div>`,
-        pick:`<div class="obj lock pick"><div class="row"></div><p class="msg"></p></div>`,
+        pick:`<div class="obj lock pick${sp.inline?" inline":""}"><div class="row"></div><p class="msg"></p></div>`,
         scope:`<div class="obj sky"><i class="dot" style="left:${(sp.at||[50,50])[0]}%;top:${(sp.at||[50,50])[1]}%"></i><div class="plate" style="left:${(sp.at||[50,50])[0]}%;top:${(sp.at||[50,50])[1]}%">${sp.t}</div><div class="lens"></div></div><p class="tip">${sp.tip||"🔭 렌즈를 움직여 희미한 점을 찾아 확대하자"}</p>`,
         fill:`<div class="obj lock fill"><div class="gauge"><i class="zone" style="left:${(sp.zone||[62,78])[0]}%;width:${(sp.zone||[62,78])[1]-(sp.zone||[62,78])[0]}%"></i><b class="bar"></b></div><button type="button" class="opt hold">${sp.hold||"꾹 누르고 있기"}</button><p class="msg"></p></div>`,
         tune:`<div class="obj lock tune"><div class="wave">${sp.sig||"〰️"}</div><input type="range" min="0" max="100" value="${sp.start??8}" class="sl"><button type="button" class="opt go">${sp.go||"📡 여기로 고정"}</button><p class="msg"></p></div>`,
@@ -1564,7 +1564,7 @@ function roomSpots(i,st,btn,art,cx,cy){
       const draw=()=>{ o.querySelector(".hp").innerHTML=`${sp.boss||"👿"} `+sp.rounds.map((_,q)=>`<i class="${q<sp.rounds.length-r?"":"off"}"></i>`).join(""); if(r>=sp.rounds.length){ o.querySelector(".bq").textContent=""; row.innerHTML=""; return finishIt(); } const R=sp.rounds[r]; o.querySelector(".bq").innerHTML=R.q; row.innerHTML="";
         R.opts.forEach((t,q)=>{ const b=el("button","opt",t); b.type="button"; b.dataset.b=q; b.onclick=()=>{ if(q===R.ans){ r++; sfx("ok"); o.querySelector(".msg").innerHTML=R.hit||"명중!"; o.classList.remove("shake"); o.offsetWidth; o.classList.add("shake"); draw(); } else { const w=sp.why; sp.why=R.miss||w; wrong(); sp.why=w; } }; row.append(b); }); };
       draw(); }
-    if(K==="pick"){ const row=o.querySelector(".row"); sp.opts.forEach((t,q)=>{ const b=el("button","opt",t); b.type="button"; b.dataset.p=q; b.onclick=()=>{ if(o.classList.contains("open")) return; q===sp.ans?finishIt():wrong(); }; row.append(b); }); }
+    if(K==="pick"){ const row=o.querySelector(".row"); sp.opts.forEach((t,q)=>{ const b=el("button","opt",t.replaceAll("{me}",S.name||"나")); b.type="button"; b.dataset.p=q; b.onclick=()=>{ if(o.classList.contains("open")) return; q===sp.ans?finishIt():wrong(); }; row.append(b); }); }
   };
   st.spots.forEach((sp,j)=>{ const b=el("button","spot"+(sp.final?" fin":"")); b.type="button"; b.ariaLabel=sp.n; b.onclick=e=>{ e.stopPropagation(); open(sp,j); }; stage.append(b); els.push([b,sp,j]); });
   (st.fx||[]).forEach(([x,y,kd])=>{ const d=el("i","fxl "+kd); stage.append(d); els.push([d,{x,y},-1]); }); /* 배경에서 움직이는 것: 깜빡이는 불·일렁이는 빛·안개 */
