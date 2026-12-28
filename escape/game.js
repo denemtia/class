@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js";
+import {THEMES} from "./themes.js?v=room9"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1255,7 +1255,7 @@ function controls(st,k,s) {
 
 // 방에서 찾는 단서: 단계의 see[j]는 방 그림 속 ✨를 눌러 찾아야 가까이 본 화면에 나온다. 찾은 것은 S.clues["장소:단계:번호"]
 const found = (st, k, j) => !!(S.clues || {})[`${st.id}:${k}:${j}`];
-const seen = (st, j) => !!(S.clues || {})[`${st.id}:s:${j}`];
+const seen = (st, j) => !!(S.clues || {})[`${st.id}:r2:${j}`];
 const cards = (st, k, s) => st.spots ? st.spots.map((sp, j) => ({sp, j})).filter(o => o.sp.clue && (o.sp.k || 0) === k).map(o => ({h: o.sp.clue, ok: seen(st, o.j)})) : (s.see || []).map((c, j) => ({h: c.t || c, ok: found(st, k, j)}));
 function openStation(i) {
   const st = T.stations[i];
@@ -1506,7 +1506,7 @@ function roomSpots(i,st,btn,art,cx,cy){
     c.innerHTML=`<button type="button" class="cx" aria-label="닫기">✕</button><h3>${title}</h3>${body}`; c.querySelector(".cx").onclick=close; stage.append(c); return c; };
   const open=(sp,j)=>{
     const lack=sp.req&&!S.inv.includes(sp.req), done=seen(st,j), K=done&&!["torch","mirror"].includes(sp.kind)?null:sp.kind;
-    const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:s:${j}`]=1; if(sp.give&&first) give([sp.give]); save(); if(first) sfx(sp.give?"take":"unlock"); return `<div class="note">${sp.t}${sp.give?`<br>🎒 <b>${T.items[sp.give].e} ${T.items[sp.give].n}</b>을(를) 챙겼다!`:""}${sp.clue?`<small>📒 단서 수첩에 적었다.</small>`:""}</div>`; };
+    const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:r2:${j}`]=1; if(sp.give&&first) give([sp.give]); save(); if(first) sfx(sp.give?"take":"unlock"); return `<div class="note">${sp.t}${sp.give?`<br>🎒 <b>${T.items[sp.give].e} ${T.items[sp.give].n}</b>을(를) 챙겼다!`:""}${sp.clue?`<small>📒 단서 수첩에 적었다.</small>`:""}</div>`; };
     const lockUI=`<div class="row"></div><button type="button" class="opt go">확인</button><p class="msg"></p>`;
     const dev=lack?(sp.kind==="mirror"?`<div class="obj glass"><div class="flipd">${sp.t}</div></div>`:"")+`<div class="note">${sp.reqMsg}</div>`
       :{slide:`<div class="obj crate"><div class="in"></div><div class="lid"><span>⬆</span>${sp.cover||"뚜껑"}</div></div>`,
