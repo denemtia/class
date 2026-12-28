@@ -118,7 +118,7 @@ const goals = () => T.stations.filter(s => !s.source);
 const solvedN = () => goals().filter(s => S.sol[s.id]).length;
 const usable = st => !st.needs || ((st.needs.flags || []).every(f => S.sol[f]) && (st.needs.items || []).every(i => S.inv.includes(i)));
 // ── 소리: ElevenLabs로 만든 효과음·이야기 음성·배경음 (audio/). 🔊 버튼으로 끄고 켠다 ──
-const VO_SPLIT = new Set(["horror-intro-2", "horror-outro-1", "love-intro-2", "love-outro-1", "case-intro-2", "case-outro-1", "case-late-1", "game-intro-2", "game-outro-2"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
+const VO_SPLIT = new Set(["horror-intro-2", "horror-outro-1", "love-intro-2", "love-outro-1", "game-intro-2", "game-outro-2"]), VO_FX = {"horror-intro-1": "unlock", "horror-outro-2": "unlock"};
 let muted = localStorage.getItem("escape-mute") === "1", bgm = null, voice = [], voiceTimer = 0;
 const SFX = {}, BGM_VOL = .22;
 const sfx = n => { if (muted) return; const a = (SFX[n] ||= new Audio(`audio/sfx/${n}.mp3`)).cloneNode(); a.volume = .7; a.play().catch(() => {}); };
@@ -1257,7 +1257,9 @@ function openStation(i) {
     cleanup.forEach(f => f()); cleanup = [];
     const k = S.prog[st.id] || 0, s = st.steps[k];
     $("ov-title").textContent = `${st.name} — ${s.title}`;
-    $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.tip ? s.info.replace(/<br><b>하는 법<\/b>:[^]*$/, "") : s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
+    $("ov").classList.toggle("lean", !!s.do);
+    if (s.do) $("ov-clue").innerHTML = (s.line ? `<p class="sline">${s.line}</p>` : "") + `<div class="todo"><span>🎯</span><b>${s.do}</b></div>` + (s.see ? `<div class="sees">${s.see.map(c => `<div class="seecard">${c}</div>`).join("")}</div>` : "") + (s.idea ? `<div class="idea">📘 ${s.idea}</div>` : "");
+    else $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.tip ? s.info.replace(/<br><b>하는 법<\/b>:[^]*$/, "") : s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
     $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
     check = W[s.type](s, $("ov-box"), () => { S.pen = (S.pen || 0) + PEN; save(); });
@@ -1276,9 +1278,10 @@ function openStation(i) {
     story([`✨ ${st.reward}`, ...(st.gives ? [`🎒 가방에 들어왔다: <b>${st.gives.map(id => T.items[id].n).join(", ")}</b>`] : []), ...(st.note ? [`📒 수첩에 적었다.<br>${st.note}`] : [])], () => st.final && finish());
   };
   $("ov-hint").onclick = () => {
-    if (hint >= st.hints.length) return say(`힌트를 모두 봤어요. 마지막 힌트: ${st.hints.at(-1)}`, true);
+    const HS = (st.steps[S.prog[st.id] || 0] || {}).hints || st.hints; /* 단계마다 힌트를 따로 줄 수 있다 */
+    if (hint >= HS.length) return say(`힌트를 모두 봤어요. 마지막 힌트: ${HS.at(-1)}`, true);
     S.hints = (S.hints || 0) + 1; S.pen = (S.pen || 0) + PEN; save();
-    say(`💡 힌트 ${hint + 1}/${st.hints.length} (+30초): ${st.hints[hint++]}`, true);
+    say(`💡 힌트 ${hint + 1}/${HS.length} (+30초): ${HS[hint++]}`, true);
   };
   $("ov-close").onclick = () => { closeOv(); labels(); };
 }
