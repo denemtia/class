@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room10"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room11"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1346,7 +1346,7 @@ function cinematic(lines,i){
   const caption=/📻/.test(text)?(T.cast||names[fx]):/^R-07:/.test(text)?"R-07":T.radio&&(intro||ending)?(/^윤 탐정:/.test(text)?T.cast:"나"):/[“”]/.test(text)&&(intro||ending)?names[fx]:intro||ending?"나":/^✨/.test(text)?(T.doneLabel||"작업 완료"):/^🎒/.test(text)?"가방":"수첩";
   const shot=ending?5:lastShot;
   const backdrops={ghost:["wall0","wall3","wall0","wall1","wall0"],hearts:["gate","desk","belt","museum"],power:["tower","power","labx","map"]};
-  const ids=T.stations.map(s=>s.id), backdrop=intro?(backdrops[fx]||T.backdrops||ids)[i]||ids[0]:fx==="ghost"?"wall"+(shot-2):ending?(T.endScene||T.stations.at(-1).id):lastPlace;
+  const ids=T.stations.map(s=>s.id), backdrop=intro?(backdrops[fx]||T.backdrops||ids)[i]||ids[0]:fx==="ghost"?"wall"+(shot-2):ending?(T.endScene||T.stations.at(-1).id):lastPlace||T.stations[objective()].id;
   film.append(panoramaImage(backdrop),actor,el("b","",T.title+"　"+(i+1)+" / "+lines.length));
   $("st-text").before(film);
   $("st-text").dataset.speaker=caption;
@@ -1490,7 +1490,7 @@ const missions={
 //    kind: slide(뚜껑 밀어 올리기) · lever(손잡이 당기기) · torch(문질러 비추기) · mirror(손거울 대기) · sw(스위치 ans:"101") · num(번호 ans, pics?) · dir(방향 ans:"URDL") · pick(opts, ans 번호)
 //    sw·num·dir·pick은 [확인]을 눌러야 열린다. 틀리면 why를 보여 주고, final 장치는 30초를 잃는다(막 눌러 풀기 방지).
 let spotRO=null;
-function roomSolved(i){ const st=T.stations[i]; S.sol[st.id]=true; S.inv=S.inv.filter(id=>!(st.needs?.items||[]).includes(id)); give(st.gives); if(st.note)S.notes.push(st.note); save(); labels();
+function roomSolved(i){ const st=T.stations[i]; S.sol[st.id]=true; S.inv=S.inv.filter(id=>!(st.needs?.items||[]).includes(id)); give(st.gives); if(st.note)S.notes.push(st.note); save(); labels(); lastPlace=st.id; /* 보상 장면의 배경 = 방금 푼 장소 */
   story([`✨ ${st.reward}`, ...(st.gives?[`🎒 가방에 들어왔다: <b>${st.gives.map(id=>T.items[id].n).join(", ")}</b>`]:[]), ...(st.note?[`📒 수첩에 적었다.<br>${st.note}`]:[])], ()=>st.final&&finish()); }
 function roomSpots(i,st,btn,art,cx,cy){
   const stage=$("stage"), lab=btn.querySelector("strong"), els=[], ARW={U:"⬆",D:"⬇",L:"⬅",R:"➡"}; btn.onclick=()=>{}; btn.classList.add("explore");

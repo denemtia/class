@@ -2,6 +2,11 @@
 
 새 기록은 맨 위에 추가한다. 형식: 날짜 · 누가 · 브랜치/PR · 한 일 · 확인한 것/못 한 것 · 상대에게 요청.
 
+## 2026-12-29 괴도 R: 장소를 푼 뒤 장면 그림이 깨지던 문제 (PR case-backdrop)
+- 원인: 주변 살펴보기 방식은 가까이 본 화면을 안 거쳐서 `lastPlace`가 비어 `scene-.webp`를 불렀다. `roomSolved`에서 방금 푼 장소로 넣는다.
+- 그 앞 PR(case-scene)에서 `themes.js`가 빠진 채 올라가 ‘undefined’가 떴었다 → case-scene3에서 올림.
+- `tests/run.mjs`: 이야기 장면마다 깨진 그림이 있으면 실패. **실제 사이트 시험은 `node run.mjs https://denemtia.github.io/class/escape/`** (BASE 환경 변수는 안 먹는다).
+
 ## 2026-12-29 ‘undefined’가 뜨고 진행이 안 되던 문제 (PR themes-cache)
 - 원인: `game.js`만 `?v=`로 새로 받고 `themes.js`는 브라우저 캐시의 옛 것을 써서, 새 엔진 + 옛 내용이 섞였다(옛 물건에는 `t`가 없어 undefined, 마지막 장치도 없음).
 - 고침: `game.js`·`teacher.html`이 `./themes.js?v=…`로 불러온다. **내용을 바꾸면 index.html의 `game.js?v=`와 game.js 첫머리의 `themes.js?v=`를 같이 올릴 것.**
