@@ -1260,7 +1260,7 @@ function openStation(i) {
     const k = S.prog[st.id] || 0, s = st.steps[k];
     $("ov-title").textContent = `${st.name} — ${s.title}`;
     $("ov").classList.toggle("lean", !!s.do);
-    if (s.do) $("ov-clue").innerHTML = (s.line ? `<p class="sline">${s.line}</p>` : "") + `<div class="todo"><span>🎯</span><b>${s.do}</b></div>` + (s.see ? `<div class="sees">${s.see.map((c, j) => found(st, k, j) ? `<div class="seecard">${c}</div>` : `<div class="seecard lock">❓ <b>아직 못 찾은 단서</b> — 닫고 방 안의 ✨를 눌러 찾아보세요</div>`).join("")}</div>` : "") + (s.idea ? `<div class="idea">📘 ${s.idea}</div>` : "");
+    if (s.do) $("ov-clue").innerHTML = (s.line ? `<p class="sline">${s.line}</p>` : "") + `<div class="todo"><span>🎯</span><b>${s.do}</b></div>` + (s.see ? `<div class="sees">${s.see.map((c, j) => found(st, k, j) ? `<div class="seecard">${c.t || c}</div>` : `<div class="seecard lock">❓ <b>아직 못 찾은 단서</b> — 닫고 방 안의 ✨를 눌러 찾아보세요</div>`).join("")}</div>` : "") + (s.idea ? `<div class="idea">📘 ${s.idea}</div>` : "");
     else $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.tip ? s.info.replace(/<br><b>하는 법<\/b>:[^]*$/, "") : s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
     $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
@@ -1491,8 +1491,18 @@ function sceneUI(){
     const k=S.prog[st.id]||0, s=st.steps[k], n=(s&&s.do&&s.see||[]).length, SPOTS=[[17,30],[82,26],[24,70],[78,68],[50,20],[60,44]];
     if(n&&!S.sol[st.id]){ const left=()=>s.see.filter((_,j)=>!found(st,k,j)).length, lab=btn.querySelector("strong"), base=lab.textContent;
       const mark=()=>{ const m=left(); lab.textContent=m?`🔍 단서 ${n-m}/${n} — ✨를 눌러 찾아보세요`:"🔧 "+base; btn.classList.toggle("ready",!m); }; mark();
-      s.see.forEach((card,j)=>{ if(found(st,k,j))return; const [x,y]=SPOTS[(i*2+k+j*3)%SPOTS.length], sp=el("button","spark","✨"); sp.type="button"; sp.style.left=x+"%"; sp.style.top=y+"%"; sp.ariaLabel="무언가 있다";
-        sp.onclick=e=>{ e.stopPropagation(); (S.clues||={})[`${st.id}:${k}:${j}`]=1; save(); sfx("take"); sp.remove(); mark(); story([`🔎 <b>단서 발견!</b><br>${card}`], ()=>{ if(!left()) say("",true); }, left()?"계속 찾기":"장치를 조사하자"); };
+      s.see.forEach((card,j)=>{ if(found(st,k,j))return; const [x,y]=SPOTS[(i*2+k+j*3)%SPOTS.length], G=card.g, sp=el("button","spark"+(card.lock?" locked":""),card.lock?"🔒":"✨"); sp.type="button"; sp.style.left=x+"%"; sp.style.top=y+"%"; sp.ariaLabel=card.lock?"잠긴 서랍":"무언가 있다";
+        const got=()=>{ (S.clues||={})[`${st.id}:${k}:${j}`]=1; save(); sfx("take"); sp.remove(); mark(); };
+        const reveal=()=>{ got(); const t=card.t||card;
+          // 기믹: torch = 어두워서 손전등(손가락)을 비춘 곳만 보인다 · mirror = 거울 글씨라 거울에 비춰야 읽힌다
+          const body=G==="torch"?`🔦 <b>어두워서 안 보인다.</b> 손가락으로 문질러 손전등을 비춰 보자.<div class="gim torch"><div>${t}</div></div>`:G==="mirror"?`🪞 <b>글씨가 거꾸로다!</b> 눌러서 거울에 비춰 보자.<div class="gim mirror"><div>${t}</div></div>`:`🔎 <b>단서 발견!</b><br>${t}`;
+          story([body], null, left()?"계속 찾기":"장치를 조사하자");
+          const gm=$("st-text").querySelector(".gim"); if(gm){ if(G==="torch"){ const mv=e=>{ const r=gm.getBoundingClientRect(); gm.style.setProperty("--x",(e.clientX-r.left)+"px"); gm.style.setProperty("--y",(e.clientY-r.top)+"px"); gm.classList.add("on"); }; gm.onpointermove=gm.onpointerdown=mv; } else gm.onclick=()=>gm.classList.toggle("flip"); } };
+        sp.onclick=e=>{ e.stopPropagation(); if(!card.lock) return reveal();
+          // 기믹: 번호 자물쇠 서랍 — 다른 단서에서 번호를 알아내야 열린다
+          story([`🔒 <b>잠긴 서랍</b> — ${card.ask}<div class="gim lockin"><input inputmode="numeric" maxlength="${card.lock.length}" placeholder="${"0".repeat(card.lock.length)}" aria-label="자물쇠 번호"><button type="button">열기</button><i></i></div>`], null, "닫기");
+          const box=$("st-text").querySelector(".lockin"), inp=box.querySelector("input"), msg=box.querySelector("i"); const tryIt=()=>{ if(inp.value.trim()===card.lock){ $("story").hidden=true; sfx("unlock"); reveal(); } else { sfx("bad"); msg.textContent="철컥… 안 열린다. 방 안의 다른 단서를 다시 보자."; inp.value=""; } };
+          box.querySelector("button").onclick=tryIt; inp.onkeydown=ev=>{ if(ev.key==="Enter") tryIt(); }; };
         $("stage").append(sp); }); } }
   if(fx==="power"){
     art.style.filter="brightness(" + (.62+solvedN()*.075) + ")";

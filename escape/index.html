@@ -633,6 +633,11 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 #stage{position:relative}#stage .spark{position:absolute;transform:translate(-50%,-50%);width:64px;height:64px;border:0;border-radius:50%;background:radial-gradient(#fff8 0,#ffe08a55 40%,#0000 70%);font-size:30px;cursor:pointer;animation:spark 1.6s ease-in-out infinite;z-index:3}
 @keyframes spark{50%{transform:translate(-50%,-50%) scale(1.25);filter:brightness(1.5)}}
 .location.ready strong{animation:spark2 1s ease-in-out infinite}@keyframes spark2{50%{box-shadow:0 0 0 8px #ffe08a88,0 4px 18px #0007}}
+#stage .spark.locked{background:radial-gradient(#0009 0,#0006 55%,#0000 72%);animation:none;font-size:28px}
+.gim{margin-top:10px;border-radius:10px;padding:14px;font-family:inherit;font-size:.9em;line-height:1.5;touch-action:none;user-select:none}
+.gim.torch{background:#05070c;color:#ffeeb0;position:relative;min-height:90px;cursor:crosshair}.gim.torch>div{-webkit-mask-image:radial-gradient(circle 0 at 50% 50%,#000,#0000);mask-image:radial-gradient(circle 0 at 50% 50%,#000,#0000)}.gim.torch.on>div{-webkit-mask-image:radial-gradient(circle 80px at var(--x) var(--y),#000 55%,#0000);mask-image:radial-gradient(circle 80px at var(--x) var(--y),#000 55%,#0000)}
+.gim.mirror{background:#dfeaf2;color:#12233a;cursor:pointer}.gim.mirror>div{transform:scaleX(-1);transition:transform .5s}.gim.mirror.flip>div{transform:none}
+.gim.lockin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#0004}.gim.lockin input{width:6.5em;font-size:1.3em;letter-spacing:.3em;text-align:center;padding:6px;border-radius:8px;border:2px solid #ffd76b;background:#111;color:#ffd76b}.gim.lockin button{padding:8px 16px;border-radius:8px;border:0;background:#ffd76b;font-weight:800;font-size:1em}.gim.lockin i{flex-basis:100%;font-style:normal;font-size:.8em;color:#ffb4a8;min-height:1.2em}
 #ov-clue .idea{margin-top:8px;font-size:14px;line-height:1.4;background:#e8f3ff;color:#123a5c;border-radius:10px;padding:6px 12px}
 #ov .facts[open] summary:after{content:"▾ 단서 접기";font-size:18px}
 #ov[data-device=sw] .rslot.full .chip{height:29px}
@@ -1045,6 +1050,6 @@ body[data-scene=space] #ov .btn:not(.ghost){background:#7fdcff;color:#111}
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=lean3"></script>
+<script type="module" src="game.js?v=lean4"></script>
 </body>
 </html>
