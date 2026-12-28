@@ -106,11 +106,12 @@ async function room(st, key) {
     if (sp.kind === "slide") await o.locator(".lid").click(); if (sp.kind === "lever") await o.locator(".knob").click();
     if (sp.kind === "torch") { const r = await o.boundingBox(); await p.mouse.move(r.x + 50, r.y + 30); await p.mouse.down(); await p.mouse.up(); }
     if (sp.kind === "mirror") await cu.locator(".go").click();
-    if (["sw", "num", "dir"].includes(sp.kind) && sp.final) { await o.locator(".go").click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 틀렸을 때 안내 없음`; }
+    if (["sw", "num", "dir", "order"].includes(sp.kind) && sp.final) { await o.locator(".go").click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 틀렸을 때 안내 없음`; }
     if (sp.kind === "sw") for (const [q, c] of [...sp.ans].entries()) if (c === "1") await o.locator(`[data-q="${q}"]`).click();
     if (sp.kind === "num") for (const [q, c] of [...sp.ans].entries()) for (let m = 0; m < +c; m++) await o.locator(`[data-n="${q}:1"]`).click();
     if (sp.kind === "dir") for (const c of sp.ans) await o.locator(`[data-d="${c}"]`).click();
-    if (["sw", "num", "dir"].includes(sp.kind)) await o.locator(".go").click();
+    if (sp.kind === "order") for (const c of sp.ans) await o.locator(`[data-o="${c}"]`).click();
+    if (["sw", "num", "dir", "order"].includes(sp.kind)) await o.locator(".go").click();
     if (sp.kind === "pick") { await o.locator(`[data-p="${(sp.ans + 1) % sp.opts.length}"]`).click(); if (!(await o.locator(".msg").textContent())) throw `${key}/${st.id}: 오답 안내 없음`; await o.locator(`[data-p="${sp.ans}"]`).click(); }
     await p.waitForTimeout(250); const txt = (await cu.textContent().catch(() => "")) || "", key8 = sp.t.replace(/<[^>]+>/g, "").slice(0, 6);
     if (sp.kind !== "torch" && sp.kind !== "mirror" && !txt.includes(key8)) throw `${key}/${st.id}: ${sp.n} 안 열림 — ${txt.slice(0, 80)}`;

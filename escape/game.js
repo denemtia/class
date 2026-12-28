@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room12"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room13"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1488,6 +1488,7 @@ const missions={
 // ── 주변 살펴보기(포인트 앤드 클릭): 장소의 spots = 장면 그림 속 진짜 물건 자리(그림 기준 %). 칠판 대화창 없이 장면을 확대한 화면(.closeup)에서 물건을 직접 만진다.
 //    steps가 빈 장소는 spots만으로 푼다: final 표시가 붙은 장치를 열면 그 장소가 풀린다(roomSolved).
 //    spot: {x, y, n 이름, t 열렸을 때 나오는 것(쪽지), kind?, ask?(장치 앞에 적힌 글), clue?(단서 수첩에 적힐 글), give?(가방), req?+reqMsg(필요한 물건), after?(이 번호 물건을 본 뒤에야 보임), final?}
+//    order(opts를 차례로 누르기, ans:"2130" = 누를 순서의 번호) · torch의 tip = 안내 글
 //    kind: slide(뚜껑 밀어 올리기) · lever(손잡이 당기기) · torch(문질러 비추기) · mirror(손거울 대기) · sw(스위치 ans:"101") · num(번호 ans, pics?) · dir(방향 ans:"URDL") · pick(opts, ans 번호)
 //    sw·num·dir·pick은 [확인]을 눌러야 열린다. 틀리면 why를 보여 주고, final 장치는 30초를 잃는다(막 눌러 풀기 방지).
 let spotRO=null;
@@ -1512,9 +1513,9 @@ function roomSpots(i,st,btn,art,cx,cy){
     const dev=lack?(sp.kind==="mirror"?`<div class="obj glass"><div class="flipd">${sp.t}</div></div>`:"")+`<div class="note">${sp.reqMsg}</div>`
       :{slide:`<div class="obj crate"><div class="in"></div><div class="lid"><span>⬆</span>${sp.cover||"뚜껑"}</div></div>`,
         lever:`<div class="obj lev"><div class="rail"><div class="knob"></div></div><i>${sp.cover||"손잡이"}<br>⬇ 당기기</i></div>`,
-        torch:`<div class="obj dark"><div>${sp.t}</div></div><p class="tip">🔦 손전등으로 문질러 비춰 보자</p>`,
+        torch:`<div class="obj dark"><div>${sp.t}</div></div><p class="tip">${sp.tip||"🔦 손전등으로 문질러 비춰 보자"}</p>`,
         mirror:`<div class="obj glass"><div class="flipd">${sp.t}</div></div><button type="button" class="opt go">🪞 손거울 대 보기</button>`,
-        sw:`<div class="obj lock sw">${lockUI}</div>`, num:`<div class="obj lock num">${lockUI}</div>`, dir:`<div class="obj lock dir">${lockUI}</div>`,
+        sw:`<div class="obj lock sw">${lockUI}</div>`, num:`<div class="obj lock num">${lockUI}</div>`, dir:`<div class="obj lock dir">${lockUI}</div>`, order:`<div class="obj lock order">${lockUI}</div>`,
         pick:`<div class="obj lock pick"><div class="row"></div><p class="msg"></p></div>`}[K]||"";
     const c=panel(sp,sp.n,(sp.ask&&K&&!lack?`<p class="ask">${sp.ask}</p>`:"")+dev+`<div class="out">${!lack&&!K?pay():""}</div>`); if(lack||!K){ mark(); return; }
     const o=c.querySelector(".obj"), out=c.querySelector(".out"), finishIt=()=>{ o.classList.add("open"); const m=o.querySelector(".msg"); if(m) m.textContent=""; out.innerHTML=pay(); c.querySelector(".ask")?.remove(); mark(); if(sp.final) setTimeout(()=>{ close(); roomSolved(i); },1100); };
@@ -1525,14 +1526,16 @@ function roomSpots(i,st,btn,art,cx,cy){
     if(K==="slide"||K==="lever"){ const h=o.querySelector(K==="slide"?".lid":".knob"), dir=K==="slide"?-1:1, max=K==="slide"?110:84; let y0=null,dy=0,fin=false;
       const end=()=>{ if(fin) return; if(dy>max*.6){ fin=true; h.style.transform=`translateY(${dir*(K==="slide"?170:max)}px)`; if(K==="slide") h.style.opacity=0; finishIt(); } else { dy=0; h.style.transform=""; } y0=null; };
       h.onpointerdown=e=>{ y0=e.clientY; h.setPointerCapture(e.pointerId); }; h.onpointermove=e=>{ if(y0==null||fin) return; dy=Math.max(0,Math.min(max,(e.clientY-y0)*dir)); h.style.transform=`translateY(${dir*dy}px)`; }; h.onpointerup=end; h.onpointercancel=end; h.onclick=()=>{ if(!fin&&dy<4){ dy=max; end(); } }; }
-    if(K==="sw"||K==="num"||K==="dir"){ const row=o.querySelector(".row"), v=K==="dir"?[]:[...sp.ans].map(()=>0), val=()=>v.join("");
+    if(K==="sw"||K==="num"||K==="dir"||K==="order"){ const row=o.querySelector(".row"), v=K==="dir"||K==="order"?[]:[...sp.ans].map(()=>0), val=()=>v.join("");
       const draw=()=>{ if(K==="sw") row.innerHTML=v.map((d,q)=>`<button type="button" class="tg${d?" up":""}" data-q="${q}"><b></b><small>${(sp.labels||[])[q]||q+1}</small></button>`).join("");
         if(K==="num") row.innerHTML=v.map((d,q)=>`<div class="nw">${sp.pics?`<span class="nwpic">${sp.pics[q]}</span>`:""}<button type="button" data-n="${q}:1">▲</button><b>${d}</b><button type="button" data-n="${q}:-1">▼</button></div>`).join("");
         if(K==="dir") row.innerHTML=`<div class="seq">${[...sp.ans].map((_,q)=>`<b>${v[q]?ARW[v[q]]:"·"}</b>`).join("")}</div><div class="pad">${["U","L","R","D"].map(d=>`<button type="button" data-d="${d}" class="a${d}">${ARW[d]}</button>`).join("")}<button type="button" data-d="X" class="aX">지우기</button></div>`;
+        if(K==="order") row.innerHTML=sp.opts.map((t,q)=>`<button type="button" class="opt ob${v.includes(q)?" on":""}" data-o="${q}"><i>${v.indexOf(q)+1||""}</i>${t}</button>`).join("");
+        row.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{ const q=+b.dataset.o, at=v.indexOf(q); at>=0?v.splice(at):v.push(q); sfx("tap"); draw(); });
         row.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ v[+b.dataset.q]^=1; sfx("tap"); draw(); });
         row.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const [q,d]=b.dataset.n.split(":").map(Number); v[q]=(v[q]+d+10)%10; sfx("tap"); draw(); });
         row.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ if(b.dataset.d==="X") v.length=0; else if(v.length<sp.ans.length) v.push(b.dataset.d); sfx("tap"); draw(); }); };
-      draw(); o.querySelector(".go").onclick=()=>{ if(o.classList.contains("open")) return; val()===sp.ans?finishIt():wrong(); if(K==="dir"&&val()!==sp.ans){ v.length=0; draw(); } }; }
+      draw(); o.querySelector(".go").onclick=()=>{ if(o.classList.contains("open")) return; val()===sp.ans?finishIt():wrong(); if((K==="dir"||K==="order")&&val()!==sp.ans){ v.length=0; draw(); } }; }
     if(K==="pick"){ const row=o.querySelector(".row"); sp.opts.forEach((t,q)=>{ const b=el("button","opt",t); b.type="button"; b.dataset.p=q; b.onclick=()=>{ if(o.classList.contains("open")) return; q===sp.ans?finishIt():wrong(); }; row.append(b); }); }
   };
   st.spots.forEach((sp,j)=>{ const b=el("button","spot"+(sp.final?" fin":"")); b.type="button"; b.ariaLabel=sp.n; b.onclick=e=>{ e.stopPropagation(); open(sp,j); }; stage.append(b); els.push([b,sp,j]); });
