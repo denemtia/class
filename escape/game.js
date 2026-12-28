@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room14"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room15"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1504,7 +1504,10 @@ function roomSpots(i,st,btn,art,cx,cy){
   const panel=(sp,title,body)=>{ close(); const z=2.8, f=v=>Math.max(0,Math.min(100,(v/100-.5/z)/(1-1/z)*100)), c=el("div","closeup"+(sp?"":" plain"));
     if(sp) c.style.cssText=`background-image:url(./img/scene-${st.id}.webp);background-size:${z*100}% auto;background-position:${f(sp.x)}% ${f(sp.y)}%`;
     { const r=art.getBoundingClientRect(), s0=stage.getBoundingClientRect(), L=Math.max(r.left,s0.left), Tp=Math.max(r.top,s0.top), R=Math.min(r.right,s0.right,innerWidth), B=Math.min(r.bottom,s0.bottom,innerHeight); c.style.left=(L-s0.left)+"px"; c.style.top=(Tp-s0.top)+"px"; c.style.width=(R-L)+"px"; c.style.height=(B-Tp)+"px"; } /* 화면에 보이는 장면 넓이만큼만 덮는다 */
-    c.innerHTML=`<button type="button" class="cx" aria-label="닫기">✕</button><h3>${title}</h3>${body}`; c.querySelector(".cx").onclick=close; stage.append(c); return c; };
+    c.innerHTML=`<button type="button" class="cx" aria-label="닫기">✕</button><h3>${title}</h3>${body}`; c.querySelector(".cx").onclick=close; stage.append(c);
+    if(sp){ /* 장치를 만지는 중에도 찾은 단서를 펼쳐 볼 수 있다 */ const cb=el("button","cn","📒 단서"), box=el("div","cluebox"); cb.type="button"; box.hidden=true; c.append(cb,box);
+      cb.onclick=()=>{ const L=st.spots.filter((s2,j)=>s2.clue&&seen(st,j)); box.innerHTML=L.length?L.map(s2=>`<div class="note">${s2.clue}</div>`).join(""):`<div class="note">아직 찾은 단서가 없다. 닫고 주변의 반짝이는 곳을 눌러 보자.</div>`; box.hidden=!box.hidden; c.classList.toggle("clues",!box.hidden); cb.textContent=box.hidden?"📒 단서":"📒 단서 접기"; }; }
+    return c; };
   const open=(sp,j)=>{
     const lack=sp.req&&!S.inv.includes(sp.req), done=seen(st,j), K=done&&!["torch","mirror"].includes(sp.kind)?null:sp.kind;
     const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:r2:${j}`]=1; if(sp.give&&first) give([sp.give]); save(); if(first) sfx(sp.give?"take":"unlock"); return `<div class="note">${sp.t}${sp.give?`<br>🎒 <b>${T.items[sp.give].e} ${T.items[sp.give].n}</b>을(를) 챙겼다!`:""}${sp.clue?`<small>📒 단서 수첩에 적었다.</small>`:""}</div>`; };
