@@ -66,7 +66,7 @@ small{color:#666}.board small{color:#f3f2e6cc}
 <script src="../qrcode.js"></script>
 <script src="teacher-data.js"></script>
 <script type="module">
-import {THEMES} from "./themes.js?v=room20";
+import {THEMES} from "./themes.js?v=room21";
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const mmss = ms => `${String(Math.floor(ms / 60e3)).padStart(2, "0")}:${String(Math.floor(ms / 1e3) % 60).padStart(2, "0")}`;

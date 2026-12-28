@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room20"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room21"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1307,6 +1307,7 @@ function finish() {
     $("end-title").textContent = `${T.emoji} ${T.title} — 탈출 성공!`;
     $("end-time").innerHTML = `걸린 시간 <b>${mmss(S.done)}</b>${S.done > LIMIT ? " (20분 초과)" : ""} · 힌트 ${S.hints || 0}번`;
     $("end-list").innerHTML = T.summary.map(t => `<li>${t}</li>`).join("");
+    $("end").style.backgroundImage=`linear-gradient(90deg,#03131cde,#07182775),url(./img/scene-${T.endScene||T.stations.at(-1).id}.webp)`; $("end").style.backgroundSize="cover"; $("end").style.backgroundPosition="center"; /* 끝 화면 배경 = 그 테마의 마지막 장면 */
     screen("end");
   }, "끝");
 }
@@ -1316,7 +1317,7 @@ const atlases = new Map(), reduce = matchMedia("(prefers-reduced-motion: reduce)
 function still(fx, frame, update) {
   let img = atlases.get(fx);
   if (!img) {
-    img = new Image(); img.src = "./img/" + fx + ".webp";
+    img = new Image(); img.src = "./img/" + ({dread: "ghost"}[fx] || fx) + ".webp"; /* 괴담 테마는 예전 기술실 그림 묶음을 쓴다 */
     atlases.set(fx,img);
   }
   const canvas = el("canvas","still");
@@ -1341,7 +1342,7 @@ function cinematic(lines,i){
   story.classList.toggle("cinema",dialogue);
   story.querySelector(".film")?.remove();
   if(!dialogue)return;
-  const fx=T.look.fx, names={ghost:"목공 선배",hearts:"하람",power:"루미",[fx]:T.cast};
+  const fx=T.look.fx, names={ghost:"목공 선배",hearts:"하람",power:"루미",...(T.cast?{[fx]:T.cast}:{})}; /* cast가 없는 테마에서 이름표가 undefined로 뜨던 것 */
 
   const film=el("div","film fx-"+fx+(fx==="dread"&&!S.sol[T.stations[0].id]?" off":"")), actor=el("div","actor "+fx); if(T.radio&&!(intro&&i<2)&&!/^윤 탐정:/.test(text)) actor.className="actor "+(/📻/.test(text)?"radio":"none"); /* 붙잡힌 탐정은 화면에 안 나온다. 무전은 무전기 그림으로 */
   const caption=/📻/.test(text)?(T.cast||names[fx]):/^R-07:/.test(text)?"R-07":T.radio&&(intro||ending)?(/^윤 탐정:/.test(text)?T.cast:"나"):/[“”]/.test(text)&&(intro||ending)?names[fx]:intro||ending?"나":/^✨/.test(text)?(T.doneLabel||"작업 완료"):/^🎒/.test(text)?"가방":"수첩";
@@ -1510,7 +1511,7 @@ function roomSpots(i,st,btn,art,cx,cy){
     if(sp){ /* 장치를 만지는 중에도 찾은 단서를 펼쳐 볼 수 있다 */ const cb=el("button","cn","📒 단서"), box=el("div","cluebox"); cb.type="button"; box.hidden=true; c.append(cb,box);
       cb.onclick=()=>{ const L=st.spots.filter((s2,j)=>s2.clue&&seen(st,j)); box.innerHTML=L.length?L.map(s2=>`<div class="note">${s2.clue}</div>`).join(""):`<div class="note">아직 찾은 단서가 없다. 닫고 주변의 반짝이는 곳을 눌러 보자.</div>`; box.hidden=!box.hidden; c.classList.toggle("clues",!box.hidden); cb.textContent=box.hidden?"📒 단서":"📒 단서 접기"; }; }
     return c; };
-  const open=(sp,j)=>{
+  const open=(sp,j)=>{ stage.scrollLeft=stage.scrollTop=0;
     const lack=sp.req&&!S.inv.includes(sp.req), done=seen(st,j), K=done&&!["torch","mirror"].includes(sp.kind)?null:sp.kind;
     const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:r2:${j}`]=1; if(sp.give&&first) give([].concat(sp.give)); save(); if(first) sfx(sp.give?"take":"unlock"); return `<div class="note">${sp.t}${sp.give?`<br>🎒 <b>${[].concat(sp.give).map(id=>T.items[id].e+" "+T.items[id].n).join(" · ")}</b>을(를) 챙겼다!`:""}${sp.clue?`<small>📒 단서 수첩에 적었다.</small>`:""}</div>`.replaceAll("{me}",S.name||"나"); };
     const lockUI=`<div class="row"></div><button type="button" class="opt go">확인</button><p class="msg"></p>`;
