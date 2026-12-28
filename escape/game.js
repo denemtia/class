@@ -1,6 +1,6 @@
 // 방탈출 게임 엔진: 입장 → 테마 고르기 → 3D 방 → 퍼즐 → 엔딩. 내용은 themes.js에 있다.
 import * as THREE from "./vendor/three.module.min.js";
-import {THEMES} from "./themes.js?v=room13"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
+import {THEMES} from "./themes.js?v=room14"; /* 내용이 바뀌면 index.html의 game.js?v= 와 함께 올린다(옛 themes.js가 캐시에 남으면 장치가 어긋난다) */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1467,7 +1467,6 @@ function objective(){
     if(!prog.bench&&!T.stations[1].steps[0].items.some(x=>inv.includes(x)))id="shelf";
     if(prog.bench&&!sol.lab&&!inv.includes("key"))id="lab";
   }
-  if(id==="labx"&&!inv.length)id="store";
   return T.stations.findIndex(s=>s.id===id);
 }
 function available(i){
@@ -1482,8 +1481,8 @@ function visit(i){
 
 const missions={
   sw:"끊어진 전선을 이어 불을 켜자",shelf:"정리함에 쓸 판재를 한 장 고르자",bench:"선배의 정리함을 고치자",lab:"실습대에서 열쇠를 만들자",safe:"선배의 노트로 금고를 열자",board:"손전등으로 도면을 완성하자",door:"완성한 작품을 액자에 넣자",
-  belt:"하람이의 가방을 찾아 줘",museum:"전시물을 복구하고 쪽지를 읽어 봐",garage:"터널을 통과할 차를 골라 줘",drone:"드론으로 선물을 받아 줘",desk:"선물을 찍어 승강장을 찾아 줘",gate:"안내표를 단말기에 넣어 줘",
-  power:"비상 전원 연결",store:"실험에 필요한 부품 수집",labx:"수소 발전 장치 조립",map:"섬 전체에 전력 분배",village:"마을과 통신 연결",printer:"터빈 부품 출력",tower:"풍력 터빈 재가동"
+  belt:"하람이의 가방을 찾아 줘",museum:"전시물의 나이를 밝혀 사물함을 열어 줘",garage:"터널을 통과할 차를 골라 줘",drone:"드론으로 선물을 받아 줘",desk:"선물의 그림자로 도면을 맞춰 줘",gate:"안내표를 단말기에 넣어 줘",
+  power:"비상 전원 연결",store:"실험에 필요한 부품 수집",labx:"수소 발전 장치 가동",map:"섬 전체에 전력 분배",village:"마을과 통신 연결",printer:"터빈 부품 출력",tower:"풍력 터빈 재가동"
 };
 // ── 주변 살펴보기(포인트 앤드 클릭): 장소의 spots = 장면 그림 속 진짜 물건 자리(그림 기준 %). 칠판 대화창 없이 장면을 확대한 화면(.closeup)에서 물건을 직접 만진다.
 //    steps가 빈 장소는 spots만으로 푼다: final 표시가 붙은 장치를 열면 그 장소가 풀린다(roomSolved).
@@ -1514,7 +1513,7 @@ function roomSpots(i,st,btn,art,cx,cy){
       :{slide:`<div class="obj crate"><div class="in"></div><div class="lid"><span>⬆</span>${sp.cover||"뚜껑"}</div></div>`,
         lever:`<div class="obj lev"><div class="rail"><div class="knob"></div></div><i>${sp.cover||"손잡이"}<br>⬇ 당기기</i></div>`,
         torch:`<div class="obj dark"><div>${sp.t}</div></div><p class="tip">${sp.tip||"🔦 손전등으로 문질러 비춰 보자"}</p>`,
-        mirror:`<div class="obj glass"><div class="flipd">${sp.t}</div></div><button type="button" class="opt go">🪞 손거울 대 보기</button>`,
+        mirror:`<div class="obj glass"><div class="flipd">${sp.t}</div></div><button type="button" class="opt go">${sp.use||"🪞 손거울 대 보기"}</button>`,
         sw:`<div class="obj lock sw">${lockUI}</div>`, num:`<div class="obj lock num">${lockUI}</div>`, dir:`<div class="obj lock dir">${lockUI}</div>`, order:`<div class="obj lock order">${lockUI}</div>`,
         pick:`<div class="obj lock pick"><div class="row"></div><p class="msg"></p></div>`}[K]||"";
     const c=panel(sp,sp.n,(sp.ask&&K&&!lack?`<p class="ask">${sp.ask}</p>`:"")+dev+`<div class="out">${!lack&&!K?pay():""}</div>`); if(lack||!K){ mark(); return; }
