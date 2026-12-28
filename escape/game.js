@@ -408,6 +408,11 @@ const W = {
     };
   },
   // 암호 풀이: 열쇠표를 보고 받은 신호를 글자로 바꿔 입력한다
+  lock(s, box) {
+    const v = [...s.ans].map(() => 0), w = el("div", "nlock"); box.append(w);
+    const draw = () => { w.innerHTML = v.map((d, i) => `<div class="nw"><button type="button" data-nl="${i}:1">▲</button><b>${d}</b><button type="button" data-nl="${i}:-1">▼</button></div>`).join(""); w.querySelectorAll("[data-nl]").forEach(b => b.onclick = () => { const [i, d] = b.dataset.nl.split(":").map(Number); v[i] = (v[i] + d + 10) % 10; sfx("tap"); draw(); }); };
+    draw(); return () => v.join("") === s.ans || s.why;
+  },
   cipher(s, box) {
     const got = [], keys = [...new Set(s.key.map(k => k.t))].sort(), out = el("div", "cout"), kb = el("div", "ckb");
     box.append(el("div", "ckey", s.key.map(k => `<span><b>${k.c}</b>${k.t}</span>`).join("")), el("p", "cmsg", `📨 ${s.msgLabel || "받은 신호"}: ` + s.msg.map(m => `<b>${m}</b>`).join(" ")), out, kb);
@@ -1246,6 +1251,8 @@ function controls(st,k,s) {
 
 // 방에서 찾는 단서: 단계의 see[j]는 방 그림 속 ✨를 눌러 찾아야 가까이 본 화면에 나온다. 찾은 것은 S.clues["장소:단계:번호"]
 const found = (st, k, j) => !!(S.clues || {})[`${st.id}:${k}:${j}`];
+const seen = (st, j) => !!(S.clues || {})[`${st.id}:s:${j}`];
+const cards = (st, k, s) => st.spots ? st.spots.map((sp, j) => ({sp, j})).filter(o => o.sp.clue && (o.sp.k || 0) === k).map(o => ({h: o.sp.clue, ok: seen(st, o.j)})) : (s.see || []).map((c, j) => ({h: c.t || c, ok: found(st, k, j)}));
 function openStation(i) {
   const st = T.stations[i];
   if (S.sol[st.id]) {   // 이미 푼 곳: 보상을 다시 읽어 주지 않고, 지금 할 일로 안내한다
@@ -1260,7 +1267,7 @@ function openStation(i) {
     const k = S.prog[st.id] || 0, s = st.steps[k];
     $("ov-title").textContent = `${st.name} — ${s.title}`;
     $("ov").classList.toggle("lean", !!s.do);
-    if (s.do) $("ov-clue").innerHTML = (s.line ? `<p class="sline">${s.line}</p>` : "") + `<div class="todo"><span>🎯</span><b>${s.do}</b></div>` + (s.see ? `<div class="sees">${s.see.map((c, j) => found(st, k, j) ? `<div class="seecard">${c.t || c}</div>` : `<div class="seecard lock">❓ <b>아직 못 찾은 단서</b> — 닫고 방 안의 ✨를 눌러 찾아보세요</div>`).join("")}</div>` : "") + (s.idea ? `<div class="idea">📘 ${s.idea}</div>` : "");
+    if (s.do) $("ov-clue").innerHTML = (s.line ? `<p class="sline">${s.line}</p>` : "") + `<div class="todo"><span>🎯</span><b>${s.do}</b></div>` + (cards(st, k, s).length ? `<div class="sees">${cards(st, k, s).map(c => c.ok ? `<div class="seecard">${c.h}</div>` : `<div class="seecard lock">❓ <b>아직 못 찾은 단서</b> — 닫고 방 안을 더 살펴보세요</div>`).join("")}</div>` : "") + (s.idea ? `<div class="idea">📘 ${s.idea}</div>` : "");
     else $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.tip ? s.info.replace(/<br><b>하는 법<\/b>:[^]*$/, "") : s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
     $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
@@ -1472,6 +1479,40 @@ const missions={
   belt:"하람이의 가방을 찾아 줘",museum:"전시물을 복구하고 쪽지를 읽어 봐",garage:"터널을 통과할 차를 골라 줘",drone:"드론으로 선물을 받아 줘",desk:"선물을 찍어 승강장을 찾아 줘",gate:"안내표를 단말기에 넣어 줘",
   power:"비상 전원 연결",store:"실험에 필요한 부품 수집",labx:"수소 발전 장치 조립",map:"섬 전체에 전력 분배",village:"마을과 통신 연결",printer:"터빈 부품 출력",tower:"풍력 터빈 재가동"
 };
+// ── 방 살펴보기(포인트 앤드 클릭): 장소의 spots = 방 그림 속 진짜 물건 자리. 누르면 가까이 보고, 장치(밀어 올리기·레버·스위치·번호 자물쇠·손전등·거울)를 움직여야 속이 나온다.
+//    spot: {x, y(그림 기준 %), n 이름, t 가까이 본 글, kind?, clue?(가까이 본 화면에 뜰 단서 카드), give?(가방에 들어올 물건), req?(필요한 물건)+reqMsg, dev?(이 장소의 퍼즐 장치 열기)}
+//    kind: slide(덮개를 위로 민다) · lever(손잡이를 아래로 당긴다) · sw(스위치 ans:"101") · num(번호 ans:"1974") · torch(문질러 비춘다) · mirror(눌러 뒤집는다). ask = 장치 앞에 적힌 글
+let spotRO=null;
+function roomSpots(i,st,btn,art,cx,cy){
+  const stage=$("stage"), k=S.prog[st.id]||0, lab=btn.querySelector("strong"), els=[];
+  btn.onclick=()=>{}; btn.classList.add("explore");
+  const n=st.spots.filter(sp=>!sp.dev).length, mark=()=>{ const m=st.spots.filter((sp,j)=>!sp.dev&&seen(st,j)).length; lab.textContent=`🔍 방을 살펴보자 — ${m}/${n}곳`; els.forEach(([b,sp,j])=>b.classList.toggle("seen",seen(st,j))); }; 
+  const layout=()=>{ const r=art.getBoundingClientRect(), s0=stage.getBoundingClientRect(), iw=art.naturalWidth||1280, ih=art.naturalHeight||720, sc=Math.max(r.width/iw,r.height/ih), ox=(r.width-iw*sc)*cx/100, oy=(r.height-ih*sc)*cy/100;
+    els.forEach(([b,sp])=>{ b.style.left=(r.left-s0.left+ox+sp.x/100*iw*sc)+"px"; b.style.top=(r.top-s0.top+oy+sp.y/100*ih*sc)+"px"; }); };
+  const zoom=sp=>{ const z=3, f=v=>Math.max(0,Math.min(100,(v/100-.5/z)/(1-1/z)*100)); return `<div class="zoom" style="background-image:url(./img/scene-${st.id}.webp);background-size:${z*100}% auto;background-position:${f(sp.x)}% ${f(sp.y)}%"></div>`; };
+  const open=(sp,j)=>{
+    if(sp.dev) return visit(i);
+    if(sp.req&&!S.inv.includes(sp.req)) return story([zoom(sp)+`<b>${sp.n}</b><br>${sp.reqMsg}`],null,"닫기");
+    const pay=()=>{ const first=!seen(st,j); (S.clues||={})[`${st.id}:s:${j}`]=1; if(sp.give&&first){ give([sp.give]); } save(); mark(); if(first) sfx(sp.give?"take":"ok"); return sp.t+(sp.give?`<br>🎒 <b>${T.items[sp.give].e} ${T.items[sp.give].n}</b>을(를) 챙겼다!`:"")+(sp.clue?`<br><small>📒 단서로 적어 두었다.</small>`:""); };
+    const K=seen(st,j)&&!["torch","mirror"].includes(sp.kind)?null:sp.kind, head=zoom(sp)+`<b>${sp.n}</b>`+(sp.ask&&K?`<br>${sp.ask}`:"");
+    const body={slide:`<div class="gim slide"><div class="under"></div><div class="cover"><span>⬆</span>${sp.cover||"덮개"} — 위로 밀어 올리기</div></div>`,
+      lever:`<div class="gim lever"><div class="rail"><div class="knob">●</div></div><i>${sp.cover||"손잡이"} — 아래로 당기기 ⬇</i><div class="under"></div></div>`,
+      sw:`<div class="gim sw">${[...(sp.ans||"")].map((_,q)=>`<button type="button" data-q="${q}" class="tg"><b></b></button>`).join("")}<div class="under"></div></div>`,
+      num:`<div class="gim num">${[...(sp.ans||"")].map((_,q)=>`<div class="nw"><button type="button" data-n="${q}:1">▲</button><b>0</b><button type="button" data-n="${q}:-1">▼</button></div>`).join("")}<div class="under"></div></div>`,
+      torch:`<div class="gim torch"><div>${K==="torch"?pay():""}</div></div><small>🔦 손가락으로 문질러 비춰 보자</small>`, mirror:`<div class="gim mirror"><div>${K==="mirror"?pay():""}</div></div><small>🪞 눌러서 거울에 비춰 보자</small>`}[K]||`<br>${pay()}`;
+    story([head+body],null,"닫기"); const gm=$("st-text").querySelector(".gim"); if(!gm) return; const under=gm.querySelector(".under"), done=()=>{ gm.classList.add("open"); under.innerHTML=pay(); sfx("unlock"); };
+    if(K==="torch"){ const mv=e=>{ const r=gm.getBoundingClientRect(); gm.style.setProperty("--x",(e.clientX-r.left)+"px"); gm.style.setProperty("--y",(e.clientY-r.top)+"px"); gm.classList.add("on"); }; gm.onpointermove=gm.onpointerdown=mv; }
+    if(K==="mirror") gm.onclick=()=>gm.classList.toggle("flip");
+    if(K==="slide"||K==="lever"){ const h=gm.querySelector(K==="slide"?".cover":".knob"), dir=K==="slide"?-1:1, max=K==="slide"?90:70; let y0=null,dy=0,fin=false;
+      const end=()=>{ if(fin) return; if(dy>max*.6){ fin=true; h.style.transform=`translateY(${dir*(K==="slide"?140:max)}px)`; h.style.opacity=K==="slide"?0:1; done(); } else { dy=0; h.style.transform=""; } y0=null; };
+      h.onpointerdown=e=>{ y0=e.clientY; h.setPointerCapture(e.pointerId); }; h.onpointermove=e=>{ if(y0==null||fin) return; dy=Math.max(0,Math.min(max,(e.clientY-y0)*dir)); h.style.transform=`translateY(${dir*dy}px)`; }; h.onpointerup=end; h.onpointercancel=end; h.onclick=()=>{ if(!fin&&dy<4){ dy=max; end(); } }; }
+    if(K==="sw"){ const v=[...sp.ans].map(()=>0); gm.querySelectorAll(".tg").forEach(b=>b.onclick=()=>{ if(gm.classList.contains("open")) return; const q=+b.dataset.q; v[q]^=1; b.classList.toggle("up",!!v[q]); sfx("tap"); if(v.join("")===sp.ans) done(); }); }
+    if(K==="num"){ const v=[...sp.ans].map(()=>0); gm.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ if(gm.classList.contains("open")) return; const [q,d]=b.dataset.n.split(":").map(Number); v[q]=(v[q]+d+10)%10; b.parentNode.querySelector("b").textContent=v[q]; sfx("tap"); if(v.join("")===sp.ans) done(); }); }
+  };
+  st.spots.forEach((sp,j)=>{ if((sp.k||0)>k&&!sp.dev) return; const b=el("button","spot"+(sp.dev?" dev":""),sp.dev?"🔧 "+(st.steps[k].title||sp.n):""); b.type="button"; b.ariaLabel=sp.n; b.onclick=e=>{ e.stopPropagation(); open(sp,j); }; stage.append(b); els.push([b,sp,j]); });
+  (st.fx||[]).forEach(([x,y,kd])=>{ const d=el("i","fxl "+kd); stage.append(d); els.push([d,{x,y},-1]); }); /* 배경에서 움직이는 것: 깜빡이는 불·일렁이는 빛·안개 */
+  mark(); art.complete?layout():art.addEventListener("load",layout); requestAnimationFrame(layout); spotRO?.disconnect(); spotRO=new ResizeObserver(layout); spotRO.observe(stage);
+}
 function sceneUI(){
   const i=objective(), st=T.stations[i], fx=T.look.fx;
   $("mission").innerHTML="<small>"+(T.label||{ghost:"수사 수첩",hearts:"하람의 메시지",power:"LUMI  /  "+solvedN()+" 단계 복구"}[fx])+"</small><b>"+(st.mission||missions[st.id])+"</b>";
@@ -1487,6 +1528,7 @@ function sceneUI(){
   btn.append(art,el("strong","",st.name+"　→"));
   btn.onclick=()=>visit(i);
   $("stage").append(btn);
+  if(st.spots&&!S.sol[st.id]){ roomSpots(i,st,btn,art,cx,cy); return; }
   { // 새 방식 단계: 방 그림 곳곳의 ✨를 눌러 단서(쪽지·포스터·자국…)를 찾는다. 다 찾으면 장치 이름표가 반짝인다
     const k=S.prog[st.id]||0, s=st.steps[k], n=(s&&s.do&&s.see||[]).length, SPOTS=[[17,30],[82,26],[24,70],[78,68],[50,20],[60,44]];
     if(n&&!S.sol[st.id]){ const left=()=>s.see.filter((_,j)=>!found(st,k,j)).length, lab=btn.querySelector("strong"), base=lab.textContent;

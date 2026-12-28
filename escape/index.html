@@ -638,6 +638,25 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 .gim.torch{background:#05070c;color:#ffeeb0;position:relative;min-height:90px;cursor:crosshair}.gim.torch>div{-webkit-mask-image:radial-gradient(circle 0 at 50% 50%,#000,#0000);mask-image:radial-gradient(circle 0 at 50% 50%,#000,#0000)}.gim.torch.on>div{-webkit-mask-image:radial-gradient(circle 80px at var(--x) var(--y),#000 55%,#0000);mask-image:radial-gradient(circle 80px at var(--x) var(--y),#000 55%,#0000)}
 .gim.mirror{background:#dfeaf2;color:#12233a;cursor:pointer}.gim.mirror>div{transform:scaleX(-1);transition:transform .5s}.gim.mirror.flip>div{transform:none}
 .gim.lockin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#0004}.gim.lockin input{width:6.5em;font-size:1.3em;letter-spacing:.3em;text-align:center;padding:6px;border-radius:8px;border:2px solid #ffd76b;background:#111;color:#ffd76b}.gim.lockin button{padding:8px 16px;border-radius:8px;border:0;background:#ffd76b;font-weight:800;font-size:1em}.gim.lockin i{flex-basis:100%;font-style:normal;font-size:.8em;color:#ffb4a8;min-height:1.2em}
+/* 방 살펴보기: 그림 속 물건 자리(희미하게 반짝이는 점) */
+#stage .spot{position:absolute;transform:translate(-50%,-50%);width:clamp(52px,9vw,84px);height:clamp(52px,9vw,84px);border:0;border-radius:50%;background:radial-gradient(#fff3 0,#fff0 62%);cursor:pointer;z-index:3;padding:0}
+#stage .spot::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff;box-shadow:0 0 12px 5px #ffe9a8;animation:glint 1.8s ease-in-out infinite}#stage .spot.seen::after{background:#9be7a0;box-shadow:0 0 8px 3px #2d8a4e;animation:none;opacity:.75}
+@keyframes glint{50%{transform:scale(1.7);opacity:.55}}
+#stage .spot.dev{width:auto;height:auto;border-radius:22px;padding:9px 16px;background:#ffd76b;color:#2a1a00;font-weight:800;font-size:clamp(14px,2vw,18px);box-shadow:0 4px 0 #0006,0 0 0 4px #ffd76b55;white-space:nowrap}#stage .spot.dev::after{display:none}
+.location.explore strong{font-size:clamp(13px,1.8vw,17px);padding:7px 16px;bottom:3%;background:#0b1626cc;color:#fff}
+.location.location.explore strong{left:50%!important;top:10px!important;bottom:auto!important;transform:translateX(-50%)!important;border:1px solid #fff5}.location.explore strong:before{display:none}.gim .under{font-size:1rem;line-height:1.5}
+#stage .fxl{position:absolute;transform:translate(-50%,-50%);pointer-events:none;border-radius:50%;z-index:2;mix-blend-mode:screen}
+.fxl.blink{width:9vmin;height:9vmin;background:radial-gradient(#ff3b30cc 0,#ff3b3000 65%);animation:fxblink 1.6s steps(1) infinite}@keyframes fxblink{0%{opacity:1}55%{opacity:.08}}
+.fxl.glow{width:26vmin;height:26vmin;background:radial-gradient(#ffc56e77 0,#ffc56e00 68%);animation:fxglow 2.8s ease-in-out infinite}.fxl.glow.cool{background:radial-gradient(#7ab8ff66 0,#7ab8ff00 68%);animation-duration:4.3s}@keyframes fxglow{50%{opacity:.35;transform:translate(-50%,-50%) scale(1.15)}}
+.fxl.scan{width:34vmin;height:30vmin;border-radius:6px;background:repeating-linear-gradient(#9fd0ff22 0 2px,#0000 2px 7px);animation:fxscan 1.1s linear infinite}@keyframes fxscan{to{background-position:0 14px}}
+.fxl.fog{width:160%;height:46%;border-radius:0;background:radial-gradient(ellipse at 30% 50%,#cfe3ff26,#0000 60%),radial-gradient(ellipse at 75% 40%,#cfe3ff1c,#0000 55%);animation:fxfog 16s ease-in-out infinite alternate}@keyframes fxfog{from{margin-left:-14%}to{margin-left:14%}}
+@media(prefers-reduced-motion:reduce){.fxl{animation:none!important}}
+.zoom{width:min(100%,360px);aspect-ratio:16/9;border-radius:10px;margin:0 0 8px;background-repeat:no-repeat;border:2px solid #fff5;box-shadow:0 4px 14px #0008}
+.gim.slide{position:relative;overflow:hidden;min-height:120px;background:#2b2118;padding:12px}.gim.slide .cover{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:4px;background:repeating-linear-gradient(90deg,#8a6a45 0 18px,#7d5f3d 18px 20px);color:#fff5e0;font-weight:800;cursor:grab;transition:opacity .4s;touch-action:none}.gim.slide .cover span{font-size:30px;animation:nudge 1.2s infinite}@keyframes nudge{50%{transform:translateY(-8px)}}
+.gim.lever{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;background:#1c232e}.gim.lever .rail{grid-row:span 2;width:34px;height:110px;border-radius:17px;background:#0a0e14;border:2px solid #556;position:relative}.gim.lever .knob{position:absolute;left:-7px;top:-6px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a80,#c62828);color:#0000;cursor:grab;touch-action:none;box-shadow:0 3px 0 #0008}.gim.lever i{font-style:normal;font-size:.85em;opacity:.85}.gim.lever.open i{display:none}
+.gim.sw{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:#1c232e}.gim.sw .tg{width:46px;height:84px;border-radius:10px;border:2px solid #667;background:#0a0e14;position:relative;cursor:pointer}.gim.sw .tg b{position:absolute;left:6px;right:6px;bottom:6px;height:34px;border-radius:6px;background:#889;transition:bottom .15s,background .15s}.gim.sw .tg.up b{bottom:38px;background:#7CFC9A}.gim.sw .under,.gim.num .under{flex-basis:100%}
+.gim.num,.nlock{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#1c232e}.nlock{background:none;margin:10px 0}.nw{display:grid;gap:4px;justify-items:center}.nw button{width:52px;height:34px;border-radius:8px;border:0;background:#ffd76b;font-size:16px;font-weight:800;cursor:pointer}.nw b{width:52px;height:56px;display:grid;place-items:center;font-size:32px;background:#111;color:#ffd76b;border-radius:8px;border:2px solid #ffd76b;font-family:monospace}
+.gim .under:empty{display:none}.gim.open .under{animation:reveal .4s}
 #ov-clue .idea{margin-top:8px;font-size:14px;line-height:1.4;background:#e8f3ff;color:#123a5c;border-radius:10px;padding:6px 12px}
 #ov .facts[open] summary:after{content:"▾ 단서 접기";font-size:18px}
 #ov[data-device=sw] .rslot.full .chip{height:29px}
@@ -1050,6 +1069,6 @@ body[data-scene=space] #ov .btn:not(.ghost){background:#7fdcff;color:#111}
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=lean5"></script>
+<script type="module" src="game.js?v=room1"></script>
 </body>
 </html>

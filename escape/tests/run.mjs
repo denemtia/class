@@ -75,6 +75,7 @@ async function fill(s) {
     if (CH) { for (let n = 4; n !== s.load; n += n < s.load ? 1 : -1) await box.locator(`[data-adj="up${n < s.load ? "+" : "-"}"]`).click(); for (let n = 6; n !== s.wind; n += n < s.wind ? 1 : -1) await box.locator(`[data-adj="right${n < s.wind ? "+" : "-"}"]`).click(); } }
   if (s.type === "wheels") for (const k of s.ans) await box.locator(`[data-wh="${k}"]`).click();
   if (s.type === "balance") for (const [id, pos] of Object.entries(s.sol)) { await box.locator(`[data-crate="${id}"]`).click(); await box.locator(`[data-bs="${pos}"]`).click(); }
+  if (s.type === "lock") for (const [i, d] of [...s.ans].entries()) for (let n = 0; n < +d; n++) await box.locator(`[data-nl="${i}:1"]`).click();
   if (s.type === "segment") { const SEG = {0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg"}; for (const [d, c] of [...s.ans].entries()) for (const k of SEG[c]) await box.locator(`[data-seg="${d}-${k}"]`).click(); }
   if (s.type === "maze") { await box.locator('[data-mv="U"]').click(); await p.click("#ov-ok"); if (!/부딪|밖|닿지|휘말/.test(await msg())) throw "maze crash msg: " + await msg(); for (const k of s.sol) await box.locator(`[data-mv="${k}"]`).click(); }
   if (s.type === "thrust") for (const k of s.sol) await box.locator(`[data-th="${k}"]`).click();
