@@ -1628,11 +1628,14 @@ function pick() {
   music(null);
   screen("pick"); $("who").textContent = `${S.no}번 ${S.name}`;
   $("cards").innerHTML = "";
-  for (const [key, t] of Object.entries(THEMES)) {
+  // 단원 묶음: 수송 기술 · 정보 통신 기술만 다루는 방을 먼저 따로 묶어 보여 준다
+  const GROUPS = [["🚗📡 수송 기술 · 정보 통신 기술", ["case", "game", "space"]], ["📚 그 밖의 단원", null]], seen = new Set(GROUPS[0][1]);
+  for (const [gname, keys] of GROUPS) { $("cards").append(el("h2", "tgroup", gname));
+  for (const [key, t] of Object.entries(THEMES)) { if (keys ? !keys.includes(key) : seen.has(key)) continue;
     const b = el("button", "tcard", `<span>${t.emoji}</span><b>${t.title}</b><em>${t.unit}</em>`); b.type = "button"; b.dataset.theme = key; b.prepend(t.card?Object.assign(el("img","tcardimg"),{src:t.card,alt:""}):still(t.look.fx,0));
     b.onclick = () => { Object.assign(S, {theme: key, sol: {}, prog: {}, inv: [], notes: [], at: "", t0: 0, pen: 0, hints: 0, done: 0, calm: false}); T = THEMES[key]; save(); music(key); story(T.intro, () => { S.t0 = Date.now(); save(); play(); }, "시작!"); };
     $("cards").append(b);
-  }
+  } }
 }
 $("join-form").onsubmit = e => {
   e.preventDefault();
