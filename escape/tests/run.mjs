@@ -16,7 +16,9 @@ const errs = []; p.on("pageerror", e => errs.push(String(e))); p.on("console", m
 await p.goto(BASE); await p.fill("#j-no", "7"); await p.fill("#j-name", "테스트"); await p.click("#join-form .btn");
 const SET = s => s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["↑", "→", "↓", "←"] : s.set;
 const box = p.locator("#ov-box"), msg = () => p.textContent("#ov-msg");
-const story = async () => { while (await p.locator("#story").isVisible()) await p.click("#st-next"); };
+// 이야기 장면을 넘기면서 깨진 그림(엑스박스)이 없는지도 본다
+const broken = () => p.evaluate(() => [...document.images].filter(i => i.complete && !i.naturalWidth && i.offsetParent).map(i => i.src.split("/").pop()).join(","));
+const story = async () => { while (await p.locator("#story").isVisible()) { await p.waitForTimeout(120); const bad = await broken(); if (bad) throw "깨진 그림: " + bad + " — " + (await p.textContent("#st-text")).slice(0, 40); await p.click("#st-next"); } };
 const open = async i => { await p.click(`#chips [data-st="${i}"]`); };
 // 판단 문제(정답은 game.js의 judge와 같다)
 const CH = !/#practice/.test(BASE);
