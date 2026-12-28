@@ -656,6 +656,7 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 .actor.radio::after{content:"📻 무전 수신 중";position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;font-size:clamp(12px,1.5vw,16px);font-weight:800;color:#bfe6ff;background:#06121fcc;padding:3px 10px;border-radius:12px;animation:fxblink 1.6s steps(1) infinite}
 .nwpic{font-size:34px;line-height:1.1}.usebtn{margin-top:8px}
 /* 주변 살펴보기: 장면을 확대한 화면에서 물건을 직접 만진다(칠판 없음) */
+#stage:has(.location.explore){overflow:hidden;overflow:clip} /* 안개·어둠 같은 큰 배경 효과 때문에 장면이 옆으로 밀려 스크롤되지 않게 */
 #stage .closeup{position:absolute;z-index:6;box-sizing:border-box;max-width:none;border-radius:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:46px 16px 14px;background-color:#06101c;background-repeat:no-repeat;animation:zoomin .28s ease-out;overflow:hidden;color:#fff;text-align:center}
 #stage .closeup::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#0005 0,#000c 85%);pointer-events:none}
 #stage:has(.closeup) .fxl,#stage:has(.closeup) .spot::after{animation-play-state:paused} /* 확대 화면이 떠 있는 동안 뒤의 움직임은 멈춘다 */
@@ -703,11 +704,11 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 .obj.float.belt .fl{top:auto;bottom:18px;border-radius:10px;animation:beltrun 3.2s linear infinite}.obj.float.belt{background:linear-gradient(#0000 62%,#333 62% 70%,#0000 70%),#0006}.obj.float .fl.got{animation-play-state:paused;transform:scale(1.4);background:#ffd76b}
 @keyframes drift{0%{left:4%;top:8%;transform:rotate(-20deg)}30%{left:72%;top:30%}60%{left:30%;top:60%;transform:rotate(25deg)}100%{left:80%;top:4%;transform:rotate(-10deg)}}@keyframes beltrun{from{left:-90px}to{left:100%}}
 /* 괴담 테마: 어둑한 화면, 깜빡이는 어둠, 등장인물 그림 없음 */
-#stage[data-dark="off"] .location img{filter:brightness(.16) saturate(.25) contrast(1.15)}#stage[data-dark="dim"] .location img{filter:brightness(.5) saturate(.6)}
-#stage[data-dark="off"] .closeup::before{background:radial-gradient(ellipse at center,#000c 0,#000f 70%)}#stage[data-dark="dim"] .closeup::before{background:radial-gradient(ellipse at center,#0009 0,#000e 75%)}
+#stage[data-dark="off"] .location img{filter:brightness(.36) saturate(.4) contrast(1.1)}#stage[data-dark="dim"] .location img{filter:brightness(.5) saturate(.6)}
+#stage[data-dark="off"] .closeup::before{background:radial-gradient(ellipse at center,#0008 0,#000d 75%)}#stage[data-dark="dim"] .closeup::before{background:radial-gradient(ellipse at center,#0009 0,#000e 75%)}
 #stage[data-dark="off"] .fxl.glow{opacity:.25}#stage[data-dark="off"] .spot::after{box-shadow:0 0 10px 4px #9fb4c8;background:#cfd8e6}
-.film.fx-dread img{filter:brightness(.5) saturate(.55)}.film.fx-dread.off img{filter:brightness(.14) saturate(.2)}
-.actor.dread{display:none}.obj.pick.inline .row{flex-direction:row;justify-content:center;align-items:flex-end;min-width:0}.obj.pick.inline .opt{background:#e9e4d6;padding:10px 14px}.fxl.dark{width:400%;height:400%;border-radius:0;background:radial-gradient(circle,#0000 9%,#000b 34%);animation:fxflick 9s infinite}@keyframes fxflick{0%,91%,95%,100%{opacity:1}92%,94%{opacity:.55}93%{opacity:1}}
+.film.fx-dread img{filter:brightness(.5) saturate(.55)}.film.fx-dread.off img{filter:brightness(.32) saturate(.35)}
+.actor.dread{display:none}.obj.pick.inline .row{flex-direction:row;justify-content:center;align-items:flex-end;min-width:0}.obj.pick.inline .opt{background:#e9e4d6;padding:10px 14px}.fxl.dark{width:400%;height:400%;border-radius:0;background:radial-gradient(circle,#0000 12%,#0008 38%);animation:fxflick 9s infinite}@keyframes fxflick{0%,91%,95%,100%{opacity:1}92%,94%{opacity:.55}93%{opacity:1}}
 .closeup.fx-dread::before{background:radial-gradient(ellipse at center,#0008 0,#000e 75%)}.closeup.fx-dread .note{background:#e9e4d6;font-family:serif}.closeup.fx-dread .note i{color:#7a0c0c}
 #stage .spot.fin::after{background:#ffd76b;box-shadow:0 0 14px 7px #ffb300;width:16px;height:16px;margin:-8px}
 #stage .roombar{position:absolute;right:10px;top:8px;z-index:4;display:flex;gap:8px}#stage .roombar .opt{padding:7px 12px;font-size:15px;background:#0b1626dd;color:#fff;border:1px solid #fff5;border-radius:18px}
@@ -731,6 +732,7 @@ body{font:17px/1.42 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;c
 body[data-scene=hearts]{--accent:#ffc9be;--tint:#422739}
 body[data-scene=power]{--accent:#75ebe1;--tint:#0a2836}
 body[data-scene=ghost]{--accent:#ffda87;--tint:#102f30}
+body[data-scene=dread]{--accent:#cfd8e6;--tint:#0b1418}
 #join,#pick,#end{background:linear-gradient(90deg,#03131cde,#07182775),url(./img/scene-wall1.webp) center/cover}
 #join{justify-items:start;padding-left:clamp(14px,10vw,180px)}
 .page>.board{background:linear-gradient(140deg,#143838,#0a2228);border:5px solid #ac7949;outline:1px solid #ffffff28;outline-offset:-13px;border-radius:18px;box-shadow:0 20px 50px #0006}
@@ -1129,6 +1131,6 @@ body[data-scene=space] #ov .btn:not(.ghost){background:#7fdcff;color:#111}
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=room19"></script>
+<script type="module" src="game.js?v=room21"></script>
 </body>
 </html>
