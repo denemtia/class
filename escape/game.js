@@ -1244,6 +1244,8 @@ function controls(st,k,s) {
 }
 
 
+// 방에서 찾는 단서: 단계의 see[j]는 방 그림 속 ✨를 눌러 찾아야 가까이 본 화면에 나온다. 찾은 것은 S.clues["장소:단계:번호"]
+const found = (st, k, j) => !!(S.clues || {})[`${st.id}:${k}:${j}`];
 function openStation(i) {
   const st = T.stations[i];
   if (S.sol[st.id]) {   // 이미 푼 곳: 보상을 다시 읽어 주지 않고, 지금 할 일로 안내한다
@@ -1258,7 +1260,7 @@ function openStation(i) {
     const k = S.prog[st.id] || 0, s = st.steps[k];
     $("ov-title").textContent = `${st.name} — ${s.title}`;
     $("ov").classList.toggle("lean", !!s.do);
-    if (s.do) $("ov-clue").innerHTML = (s.line ? `<p class="sline">${s.line}</p>` : "") + `<div class="todo"><span>🎯</span><b>${s.do}</b></div>` + (s.see ? `<div class="sees">${s.see.map(c => `<div class="seecard">${c}</div>`).join("")}</div>` : "") + (s.idea ? `<div class="idea">📘 ${s.idea}</div>` : "");
+    if (s.do) $("ov-clue").innerHTML = (s.line ? `<p class="sline">${s.line}</p>` : "") + `<div class="todo"><span>🎯</span><b>${s.do}</b></div>` + (s.see ? `<div class="sees">${s.see.map((c, j) => found(st, k, j) ? `<div class="seecard">${c}</div>` : `<div class="seecard lock">❓ <b>아직 못 찾은 단서</b> — 닫고 방 안의 ✨를 눌러 찾아보세요</div>`).join("")}</div>` : "") + (s.idea ? `<div class="idea">📘 ${s.idea}</div>` : "");
     else $("ov-clue").innerHTML = (s.clue || "") + (s.info ? `<div class="infobox">${s.tip ? s.info.replace(/<br><b>하는 법<\/b>:[^]*$/, "") : s.info}</div>` : ""); $("ov-note").innerHTML = notebook() + bagHtml();
     $("ov-box").innerHTML = ""; $("ov").hidden = false; $("ov-main").scrollTop = 0;
     $("ov-ok").hidden = s.type === "take"; $("ov-ok").textContent = s.go || "작동";
@@ -1485,6 +1487,13 @@ function sceneUI(){
   btn.append(art,el("strong","",st.name+"　→"));
   btn.onclick=()=>visit(i);
   $("stage").append(btn);
+  { // 새 방식 단계: 방 그림 곳곳의 ✨를 눌러 단서(쪽지·포스터·자국…)를 찾는다. 다 찾으면 장치 이름표가 반짝인다
+    const k=S.prog[st.id]||0, s=st.steps[k], n=(s&&s.do&&s.see||[]).length, SPOTS=[[17,30],[82,26],[24,70],[78,68],[50,20],[60,44]];
+    if(n&&!S.sol[st.id]){ const left=()=>s.see.filter((_,j)=>!found(st,k,j)).length, lab=btn.querySelector("strong"), base=lab.textContent;
+      const mark=()=>{ const m=left(); lab.textContent=m?`🔍 단서 ${n-m}/${n} — ✨를 눌러 찾아보세요`:"🔧 "+base; btn.classList.toggle("ready",!m); }; mark();
+      s.see.forEach((card,j)=>{ if(found(st,k,j))return; const [x,y]=SPOTS[(i*2+k+j*3)%SPOTS.length], sp=el("button","spark","✨"); sp.type="button"; sp.style.left=x+"%"; sp.style.top=y+"%"; sp.ariaLabel="무언가 있다";
+        sp.onclick=e=>{ e.stopPropagation(); (S.clues||={})[`${st.id}:${k}:${j}`]=1; save(); sfx("take"); sp.remove(); mark(); story([`🔎 <b>단서 발견!</b><br>${card}`], ()=>{ if(!left()) say("",true); }, left()?"계속 찾기":"장치를 조사하자"); };
+        $("stage").append(sp); }); } }
   if(fx==="power"){
     art.style.filter="brightness(" + (.62+solvedN()*.075) + ")";
     const grid=el("div","circuit");
