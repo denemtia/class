@@ -6,12 +6,14 @@ import {asset} from "./assets.js";
 import * as S from "./scenery.js";
 
 // 글자 판(스프라이트)
-export function label(T, txt, {bg = "#ffffffee", fg = "#111", w = 3, h = .9, font = 64} = {}) {
+export function label(T, txt, {bg = "#ffffffee", fg = "#111", w = 3, h = .9, font = 64, far = null} = {}) { // far: [거리, 최대 배율, 숨길 거리(선택)] — 멀리 있을 때 글씨가 너무 작아지지 않게 키우고, 아주 먼 것은 숨겨 겹침을 줄인다
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.round(512 * h / w); const g = cv.getContext("2d");
   g.fillStyle = bg; g.beginPath(); g.roundRect(4, 4, cv.width - 8, cv.height - 8, 30); g.fill();
   g.fillStyle = fg; g.font = `bold ${font}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, cv.width / 2, cv.height / 2, cv.width - 30);
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
-  const s = new T.Sprite(new T.SpriteMaterial({map: tex, depthWrite: false})); s.scale.set(w, h, 1); return s;
+  const s = new T.Sprite(new T.SpriteMaterial({map: tex, depthWrite: false})); s.scale.set(w, h, 1);
+  if (far) { const a = new T.Vector3(), b = new T.Vector3(); s.material.transparent = true; s.onBeforeRender = (r, sc, cam) => { const d = cam.getWorldPosition(a).distanceTo(s.getWorldPosition(b)), k = Math.max(1, Math.min(far[1], d / far[0])); s.scale.set(w * k, h * k, 1); if (far[2]) s.material.opacity = Math.max(0, Math.min(1, (far[2] - d) / 6)); }; }
+  return s;
 }
 const steerUI = (c, dirs) => { c.ui.innerHTML = `<div class="pad3">${dirs.map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join("")}</div>`; };
 const lanes3 = [-2.4, 0, 2.4];

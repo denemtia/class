@@ -58,7 +58,7 @@ function tick() {
   if (i >= H.plan.length) { H.phase = "end"; const best = ps.sort((a, b) => (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0))[0]; H.winner = best ? best.uid : ""; push(); sfx("win"); return; }
   const G = GAMES[H.plan[i]] || GAMES.catch;
   if (sub < TL.ready) { stage(`GAME ${i + 1} / ${H.plan.length}`, "🎲", "", "룰렛이 돌아가요…", Math.ceil(TL.ready - sub), true, i); bg("key"); return; }
-  if (sub < TL.ready + TL.how) { stage(`GAME ${i + 1} / ${H.plan.length}`, G.icon, G.name, `${G.view === "3D" ? "🕶️ 1인칭 3D" : "🖼️ 2D"} · ${G.how}`, Math.ceil(TL.ready + TL.how - sub)); bg(G.bg || "key"); return; }
+  if (sub < TL.ready + TL.how) { stage(`GAME ${i + 1} / ${H.plan.length}`, G.icon, G.name, `${G.view === "3D" ? "🕶️ 3D" : "🖼️ 2D"} · ${G.how}`, Math.ceil(TL.ready + TL.how - sub)); bg(G.bg || "key"); return; }
   music(sub < TL.ready + TL.how + len ? bgmOf(G) : "lobby");
   if (sub < TL.ready + TL.how + len) return board(ps, i, G, Math.ceil(TL.ready + TL.how + len - sub), false);
   if (sub > TL.ready + TL.how + len + 1.5) award(i);
