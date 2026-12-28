@@ -12,13 +12,16 @@ function views(h) { const N = 4, mk = () => Array.from({length: N}, () => Array(
 process.on("unhandledRejection", async e => { try { await p.screenshot({path: "/tmp/fail.jpg", quality: 60}); } catch {} console.error("FAIL", e); process.exit(1); });
 const b = await chromium.launch({executablePath: process.env.CHROME || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"]});
 const p = await b.newPage({viewport: {width: +(process.env.VW || 1180), height: +(process.env.VH || 820)}, hasTouch: !!process.env.VW});
+let shotN = 0; const snap = async (key, label) => { if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/${key}-${String(++shotN).padStart(3, "0")}-${label}.jpg`, type: "jpeg", quality: 60}); };
+let curKey = "x";
+const miss = new Set(); p.on("response", x => { if (x.status() >= 400 && /\/escape\//.test(x.url())) miss.add(x.status() + " " + x.url().split("/escape/")[1]); }); process.on("exit", () => { if (miss.size) console.log("못 불러온 파일:\n  " + [...miss].join("\n  ")); }); /* 없는 그림·소리 */
 const errs = []; p.on("pageerror", e => errs.push(String(e))); p.on("console", m => m.type() === "error" && !/Failed to load resource|net::|gstatic|googleapis|FIREBASE/.test(m.text()) && errs.push(m.text()));
 await p.goto(BASE); await p.fill("#j-no", "7"); await p.fill("#j-name", "테스트"); await p.click("#join-form .btn");
 const SET = s => s.set === "digit" ? [..."0123456789"] : s.set === "arrow" ? ["↑", "→", "↓", "←"] : s.set;
 const box = p.locator("#ov-box"), msg = () => p.textContent("#ov-msg");
 // 이야기 장면을 넘기면서 깨진 그림(엑스박스)이 없는지도 본다
 const broken = () => p.evaluate(() => [...document.images].filter(i => i.complete && !i.naturalWidth && i.offsetParent).map(i => i.src.split("/").pop()).join(","));
-const story = async () => { while (await p.locator("#story").isVisible()) { await p.waitForTimeout(120); const bad = await broken(); if (bad) throw "깨진 그림: " + bad + " — " + (await p.textContent("#st-text")).slice(0, 40); await p.click("#st-next"); } };
+const story = async () => { while (await p.locator("#story").isVisible()) { await p.waitForTimeout(120); await snap(curKey, "story"); const bad = await broken(); if (bad) throw "깨진 그림: " + bad + " — " + (await p.textContent("#st-text")).slice(0, 40); await p.click("#st-next"); } };
 const open = async i => { await p.click(`#chips [data-st="${i}"]`); };
 // 판단 문제(정답은 game.js의 judge와 같다)
 const CH = !/#practice/.test(BASE);
@@ -99,7 +102,7 @@ async function fill(s) {
 }
 // 주변 살펴보기 방식 장소: 물건을 차례로 눌러 장치를 움직이고, 마지막(final) 장치로 푼다
 async function room(st, key) {
-  const cu = p.locator("#stage .closeup");
+  const cu = p.locator("#stage .closeup"); curKey = key; await p.waitForTimeout(300); await snap(key, st.id + "-scene");
   for (const [j, sp] of st.spots.entries()) {
     const dot = p.locator("#stage .spot").nth(j); if (await dot.isHidden()) throw `${key}/${st.id}: 물건 ${j}(${sp.n})이 안 보임`;
     await dot.click({force: true}); await cu.waitFor(); const o = cu.locator(".obj");
@@ -123,14 +126,14 @@ async function room(st, key) {
     await p.waitForTimeout(250); const txt = (await cu.textContent().catch(() => "")) || "", key8 = sp.t.replace(/<[^>]+>/g, "").slice(0, 6);
     if (!["torch", "mirror", "scope"].includes(sp.kind) && !txt.includes(key8)) throw `${key}/${st.id}: ${sp.n} 안 열림 — ${txt.slice(0, 80)}`;
     const over = await cu.evaluate(e => e.scrollHeight - e.clientHeight).catch(() => 0); if (over > 4) console.log(`VIEW ${key}/${st.id}/${sp.n}: 넘침 ${over}px`);
-    if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/${key}-${st.id}-${j}.jpg`, type: "jpeg", quality: 60});
+    await snap(key, st.id + "-" + j);
     if (sp.final) { await p.locator("#story").waitFor({timeout: 5000}); await story(); } else await cu.locator(".cx").click();
   }
   await p.locator("#stage .roombar .opt").first().click().catch(() => {}); await cu.locator(".cx").click().catch(() => {});
 }
 for (const [key, T] of Object.entries(THEMES)) {
   if (process.env.ONLY && !process.env.ONLY.split(",").includes(key)) continue;
-  await p.click(`[data-theme="${key}"]`); await story(); await p.waitForTimeout(600); 
+  curKey = key; await p.waitForTimeout(500); await snap(key, "themes"); await p.click(`[data-theme="${key}"]`); await story(); await p.waitForTimeout(600); 
   const ix = id => T.stations.findIndex(s => s.id === id), have = new Set(), at = {};
   const sources = T.stations.filter(s => s.source);
   // 1) 잠긴 곳은 열리지 않아야 한다
@@ -177,7 +180,7 @@ for (const [key, T] of Object.entries(THEMES)) {
     if (!deferred) (st.gives || []).forEach(id => have.add(id));
   }
   if (!(await p.locator("#end").isVisible())) throw "no end screen " + key;
-  console.log(key, "cleared:", await p.textContent("#end-time"));
+  await snap(key, "end");   console.log(key, "cleared:", await p.textContent("#end-time"));
   await p.click("#again");
 }
 async function fillWrong(s, bad) {

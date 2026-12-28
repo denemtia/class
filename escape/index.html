@@ -656,6 +656,7 @@ body[data-scene=power] #ov-title{color:#79f5ef}
 .actor.radio::after{content:"📻 무전 수신 중";position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;font-size:clamp(12px,1.5vw,16px);font-weight:800;color:#bfe6ff;background:#06121fcc;padding:3px 10px;border-radius:12px;animation:fxblink 1.6s steps(1) infinite}
 .nwpic{font-size:34px;line-height:1.1}.usebtn{margin-top:8px}
 /* 주변 살펴보기: 장면을 확대한 화면에서 물건을 직접 만진다(칠판 없음) */
+#stage:has(.location.explore){overflow:hidden;overflow:clip} /* 안개·어둠 같은 큰 배경 효과 때문에 장면이 옆으로 밀려 스크롤되지 않게 */
 #stage .closeup{position:absolute;z-index:6;box-sizing:border-box;max-width:none;border-radius:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:46px 16px 14px;background-color:#06101c;background-repeat:no-repeat;animation:zoomin .28s ease-out;overflow:hidden;color:#fff;text-align:center}
 #stage .closeup::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#0005 0,#000c 85%);pointer-events:none}
 #stage:has(.closeup) .fxl,#stage:has(.closeup) .spot::after{animation-play-state:paused} /* 확대 화면이 떠 있는 동안 뒤의 움직임은 멈춘다 */
@@ -731,6 +732,7 @@ body{font:17px/1.42 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;c
 body[data-scene=hearts]{--accent:#ffc9be;--tint:#422739}
 body[data-scene=power]{--accent:#75ebe1;--tint:#0a2836}
 body[data-scene=ghost]{--accent:#ffda87;--tint:#102f30}
+body[data-scene=dread]{--accent:#cfd8e6;--tint:#0b1418}
 #join,#pick,#end{background:linear-gradient(90deg,#03131cde,#07182775),url(./img/scene-wall1.webp) center/cover}
 #join{justify-items:start;padding-left:clamp(14px,10vw,180px)}
 .page>.board{background:linear-gradient(140deg,#143838,#0a2228);border:5px solid #ac7949;outline:1px solid #ffffff28;outline-offset:-13px;border-radius:18px;box-shadow:0 20px 50px #0006}
@@ -1129,6 +1131,6 @@ body[data-scene=space] #ov .btn:not(.ghost){background:#7fdcff;color:#111}
 <div id="story" class="veil" hidden><div class="board"><button id="st-close" type="button" aria-label="닫기">✕</button><p id="st-text"></p><button id="st-next" class="btn" type="button"></button></div></div>
 
 <script src="../common.js"></script>
-<script type="module" src="game.js?v=room20"></script>
+<script type="module" src="game.js?v=room21"></script>
 </body>
 </html>
