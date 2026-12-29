@@ -20,24 +20,24 @@ const lanes3 = [-2.4, 0, 2.4];
 
 export const G3D = {
   // 🧱 블록 오비 런: 위에서 내려다보는 3인칭. 블록은 피하고 허들은 점프, 문 앞에서 문제가 나오면 정답 문으로
-  run: {name: "블록 오비 런", icon: "🧱", view: "3D", bg: "run", how: "위에서 내려다보며 달려요! <b>◀ ▶</b>로 줄을 바꿔 주황 블록을 피하고, <b>⬆ 점프</b>로 낮은 허들을 넘어요(공중에서 한 번 더 누르면 <b>이중 점프</b>). <b>⚡ 번개 발판</b>을 밟으면 부스터로 쌩! <b>문 앞</b>에 가면 문제가 나와요 — <b>정답이 적힌 문</b>으로 들어가면 문이 부서져요!", start(c) {
+  run: {name: "블록 오비 런", icon: "🧱", view: "3D", bg: "run", how: "위에서 내려다보며 달려요! <b>◀ ▶</b>로 줄을 바꿔 주황 블록을 피하고, <b>⬆ 점프</b>로 낮은 허들과 <b>좌우로 움직이는 막대</b>를 넘어요(공중에서 한 번 더 누르면 <b>이중 점프</b>). 앞에서 <b>굴러오는 공</b>, 위에서 <b>떨어지는 블록</b>(빨간 동그라미)도 피해요. <b>⚡ 번개 발판</b>을 밟으면 부스터로 쌩! <b>문 앞</b>에 가면 문제가 나와요 — <b>정답이 적힌 문</b>으로 들어가면 문이 부서져요!", start(c) {
     const {T, scene, camera} = c; sky(T, scene, "#5ec8ff", "#cfeecb", [60, 170]); const pano = S.panorama(T, scene, "pano-fairy", {w: 520, dist: 150, horizon: .2, sky: "#4aa3f5", wide: true});
     // 바닥에 겹쳐 놓는 면(길 → 답 발판 → 그림자): 높이를 서로 다르게 하고 polygonOffset으로 순서를 못 박는다. 길과 답 발판이 같은 높이라 패드에서 번갈아 비쳐 지지직거렸고, 그림자는 길 밑에 깔려 안 보였다
     const flat = n => ({polygonOffset: true, polygonOffsetFactor: -2 * n, polygonOffsetUnits: -4 * n});
     const mat = (col, o) => new T.MeshLambertMaterial({color: col, flatShading: true, ...o}), box = (w, h, d, col) => new T.Mesh(new T.BoxGeometry(w, h, d), mat(col));
     // 길: 잔디밭 위의 육상 트랙(3레인). 무늬가 미끄러지지 않게 5m 단위로만 옮긴다
-    const cv = document.createElement("canvas"); cv.width = cv.height = 256; const cg = cv.getContext("2d"); cg.fillStyle = "#ffb8d9"; cg.fillRect(0, 0, 256, 256); cg.fillStyle = "#ffd0e6"; cg.fillRect(0, 0, 256, 128);
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256; const cg = cv.getContext("2d"); cg.fillStyle = "#d9b27a"; cg.fillRect(0, 0, 256, 256); cg.fillStyle = "#e6c591"; cg.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 1800; i++) { cg.fillStyle = Math.random() < .5 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.09)"; cg.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
     cg.fillStyle = "#fff"; for (const x of [0, 85, 170, 250]) cg.fillRect(x, 0, 6, 256); cg.fillStyle = "rgba(255,255,255,.35)"; cg.fillRect(0, 0, 256, 5);
     const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1, 40); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const path = new T.Mesh(new T.PlaneGeometry(7.5, 200), new T.MeshLambertMaterial({map: tex, ...flat(1)})); path.rotation.x = -Math.PI / 2; path.position.y = .03; scene.add(path);
-    const edge = [], grass = S.floor(T, scene, "#7fd06a", 300);
+    const edge = [], grass = S.floor(T, scene, "#4f8a3f", 300);
     const DECO = [["f-balloon", 4.5, .64], ["f-mush", 4.2, .87], ["f-lolli", 5.5, .82], ["f-flag", 4, .95], ["f-tree", 5.5, .96], ["f-sign", 2.6, .79], ["f-trophy", 3.4, .64], ["f-island", 5, .79]];
-    const deco = []; /* 두 겹: 길 바로 옆(작게, 촘촘히) + 그 뒤(크게). 182m마다 되돌려 쓴다 */
-    for (let i = 0; i < 52; i++) { const far = i % 2, [nm, hh, aa] = DECO[(i * 3 + far) % DECO.length], k = far ? 1.5 : .85, m = S.prop(T, nm, hh * k, aa); m.position.set((i % 4 < 2 ? -1 : 1) * (far ? 11 + (i * 37 % 8) : 5.3 + (i * 13 % 3)), nm === "f-island" ? 3 + far * 3 : 0, -i * 3.5); scene.add(m); deco.push(m); }
-    { const fc = document.createElement("canvas"); fc.width = 64; fc.height = 32; const fg = fc.getContext("2d"); ["#ff7eb6", "#fff", "#7ed0ff", "#fff"].forEach((col, k) => { fg.fillStyle = col; fg.fillRect(k * 16, 0, 16, 32); }); const ft = new T.CanvasTexture(fc); ft.wrapS = T.RepeatWrapping; ft.repeat.set(50, 1); ft.colorSpace = T.SRGBColorSpace;
-      for (const sx of [-4.15, 4.15]) { const f = new T.Mesh(new T.BoxGeometry(.3, .55, 200), new T.MeshLambertMaterial({map: ft})); f.material.map.rotation = Math.PI / 2; f.material.map.center.set(.5, .5); f.position.set(sx, .28, 0); scene.add(f); edge.push(f); } } /* 길가 줄무늬 울타리 */
-    const arches = []; for (let i = 0; i < 4; i++) { const a = new T.Group(); ["#ff5b8a", "#ffd93d", "#4d8dff"].forEach((col, k) => { const r = new T.Mesh(new T.TorusGeometry(5.2 - k * .42, .22, 6, 20, Math.PI), new T.MeshLambertMaterial({color: col})); a.add(r); }); a.position.set(0, 0, -30 - i * 45.5); scene.add(a); arches.push(a); } /* 풍선 아치(무지개 문) */
+    // 트랙 양옆을 빈틈없이 두른다(카트 숲 마을 서킷의 그림을 다시 쓴다): 울타리 → 마을·관중석 → 먼 숲. 그림 한 장 너비만큼씩만 옮겨서 무늬가 미끄러지지 않는다
+    const walls = []; for (const [nm, aa, hh, off] of [["b-forest-fence", 7.31, 1.7, 4.25], ["b-forest-village", 4.25, 8, 7.2], ["b-forest-cliff", 3.75, 15, 12.5], ["b-forest-far", 3.68, 26, 19]]) { const tile = hh * aa, LEN = 260, tx = S.tex(T, nm).clone(); tx.wrapS = T.MirroredRepeatWrapping; tx.repeat.set(LEN / tile, 1); tx.needsUpdate = true; const m = new T.MeshBasicMaterial({map: tx, alphaTest: .5, side: T.DoubleSide});
+      for (const sd of [-1, 1]) { const w = new T.Mesh(new T.PlaneGeometry(LEN, hh), m); w.rotation.y = -sd * Math.PI / 2; w.position.set(sd * off, hh / 2, 0); w.userData.tile = tile * 2; scene.add(w); walls.push(w); } }
+    const deco = []; for (let i = 0; i < 22; i++) { const [nm, hh, aa] = DECO[i % (DECO.length - 1)], m = S.prop(T, nm, hh * .8, aa); m.position.set((i % 2 ? -1 : 1) * (5.2 + (i * 13 % 3) * .5), 0, -i * 8.3); scene.add(m); deco.push(m); } /* 울타리와 마을 사이 장식 */
+    const arches = []; for (let i = 0; i < 4; i++) { const a = new T.Group(); ["#ff5b8a", "#ffd93d", "#4d8dff"].forEach((col, k) => { const r = new T.Mesh(new T.TorusGeometry(4.6 - k * .42, .22, 6, 20, Math.PI), new T.MeshLambertMaterial({color: col})); a.add(r); }); a.position.set(0, 0, -30 - i * 45.5); scene.add(a); arches.push(a); } /* 풍선 아치(무지개 문) */
     // 내 캐릭터: 뒤에서 본 달리는 학생(6장짜리 달리기 그림을 차례로 보여 준다)
     const rt = S.tex(T, "chibi6").clone(); rt.repeat.set(1 / 6, 1); const me = new T.Group(), body = new T.Sprite(new T.SpriteMaterial({map: rt, transparent: true, alphaTest: .25})); body.center.set(.5, 0); body.scale.set(3.5 * .545, 3.5, 1); me.add(body); scene.add(me);
     const shadow = new T.Mesh(new T.CircleGeometry(.55, 16), new T.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .25, depthWrite: false, ...flat(3)})); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
@@ -52,7 +52,12 @@ export const G3D = {
         const lines = o.length > 6 ? [o.slice(0, Math.ceil(o.length / 2)), o.slice(Math.ceil(o.length / 2))] : [o]; fg.fillStyle = "#fff"; fg.textAlign = "center"; fg.textBaseline = "middle"; fg.font = `bold ${o.length > 6 ? 46 : o.length > 3 ? 58 : 80}px sans-serif`; lines.forEach((ln, k) => fg.fillText(ln.trim(), 128, 128 + (k - (lines.length - 1) / 2) * 62, 232));
         const ft = new T.CanvasTexture(fc); ft.colorSpace = T.SRGBColorSpace; const mat2 = new T.Mesh(new T.PlaneGeometry(2.2, 2.2), new T.MeshBasicMaterial({map: ft, ...flat(2)})); mat2.rotation.x = -Math.PI / 2; mat2.position.set(lanes3[j], .06, 2.4); mat2.visible = false; grp.add(mat2); tags.push(mat2); });
       grp.position.z = -z; scene.add(grp); return {z, q, ans: opts.indexOf(q.opts[0]), grp, doors, tags, shown: false, wrong: 0}; };
-    const course = (from, to) => { for (let z = from; z < to; z += 13 + Math.random() * 4) { if (Math.random() < .4) { const m = new T.Group(); for (const hx of lanes3) { const hd = S.prop(T, "hurdle", 1.35, 1.74); hd.position.x = hx; m.add(hd); }
+    const ballTex = (() => { const bc = document.createElement("canvas"); bc.width = bc.height = 64; const bg = bc.getContext("2d"); bg.fillStyle = "#ff5b8a"; bg.fillRect(0, 0, 64, 64); bg.fillStyle = "#fff"; for (let k = 0; k < 4; k++) bg.fillRect(0, k * 16, 64, 7); const bt = new T.CanvasTexture(bc); bt.colorSpace = T.SRGBColorSpace; return bt; })(), ballGeo = new T.SphereGeometry(.85, 12, 9), ballMat = new T.MeshLambertMaterial({map: ballTex}), ringMat = new T.MeshBasicMaterial({color: 0xff3b3b, transparent: true, opacity: .55, depthWrite: false, ...flat(2)});
+    // 굴러오는 공(앞에서) · 좌우로 오가는 막대(옆에서) · 떨어지는 블록(위에서)
+    const mkRoll = z => { const ln = Math.floor(Math.random() * 3), m = new T.Mesh(ballGeo, ballMat); m.position.set(lanes3[ln], .85, -z - 26); scene.add(m); items.push({z: z + 26, m, lane: ln, roll: true}); };
+    const mkSweep = z => { const m = new T.Group(), bar = box(2.3, .45, .45, 0xffd400), rail = box(7.4, .12, .2, 0x444444); bar.position.y = .5; rail.position.y = .1; m.add(rail, bar); for (const sx of [-3.7, 3.7]) { const post = box(.3, 1, .3, 0x444444); post.position.set(sx, .5, 0); m.add(post); } m.position.set(0, 0, -z); scene.add(m); items.push({z, m, bar, sweep: true, x: 0, ph: Math.random() * 6}); };
+    const mkDrop = z => { const ln = Math.floor(Math.random() * 3), m = new T.Group(), bk = S.prop(T, "brick", 1.9, 1.21), ring = new T.Mesh(new T.CircleGeometry(1, 18), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = .08; bk.position.y = 11; m.add(ring, bk); m.position.set(lanes3[ln], 0, -z); scene.add(m); items.push({z, m, bk, lane: ln, drop: true, y: 11}); };
+    const course = (from, to) => { for (let z = from; z < to; z += 13 + Math.random() * 4) { const kind = Math.random(); if (kind < .14) mkRoll(z); else if (kind < .28) mkSweep(z); else if (kind < .4) mkDrop(z); else if (kind < .6) { const m = new T.Group(); for (const hx of lanes3) { const hd = S.prop(T, "hurdle", 1.35, 1.74); hd.position.x = hx; m.add(hd); }
           const warn = label(T, "⬆ 점프!", {w: 2.6, h: .8, bg: "#ffd400ee", fg: "#111", font: 70}); warn.position.set(0, 2.1, 0); m.add(warn); m.position.set(0, 0, -z); scene.add(m); items.push({z, m, hurdle: true}); }
         else { const free = Math.floor(Math.random() * 3); for (let j = 0; j < 3; j++) if (j !== free && Math.random() < .7) { const m = S.prop(T, "brick", 1.9, 1.21); m.position.set(lanes3[j], 0, -z); scene.add(m); items.push({z, m, lane: j}); }
           if (Math.random() < .55) { const pm = new T.Mesh(padGeo, padMat); pm.rotation.x = -Math.PI / 2; pm.position.set(lanes3[free], .07, -z); scene.add(pm); items.push({z, m: pm, lane: free, pad: true}); } /* 빈 줄에 번개 발판 */
@@ -62,7 +67,7 @@ export const G3D = {
     const nextGate = from => { const z = from + 100; /* 문 사이를 길게: 달리는 구간이 충분히 있게 */ course(from + 13, z - SEE - 4); gate = mkGate(z); };
     nextGate(8); c.banner("🏃 준비!");
     const steer = k => { if (!stun) lane = Math.max(0, Math.min(2, lane + k)); }, jump = () => { if (stun || jumps >= 2) return; jumps++; vy = jumps === 1 ? 8.5 : 7.5; sfx("tap"); if (jumps === 2) c.toast("⬆⬆ 이중 점프!", true); }; let jumps = 0; /* 공중에서 한 번 더 뛸 수 있다 */
-    steerUI(c, [["-1", "◀"], ["1", "▶"], ["j", "⬆"]]); c.ui.insertAdjacentHTML("beforeend", `<div class="runhow"><b>이렇게 달려요</b><p><i>◀ ▶</i>줄 바꾸기 — 🧱 블록 피하기</p><p><i>⬆</i>점프 — 허들 넘기 (두 번 = 이중 점프)</p><p><i>⚡</i>번개 발판 = 부스터!</p><p><i>🚪</i>정답이 적힌 문으로</p><u>3</u></div>`); const howEl = c.ui.querySelector(".runhow"); c.ui.querySelector(".pad3")?.classList.add("split"); /* 패드에서 양손으로: 왼쪽 아래 ◀▶, 오른쪽 아래 큰 점프 */ c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); b.dataset.k === "j" ? jump() : steer(+b.dataset.k); });
+    steerUI(c, [["-1", "◀"], ["1", "▶"], ["j", "⬆"]]); c.ui.insertAdjacentHTML("beforeend", `<div class="runhow"><b>이렇게 달려요</b><p><i>◀ ▶</i>줄 바꾸기 — 블록·굴러오는 공 피하기</p><p><i>⬆</i>점프 — 허들·움직이는 막대 넘기</p><p><i>🔴</i>빨간 동그라미 = 블록이 떨어져요</p><p><i>⚡</i>번개 발판 = 부스터!</p><p><i>🚪</i>정답이 적힌 문으로</p><u>3</u></div>`); const howEl = c.ui.querySelector(".runhow"); c.ui.querySelector(".pad3")?.classList.add("split"); /* 패드에서 양손으로: 왼쪽 아래 ◀▶, 오른쪽 아래 큰 점프 */ c.ui.querySelectorAll("[data-k]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); b.dataset.k === "j" ? jump() : steer(+b.dataset.k); });
     c.on(window, "pointerdown", e => { if (e.target.closest("button")) return; const f = e.clientX / c.W(); f < .33 ? steer(-1) : f > .67 ? steer(1) : jump(); });
     c.on(window, "keydown", e => { if (e.key === "ArrowLeft") steer(-1); if (e.key === "ArrowRight") steer(1); if (e.code === "Space" || e.key === "ArrowUp") jump(); });
     return {update(dt, t) {
@@ -76,7 +81,11 @@ export const G3D = {
         else { const dr = gate.doors[lane]; dr.material.color.setHex(0x555555); gate.wrong++; d = gate.z - 4.5; stun = .5; c.toast("쿵! 틀린 문 — 다른 문으로!", false); } }
       for (const o of items) { if (o.pad) { if (!o.hit && Math.abs(o.z - d) < 1.7 && Math.abs(lanes3[o.lane] - lx) < 1.1 && y < .6) { o.hit = true; boost = 2.6; slow = 0; c.add(15); c.toast("⚡ 부스터! 쌩—", true); zap(true); } continue; }
         if (o.coin) { if (!o.hit && Math.abs(o.z - d) < .8 && Math.abs(lanes3[o.lane] - lx) < 1.1) { o.hit = true; o.m.visible = false; c.add(10); sfx("take"); } continue; }
-        if (o.hit || Math.abs(o.z - d) > (boost ? 1.4 : .8)) continue; if (o.hurdle ? y < .8 : Math.abs(lanes3[o.lane] - lx) < 1.3 && y < 1.7) { o.hit = true; slow = .9; boost = 0; c.add(-5); c.toast(o.hurdle ? "앗! 허들에 걸림 — ⬆ 점프" : "앗! 블록에 쿵 — ◀ ▶", false); o.m.material ? o.m.material.color.setHex(0x777777) : (o.m.rotation.z = .5); } }
+        if (o.roll) { if (d > o.z - 50) { o.z -= 6.5 * dt; o.m.position.z = -o.z; o.m.rotation.x += dt * 7; } } /* 가까워지면 내 쪽으로 굴러온다 */
+        else if (o.sweep) { o.x = Math.sin(t / 520 + o.ph) * 2.5; o.bar.position.x = o.x; }
+        else if (o.drop) { if (d > o.z - 14 && o.y > 0) { o.y = Math.max(0, o.y - 17 * dt); o.bk.position.y = o.y; } }
+        if (o.hit || Math.abs(o.z - d) > (boost ? 1.4 : .8)) continue;
+        if (o.hurdle ? y < .8 : o.roll ? Math.abs(lanes3[o.lane] - lx) < 1.25 && y < 1.5 : o.sweep ? Math.abs(o.x - lx) < 1.45 && y < .9 : o.drop ? o.y < 2 && Math.abs(lanes3[o.lane] - lx) < 1.3 && y < 1.7 : Math.abs(lanes3[o.lane] - lx) < 1.3 && y < 1.7) { o.hit = true; slow = .9; boost = 0; c.add(-5); c.toast(o.hurdle ? "앗! 허들에 걸림 — ⬆ 점프" : o.roll ? "앗! 굴러온 공에 쿵 — 줄을 바꿔요" : o.sweep ? "앗! 막대에 걸림 — ⬆ 점프하거나 피해요" : o.drop ? "앗! 떨어진 블록 — 빨간 동그라미를 피해요" : "앗! 블록에 쿵 — ◀ ▶", false); o.m.material ? o.m.material.color.setHex(0x777777) : (o.m.rotation.z = .5); } }
       items = items.filter(o => { if (o.z < d - 8) { scene.remove(o.m); return false; } return true; });
       gave += d - d0; if (gave >= 2) { c.add(2); gave -= 2; }
       // 그리기
@@ -84,7 +93,7 @@ export const G3D = {
       aura.visible = boost > 0 && !near; if (aura.visible) { aura.position.set(lx, y + 1.2, -d + .6); aura.scale.setScalar(3 + Math.random()); }
       { const f = boost && !near ? 86 : 70; if (Math.abs(camera.fov - f) > .3) { camera.fov += (f - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); } }
       camera.position.set(lx * .45, 7.2, -d + 8.5); camera.lookAt(lx * .45, 0, -d - 13); pano.follow(0, -d);
-      const snap = -Math.floor(d / 5) * 5 - 80; path.position.z = snap; edge.forEach(e => e.position.z = snap); grass.follow(-d + 60); deco.forEach(o => { if (o.position.z > -d + 12) o.position.z -= 182; }); arches.forEach(o => { if (o.position.z > -d + 10) o.position.z -= 182; });
+      const snap = -Math.floor(d / 5) * 5 - 80; path.position.z = snap; edge.forEach(e => e.position.z = snap); grass.follow(-d + 60); walls.forEach(w => { w.position.z = -Math.floor(d / w.userData.tile) * w.userData.tile - 90; }); deco.forEach(o => { if (o.position.z > -d + 12) o.position.z -= 182; }); arches.forEach(o => { if (o.position.z > -d + 1) o.position.z -= 182; }); /* 카메라 앞을 가리기 전에 뒤로 돌린다 */
     }};
   }},
 
