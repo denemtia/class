@@ -22,19 +22,21 @@ export const G3D = {
   // 🧱 블록 오비 런: 위에서 내려다보는 3인칭. 블록은 피하고 허들은 점프, 문 앞에서 문제가 나오면 정답 문으로
   run: {name: "블록 오비 런", icon: "🧱", view: "3D", bg: "run", how: "위에서 내려다보며 달려요! <b>◀ ▶</b>로 줄을 바꿔 주황 블록을 피하고, <b>⬆ 점프</b>로 낮은 허들을 넘어요(공중에서 한 번 더 누르면 <b>이중 점프</b>). <b>문 앞</b>에 가면 문제가 나와요 — <b>정답이 적힌 문</b>으로 들어가면 문이 부서져요!", start(c) {
     const {T, scene, camera} = c; sky(T, scene, "#5ec8ff", "#cfeecb", [60, 170]); const pano = S.panorama(T, scene, "pano-fairy", {w: 520, dist: 150, horizon: .2, sky: "#4aa3f5", wide: true});
+    // 바닥에 겹쳐 놓는 면(길 → 답 발판 → 그림자): 높이를 서로 다르게 하고 polygonOffset으로 순서를 못 박는다. 길과 답 발판이 같은 높이라 패드에서 번갈아 비쳐 지지직거렸고, 그림자는 길 밑에 깔려 안 보였다
+    const flat = n => ({polygonOffset: true, polygonOffsetFactor: -2 * n, polygonOffsetUnits: -4 * n});
     const mat = (col, o) => new T.MeshLambertMaterial({color: col, flatShading: true, ...o}), box = (w, h, d, col) => new T.Mesh(new T.BoxGeometry(w, h, d), mat(col));
     // 길: 잔디밭 위의 육상 트랙(3레인). 무늬가 미끄러지지 않게 5m 단위로만 옮긴다
     const cv = document.createElement("canvas"); cv.width = cv.height = 256; const cg = cv.getContext("2d"); cg.fillStyle = "#ffb8d9"; cg.fillRect(0, 0, 256, 256); cg.fillStyle = "#ffd0e6"; cg.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 1800; i++) { cg.fillStyle = Math.random() < .5 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.09)"; cg.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
     cg.fillStyle = "#fff"; for (const x of [0, 85, 170, 250]) cg.fillRect(x, 0, 6, 256); cg.fillStyle = "rgba(255,255,255,.35)"; cg.fillRect(0, 0, 256, 5);
     const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1, 40); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
-    const path = new T.Mesh(new T.PlaneGeometry(7.5, 200), new T.MeshLambertMaterial({map: tex})); path.rotation.x = -Math.PI / 2; path.position.y = .03; scene.add(path);
+    const path = new T.Mesh(new T.PlaneGeometry(7.5, 200), new T.MeshLambertMaterial({map: tex, ...flat(1)})); path.rotation.x = -Math.PI / 2; path.position.y = .03; scene.add(path);
     const edge = [], grass = S.floor(T, scene, "#7fd06a", 300);
     const DECO = [["f-balloon", 4.5, .64], ["f-mush", 4.2, .87], ["f-lolli", 5.5, .82], ["f-flag", 4, .95], ["f-tree", 5.5, .96], ["f-sign", 2.6, .79], ["f-trophy", 3.4, .64], ["f-island", 5, .79]];
     const deco = []; for (let i = 0; i < 26; i++) { const [nm, hh, aa] = DECO[i % DECO.length], m = S.prop(T, nm, hh, aa); m.position.set((i % 2 ? -1 : 1) * (5.6 + (i * 37 % 9)), nm === "f-island" ? 3 : 0, -i * 7); scene.add(m); deco.push(m); }
     // 내 캐릭터: 뒤에서 본 달리는 학생(6장짜리 달리기 그림을 차례로 보여 준다)
     const rt = S.tex(T, "chibi6").clone(); rt.repeat.set(1 / 6, 1); const me = new T.Group(), body = new T.Sprite(new T.SpriteMaterial({map: rt, transparent: true, alphaTest: .25})); body.center.set(.5, 0); body.scale.set(3.5 * .545, 3.5, 1); me.add(body); scene.add(me);
-    const shadow = new T.Mesh(new T.CircleGeometry(.55, 16), new T.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .25})); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+    const shadow = new T.Mesh(new T.CircleGeometry(.55, 16), new T.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .25, depthWrite: false, ...flat(3)})); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
     const SEE = 26; let passed = 0, d = 0, lane = 1, lx = 0, y = 0, vy = 0, stun = 0, slow = 0, gave = 0, items = [], gate = null, genTo = 12;
     const mkGate = z => { const q = pick(MCQ), opts = shuffle(q.opts), grp = new T.Group(), doors = [], tags = [];
       for (const x of [-3.7, -1.2, 1.2, 3.7]) { const p = box(.4, 3.2, .5, 0xffffff); p.position.set(x, 1.6, 0); grp.add(p); }
@@ -44,7 +46,7 @@ export const G3D = {
         // 위에서 내려다보니까 답은 문 앞 바닥에도 크게 적는다
         const fc = document.createElement("canvas"); fc.width = fc.height = 256; const fg = fc.getContext("2d"); fg.fillStyle = ["#ff5b8a", "#4d8dff", "#ffb23d"][j]; fg.beginPath(); fg.roundRect(6, 6, 244, 244, 28); fg.fill(); fg.strokeStyle = "#fff"; fg.lineWidth = 10; fg.stroke();
         const lines = o.length > 6 ? [o.slice(0, Math.ceil(o.length / 2)), o.slice(Math.ceil(o.length / 2))] : [o]; fg.fillStyle = "#fff"; fg.textAlign = "center"; fg.textBaseline = "middle"; fg.font = `bold ${o.length > 6 ? 46 : o.length > 3 ? 58 : 80}px sans-serif`; lines.forEach((ln, k) => fg.fillText(ln.trim(), 128, 128 + (k - (lines.length - 1) / 2) * 62, 232));
-        const ft = new T.CanvasTexture(fc); ft.colorSpace = T.SRGBColorSpace; const mat2 = new T.Mesh(new T.PlaneGeometry(2.2, 2.2), new T.MeshBasicMaterial({map: ft})); mat2.rotation.x = -Math.PI / 2; mat2.position.set(lanes3[j], .03, 2.4); mat2.visible = false; grp.add(mat2); tags.push(mat2); });
+        const ft = new T.CanvasTexture(fc); ft.colorSpace = T.SRGBColorSpace; const mat2 = new T.Mesh(new T.PlaneGeometry(2.2, 2.2), new T.MeshBasicMaterial({map: ft, ...flat(2)})); mat2.rotation.x = -Math.PI / 2; mat2.position.set(lanes3[j], .06, 2.4); mat2.visible = false; grp.add(mat2); tags.push(mat2); });
       grp.position.z = -z; scene.add(grp); return {z, q, ans: opts.indexOf(q.opts[0]), grp, doors, tags, shown: false, wrong: 0}; };
     const course = (from, to) => { for (let z = from; z < to; z += 13 + Math.random() * 4) { if (Math.random() < .4) { const m = new T.Group(); for (const hx of lanes3) { const hd = S.prop(T, "hurdle", 1.35, 1.74); hd.position.x = hx; m.add(hd); }
           const warn = label(T, "⬆ 점프!", {w: 2.6, h: .8, bg: "#ffd400ee", fg: "#111", font: 70}); warn.position.set(0, 2.1, 0); m.add(warn); m.position.set(0, 0, -z); scene.add(m); items.push({z, m, hurdle: true}); }
@@ -69,7 +71,7 @@ export const G3D = {
       items = items.filter(o => { if (o.z < d - 8) { scene.remove(o.m); return false; } return true; });
       gave += d - d0; if (gave >= 2) { c.add(2); gave -= 2; }
       // 그리기
-      me.position.set(lx, y, -d); if (sp) rt.offset.x = Math.floor(d * 1.6 % 6) / 6; body.material.rotation = slow ? Math.sin(t / 50) * .25 : 0; shadow.position.set(lx, .02, -d); shadow.scale.setScalar(1 - y * .25);
+      me.position.set(lx, y, -d); if (sp) rt.offset.x = Math.floor(d * 1.6 % 6) / 6; body.material.rotation = slow ? Math.sin(t / 50) * .25 : 0; shadow.position.set(lx, .09, -d); shadow.scale.setScalar(1 - y * .25);
       camera.position.set(lx * .45, 7.2, -d + 8.5); camera.lookAt(lx * .45, 0, -d - 13); pano.follow(0, -d);
       const snap = -Math.floor(d / 5) * 5 - 80; path.position.z = snap; edge.forEach(e => e.position.z = snap); grass.follow(-d + 60); deco.forEach(o => { if (o.position.z > -d + 12) o.position.z -= 182; });
     }};
