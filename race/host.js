@@ -109,9 +109,9 @@ function endView(ps) {
 }
 // ── 학생 관리: 이름 바꾸기 · 내보내기 · 딴짓 감시 ──
 function mngList(ps) {
-  const sig = JSON.stringify(ps.map(p => [p.uid, p.name, p.no, p.on, p.away, p.awayN]));
+  const sig = JSON.stringify(ps.map(p => [p.uid, p.name, p.no, p.on, p.away, p.awayN, p.err && p.err.t]));
   if ($("mng-list").dataset.sig === sig) return; $("mng-list").dataset.sig = sig;
-  $("mng-list").innerHTML = ps.length ? ps.sort((a, b) => (b.away - a.away) || a.no - b.no).map(p => `<div class="mrow${p.away ? " away" : ""}"><img src="${face(p.ava)}" alt=""><b>${p.no}번</b><span>${esc(p.name)}</span>${flag(p) || `<i class="st ok">✅ 참여 중</i>`}
+  $("mng-list").innerHTML = ps.length ? ps.sort((a, b) => (b.away - a.away) || a.no - b.no).map(p => `<div class="mrow${p.away ? " away" : ""}"><img src="${face(p.ava)}" alt=""><b>${p.no}번</b><span>${esc(p.name)}${p.err ? `<small style="display:block;font-size:12px;color:#ffcf7a;white-space:normal" title="${esc(p.err.ua || "")}">⚠ ${esc(p.err.g || "")}: ${esc(p.err.m || "")}${p.err.n ? ` · 다시 띄움 ${p.err.n}번` : ""}</small>` : ""}</span>${flag(p) || `<i class="st ok">✅ 참여 중</i>`}
     <button type="button" class="btn ghost" data-ren="${p.uid}">✏️ 이름</button><button type="button" class="btn ghost kick" data-kick="${p.uid}">🚪 내보내기</button></div>`).join("") : `<p>아직 들어온 학생이 없어요.</p>`;
 }
 $("b-mng").onclick = () => { $("mng").hidden = false; $("mng-list").dataset.sig = ""; mngList(players()); };
