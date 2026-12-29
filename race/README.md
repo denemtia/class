@@ -15,3 +15,5 @@
 
 - 3D 모델: `assets/`(Kenney CC0, `assets/NOTICE.md`)를 `assets.js`의 `asset(T, "racing/vehicle-truck-red", {size, rotY, fallback})`로 쓴다. 1인칭 조종석은 `img/cockpit-*.webp`를 `#gui`에 겹친다(`.cockpit`, `.swheel`).
 - 한 게임만 찍어 보기: `node tests/one.mjs <게임id> <초,초> [초:키,...]`.
+
+- 카트 아이템 7종: 부스터·방패·기름·무적 질주 + 번개(다른 친구 모두 잠깐 느려짐, `rp.z=[번호, 시각]`을 보고 각 기기가 스스로 느려진다)·자석(6초 동안 1등이 아니면 빨라짐)·문제 찬스(바로 문제). 점검: `?try=liverace&item=z`처럼 주면 상자에서 늘 그 아이템이 나온다.
