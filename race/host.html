@@ -71,13 +71,14 @@ header{gap:8px;padding:0 10px}header h1,header #info,header .btn{white-space:now
 <body>
 <div id="bg"></div>
 <header><h1>🎉 기술 파티</h1><span id="info"></span>
+  <select id="b-class" class="btn ghost" title="반 고르기 — 반마다 수업 코드(QR)가 따로예요" style="max-width:11em"></select>
   <select id="b-one" class="btn ghost" title="할 게임 고르기" style="max-width:15em"></select>
   <button id="b-start" class="btn" type="button">▶ 파티 시작 (5게임)</button>
   <select id="b-topic" class="btn ghost" title="문제 범위(학년별)"><option value="all">📚 문제: 전체</option><option value="t">🚗 수송 기술만</option><option value="c">📡 정보 통신만</option></select>
   <button id="b-skip" class="btn ghost" type="button" hidden>다음 단계 ⏭</button>
   <button id="b-try" class="btn ghost" type="button">🎮 게임 미리 해보기</button>
   <button id="b-mng" class="btn ghost" type="button">👥 학생 관리</button>
-  <button id="b-new" class="btn ghost" type="button">새 코드</button>
+  <button id="b-new" class="btn ghost" type="button" title="이 반의 수업 코드(QR)를 새로 만들어요">🔄 새 코드</button>
   <button id="b-snd" class="btn ghost" type="button" title="배경 음악 켜기/끄기">🔊</button></header>
 <main>
   <section id="lobby" class="view"><div id="qrbox"><div id="qr"></div><p>수업 코드</p><p id="code"></p><small>QR로 들어와 번호·이름·캐릭터를 고르면 여기에 나타나요</small></div>
@@ -87,7 +88,7 @@ header{gap:8px;padding:0 10px}header h1,header #info,header .btn{white-space:now
   <section id="end" class="view" hidden><p class="big">🏆 오늘의 기술 파티 순위</p><div id="podium"></div><div id="rest" style="font-size:20px;max-width:1100px;text-align:center"></div></section>
 </main>
 <div id="try" hidden><div class="tbox"><div class="mhead"><b>🎮 게임 미리 해보기</b><small>점검용 · 점수는 저장되지 않아요</small><button id="try-back" class="btn ghost" type="button" hidden>◀ 목록</button><button id="try-x" class="btn" type="button">닫기</button></div><div id="try-list"></div><iframe id="try-frame" hidden title="게임 미리 해보기"></iframe></div></div>
-<div id="mng" hidden><div class="mbox"><div class="mhead"><b>👥 학생 관리</b><small>👀 다른 화면 = 지금 다른 앱·탭을 보는 중 · 이탈 N번 = 게임 화면을 떠난 횟수</small><button id="mng-x" class="btn" type="button">닫기</button></div><div id="mng-list"></div></div></div>
+<div id="mng" hidden><div class="mbox"><div class="mhead"><b>👥 학생 관리</b><small>👀 다른 화면 = 지금 다른 앱·탭을 보는 중 · 이탈 N번 = 게임 화면을 떠난 횟수</small><button id="mng-reload" class="btn ghost" type="button">🔄 전체 새로고침</button><button id="mng-kickall" class="btn ghost" type="button">🚪 전체 내보내기</button><button id="mng-x" class="btn" type="button">닫기</button></div><div id="mng-list"></div></div></div>
 <script src="../common.js"></script>
 <script src="../qrcode.js"></script>
 <script type="module" src="host.js"></script>
