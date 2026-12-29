@@ -135,20 +135,30 @@ async function play(i, gid, endAt) {
       clearTimeout(rpT); if (Date.now() - lastRp >= gap) go(); else if (key !== lastKey) rpT = setTimeout(go, gap - (Date.now() - lastRp)); },
     on: (o, ev, fn) => { o.addEventListener(ev, fn); offs.push(() => o.removeEventListener(ev, fn)); }};
   // 예외 처리: 3D를 못 쓰는 기기는 2D 게임으로 바꾸고, 게임이 멈추면 안내만 띄우고 점수·시간표는 그대로 간다
-  const oops = why => { console.error(why && (why.stack || why)); if (ui.querySelector(".oops")) return; game = null; ui.insertAdjacentHTML("beforeend", `<div class="oops"><b>😵</b>이 게임에 문제가 생겼어요.<br>지금까지 점수는 그대로예요 — 다음 게임을 기다려요!</div>`); };
+  // 게임에 문제가 생기면: ① 무슨 일인지 선생님 화면에 남기고(report) ② 그 자리에서 게임을 다시 띄워 본다(retry, 두 번까지) ③ 그래도 안 되면 안내만 띄운다(oops)
+  let boots = 0, busy = false, errN = 0; const said = new Set();
+  const report = why => { const m = String(why && (why.message || why)).slice(0, 140); console.error(why && (why.stack || why)); if (!net || solo || said.has(m) || said.size >= 3) return; said.add(m);
+    net.db.update(net.me, {err: {g: G.name, m, n: boots, t: net.db.serverTimestamp(), ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+/g, "").slice(0, 90)}}).catch(() => {}); };
+  const retry = async why => { report(why); if (done || busy) return; if (++boots > 2) return oops(why); busy = true;
+    try { game && game.stop && game.stop(); } catch {} game = null; offs.splice(0).forEach(f => f()); ui.innerHTML = ""; errN = 0;
+    if (is3) { try { ctx.renderer.dispose(); } catch {} Q = Math.max(.5, Math.min(Q, .75)); try { sessionStorage.partyQ = Q; } catch {} /* 3D 화면이 꺼졌으면 메모리가 모자란 것 → 해상도를 낮춰 다시 */
+      try { three3 = await getThree(); } catch (e) { busy = false; return oops(e); } cv3 = $("cv3"); cv3.hidden = false; }
+    busy = false; if (done) return; setup(); ctx.toast("화면을 다시 불러왔어요 — 점수는 그대로예요", false); };
+  const oops = why => { report(why); if (ui.querySelector(".oops")) return; game = null; ui.insertAdjacentHTML("beforeend", `<div class="oops"><b>😵</b>이 게임에 문제가 생겼어요.<br>지금까지 점수는 그대로예요 — 다음 게임을 기다려요!</div>`); };
   let game = null, three3 = null;
   if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["catch", "tower", "fiber", "cross"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요", false); } }
   const is3 = G.view === "3D"; cv3 = $("cv3"); cv.hidden = is3; cv3.hidden = !is3;
   const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (ctx.renderer) { ctx.renderer.setPixelRatio(r); ctx.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
-  if (is3) { const {T, renderer} = three3; ctx.on(cv3, "webglcontextlost", e => { e.preventDefault(); oops("webgl context lost"); }); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
-  fit(); ctx.on(window, "resize", fit);
-  try { game = G.start(ctx); } catch (e) { oops(e); }
+  const setup = () => { if (is3) { const {T, renderer} = three3; ctx.on(cv3, "webglcontextlost", e => { e.preventDefault(); retry("webgl context lost"); }); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
+    fit(); ctx.on(window, "resize", fit);
+    try { game = G.start(ctx); } catch (e) { retry(e); } };
+  setup();
   let last = performance.now(), raf = 0, slowN = 0, slowT = 0;
   const slowT0 = last; const frame = t => { if (done) return; const dt = Math.max(0, Math.min(.05, (t - last) / 1000)), prev = last; last = Math.max(last, t);
     // 느린 기기: 3초 평균이 초당 24장 아래면 그리는 해상도를 한 단계 낮춘다(최저 절반). 탭을 닫기 전까지 기억한다
     if (!NODRAW && t - prev < 250 && t - slowT0 > 1500) { slowN++; slowT += t - prev; if (slowT > 3000) { if (slowN / slowT * 1000 < 24 && Q > .5) { Q = Math.max(.5, Q * .75); try { sessionStorage.partyQ = Q; } catch {} fit(); } slowN = slowT = 0; } }
     if (NODRAW && (nd = (nd + 1) % 6)) { raf = requestAnimationFrame(frame); return; } /* 부하 시험용 가짜 학생: 6프레임에 한 번만 계산하고 그림은 안 그린다 */
-    const p0 = performance.now(); let p1 = p0; try { game && game.update(NODRAW ? Math.min(.1, dt * 6) : dt, t); p1 = performance.now(); if (is3 && game && !NODRAW) ctx.renderer.render(ctx.scene, ctx.camera); } catch (e) { oops(e); } if (FPS) { upMs += p1 - p0; drMs += performance.now() - p1; }
+    const p0 = performance.now(); let p1 = p0; try { game && game.update(NODRAW ? Math.min(.1, dt * 6) : dt, t); p1 = performance.now(); if (is3 && game && !NODRAW) ctx.renderer.render(ctx.scene, ctx.camera); errN = 0; } catch (e) { if (!errN++) report(e); if (errN > 30) retry(e); } /* 한두 프레임의 오류는 넘기고, 30프레임 내리 실패하면 다시 띄운다 */ if (FPS) { upMs += p1 - p0; drMs += performance.now() - p1; }
     if (FPS) { fpsN++; if (t - fpsT > 1000) { $("net").textContent = `${fpsN}fps · 계산 ${(upMs / fpsN).toFixed(1)}ms · 그리기 ${(drMs / fpsN).toFixed(1)}ms · 통신 ${netN}번 ${netMs.toFixed(0)}ms/초` + (is3 ? ` · ${ctx.renderer.info.render.calls}번 그림` : ""); console.log("FPS", G.name, Object.keys(roomV).length + "명", $("net").textContent); fpsN = 0; fpsT = t; upMs = drMs = netMs = netN = 0; } } /* 주소에 ?fps=1 을 붙이면 성능 표시 */
     const left = Math.max(0, Math.ceil((endAt - now()) / 1000)); const tv = left >= 60 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : `⏱ ${left}`, bv = Math.round(Math.min(100, (1 - (endAt - now()) / (playLen(gid) * 1000)) * 100)); if (tv !== timerV) $("timer").textContent = timerV = tv; if (bv !== barV) $("bar").style.width = (barV = bv) + "%"; /* 화면 글자는 바뀔 때만 고친다 */
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
