@@ -294,4 +294,77 @@ export const G2B = {
       for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; g.globalAlpha = Math.max(0, p.t / .7); text(g, p.e, p.x, p.y, 20); } g.globalAlpha = 1; for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1); g.restore();
     }};
   }},
+  // 📦 화물 10톤 묶기: 숫자(톤)가 적힌 화물을 네모로 묶어 합이 딱 10이면 트럭이 싣고 떠난다. 넘으면 과적이라 못 떠난다
+  cargo10: {topic: "t", name: "화물 10톤 묶기", icon: "📦", view: "2D", bg: "city", how: "화물차 한 대에는 <b>딱 10톤</b>만 실어요(더 실으면 <b>과적</b> — 위험해서 못 떠나요). 화물 위를 <b>손가락으로 끌어 네모로 묶어</b> 숫자의 합이 <b>10</b>이 되면 🚚 출발! 화물을 많이 묶을수록 점수가 커요. 가끔 나오는 <b>보너스 퀴즈</b>도 맞혀요.", start(c) {
+    const COLS = 10, ROWS = 6, quiz = quizPop(c, 20); let grid = [], sel = null, trucks = 0, el = 0; const pops = [];
+    const fill = () => { grid = Array.from({length: ROWS}, () => Array.from({length: COLS}, () => 1 + R(9))); };
+    const lay = () => { const w = c.W(), h = c.H(), top = 104, cs = Math.floor(Math.min((w - 16) / COLS, (h - top - 14) / ROWS)); return {cs, x0: (w - cs * COLS) / 2, y0: top + (h - top - 14 - cs * ROWS) / 2}; };
+    const cellAt = e => { const {cs, x0, y0} = lay(); return [Math.max(0, Math.min(ROWS - 1, Math.floor((e.clientY - y0) / cs))), Math.max(0, Math.min(COLS - 1, Math.floor((e.clientX - x0) / cs)))]; };
+    const boxOf = s => ({r0: Math.min(s.a[0], s.b[0]), r1: Math.max(s.a[0], s.b[0]), c0: Math.min(s.a[1], s.b[1]), c1: Math.max(s.a[1], s.b[1])});
+    const sumOf = b => { let s = 0, n = 0; for (let r = b.r0; r <= b.r1; r++) for (let q = b.c0; q <= b.c1; q++) if (grid[r][q]) { s += grid[r][q]; n++; } return [s, n]; };
+    // 묶을 수 있는 네모가 하나라도 남았나(없으면 새 화물을 받는다)
+    const anyMove = () => { for (let r0 = 0; r0 < ROWS; r0++) for (let c0 = 0; c0 < COLS; c0++) for (let r1 = r0; r1 < ROWS; r1++) for (let c1 = c0; c1 < COLS; c1++) { const [s] = sumOf({r0, r1, c0, c1}); if (s === 10) return true; if (s > 10) break; } return false; };
+    fill(); c.banner("🚚 화물을 끌어서 묶어요 — 합이 딱 10톤!");
+    c.on(window, "pointerdown", e => { if (e.target.closest?.("button")) return; const a = cellAt(e); sel = {a, b: a}; });
+    c.on(window, "pointermove", e => { if (sel) sel.b = cellAt(e); });
+    const up = () => { if (!sel) return; const b = boxOf(sel), [s, n] = sumOf(b); sel = null; if (!n) return;
+      if (s === 10) { const {cs, x0, y0} = lay(); for (let r = b.r0; r <= b.r1; r++) for (let q = b.c0; q <= b.c1; q++) if (grid[r][q]) { pops.push({x: x0 + (q + .5) * cs, y: y0 + (r + .5) * cs, t: .5}); grid[r][q] = 0; }
+        trucks++; const pt = n * 15 + (n >= 3 ? 20 : 0) + (n >= 4 ? 30 : 0); c.add(pt); c.toast(`🚚 딱 10톤! ${trucks}대째 출발 +${pt}`, true);
+        if (!anyMove()) { fill(); c.toast("📦 새 화물이 도착했어요!", true); zap(true); } }
+      else if (s > 10) { c.toast(`⚠️ ${s}톤 — 과적! 10톤을 넘으면 못 떠나요`, false); sfx("bad"); }
+      else if (n > 1) c.toast(`${s}톤 — ${10 - s}톤 더 실을 수 있어요`, false); };
+    c.on(window, "pointerup", up); c.on(window, "pointercancel", () => { sel = null; });
+    return {update(dt, t) { quiz(dt); el += dt; const g = c.g, w = c.W(), h = c.H(), {cs, x0, y0} = lay();
+      scene2(g, "pano-sunset", w, h, .08); g.fillStyle = "#101a3acc"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#0b1230cc"; roundRect(g, x0 - 8, y0 - 8, cs * COLS + 16, cs * ROWS + 16, 16); g.fill();
+      const b = sel && boxOf(sel);
+      for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const v = grid[r][q]; if (!v) continue; const x = x0 + q * cs, y = y0 + r * cs, on = b && r >= b.r0 && r <= b.r1 && q >= b.c0 && q <= b.c1;
+        g.fillStyle = on ? "#ffd43b" : "#c98a4b"; roundRect(g, x + 3, y + 3, cs - 6, cs - 6, cs * .16); g.fill(); g.fillStyle = on ? "#e8a800" : "#a86c34"; g.fillRect(x + 3, y + cs * .46, cs - 6, cs * .08); g.fillRect(x + cs * .46, y + 3, cs * .08, cs - 6); /* 상자 끈 */
+        g.fillStyle = "#fff"; g.beginPath(); g.arc(x + cs / 2, y + cs / 2, cs * .3, 0, 7); g.fill(); text(g, String(v), x + cs / 2, y + cs / 2 + 1, cs * .42, "#3a2208"); }
+      if (b) { const [s] = sumOf(b), bx = x0 + b.c0 * cs, by = y0 + b.r0 * cs, bw = (b.c1 - b.c0 + 1) * cs, bh = (b.r1 - b.r0 + 1) * cs, col = s === 10 ? "#5cff8a" : s > 10 ? "#ff5b6b" : "#fff";
+        g.strokeStyle = col; g.lineWidth = 5; roundRect(g, bx + 1, by + 1, bw - 2, bh - 2, 10); g.stroke(); g.fillStyle = col + "33"; g.fill();
+        const ly = Math.max(88, by - 22); g.fillStyle = "#0b1230ee"; roundRect(g, bx + bw / 2 - 62, ly - 18, 124, 36, 18); g.fill(); text(g, s === 10 ? "✔ 10톤!" : s > 10 ? `${s}톤 과적` : `${s} / 10톤`, bx + bw / 2, ly + 1, 20, col); }
+      for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; if (p.t <= 0) { pops.splice(i, 1); continue; } g.globalAlpha = p.t * 2; text(g, "🚚", p.x + (.5 - p.t) * cs * 2.4, p.y, cs * .6); } g.globalAlpha = 1;
+      text(g, `🚚 보낸 트럭 ${trucks}대`, w / 2, 84, 18, "#ffe066");
+    }};
+  }},
+
+  // 🧩 분류 팡팡: 같은 갈래(육상·해상·항공·우주 / 유선·무선 …) 3개를 한 줄로 맞추는 퍼즐. 그림은 달라도 갈래가 같으면 터진다
+  match3: {name: "분류 팡팡", icon: "🧩", view: "2D", bg: "final", how: "옆 칸과 <b>자리를 바꿔</b>(끌거나, 두 칸을 차례로 탭) <b>같은 갈래 3개</b>를 한 줄로 맞추면 팡! 🚗 버스·기차·자전거는 그림이 달라도 모두 <b>육상</b>이에요. 칸 아래 <b>갈래 이름</b>을 보고 맞춰요. <b>미션 갈래</b>를 터뜨리면 점수 2배, 연달아 터지면 콤보!", start(c) {
+    const CATS = [...(allowed(VEH) ? VCAT.map(k => ({k, pool: VEH.filter(v => v.c === k)})) : []), ...(allowed(COMM) ? ["유선", "무선"].map(k => ({k, pool: COMM.filter(v => v.c === k)})) : []), ...(allowed(VEH) ? [] : ["송신", "전송", "수신"].map(k => ({k, pool: FLOW.filter(v => v.c === k)})))];
+    const COL = {육상: "#ff8a5b", 해상: "#4dabf7", 항공: "#b197fc", 우주: "#495fd0", 유선: "#f7b731", 무선: "#38d9a9", 송신: "#ff6b8a", 전송: "#845ef7", 수신: "#69db7c"}, NC = CATS.length, COLS = NC >= 6 ? 7 : 6, ROWS = 6;
+    let grid = [], sel = null, down = null, wait = 0, combo = 0, busy = false, el = 0, mi = -1; const pops = [];
+    const mk = k => ({k, it: pick(CATS[k].pool), oy: 0}), at = (r, q) => grid[r] && grid[r][q];
+    const matches = () => { const hit = new Set(); for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const k = grid[r][q].k; if (q + 2 < COLS && grid[r][q + 1].k === k && grid[r][q + 2].k === k) [0, 1, 2].forEach(d => hit.add(r * 10 + q + d)); if (r + 2 < ROWS && grid[r + 1][q].k === k && grid[r + 2][q].k === k) [0, 1, 2].forEach(d => hit.add((r + d) * 10 + q)); } return hit; };
+    const swap = (a, b) => { const x = grid[a[0]][a[1]]; grid[a[0]][a[1]] = grid[b[0]][b[1]]; grid[b[0]][b[1]] = x; };
+    const hasMove = () => { for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) for (const [dr, dq] of [[0, 1], [1, 0]]) { if (r + dr >= ROWS || q + dq >= COLS) continue; swap([r, q], [r + dr, q + dq]); const ok = matches().size > 0; swap([r, q], [r + dr, q + dq]); if (ok) return true; } return false; };
+    const fill = () => { do { grid = Array.from({length: ROWS}, () => Array.from({length: COLS}, () => mk(R(NC)))); for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) while ((q >= 2 && grid[r][q - 1].k === grid[r][q].k && grid[r][q - 2].k === grid[r][q].k) || (r >= 2 && grid[r - 1][q].k === grid[r][q].k && grid[r - 2][q].k === grid[r][q].k)) grid[r][q] = mk(R(NC)); } while (!hasMove()); };
+    const lay = () => { const w = c.W(), h = c.H(), top = 104, cs = Math.floor(Math.min((w - 16) / COLS, (h - top - 14) / ROWS)); return {cs, x0: (w - cs * COLS) / 2, y0: top + (h - top - 14 - cs * ROWS) / 2}; };
+    const cellAt = e => { const {cs, x0, y0} = lay(), r = Math.floor((e.clientY - y0) / cs), q = Math.floor((e.clientX - x0) / cs); return r >= 0 && r < ROWS && q >= 0 && q < COLS ? [r, q] : null; };
+    const trySwap = (a, b) => { if (busy || !a || !b || !at(b[0], b[1]) || !at(a[0], a[1]) || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return; /* 판 밖으로 끌면 무시 */ swap(a, b); if (!matches().size) { swap(a, b); c.toast("3개가 한 줄로 안 맞아요", false); sfx("bad"); return; } busy = true; combo = 0; wait = .12; sfx("tap"); };
+    fill();
+    c.on(window, "pointerdown", e => { if (e.target.closest?.("button")) return; const p = cellAt(e); if (!p) { sel = null; return; } down = {p, x: e.clientX, y: e.clientY}; });
+    c.on(window, "pointerup", e => { if (!down) return; const {cs} = lay(), dx = e.clientX - down.x, dy = e.clientY - down.y, p = down.p; down = null;
+      if (Math.hypot(dx, dy) > cs * .3) { sel = null; return trySwap(p, Math.abs(dx) > Math.abs(dy) ? [p[0], p[1] + Math.sign(dx)] : [p[0] + Math.sign(dy), p[1]]); } /* 끌어서 바꾸기 */
+      if (sel && Math.abs(sel[0] - p[0]) + Math.abs(sel[1] - p[1]) === 1) { const a = sel; sel = null; return trySwap(a, p); } sel = sel && sel[0] === p[0] && sel[1] === p[1] ? null : p; }); /* 두 칸을 차례로 탭 */
+    return {update(dt, t) { el += dt; const g = c.g, w = c.W(), h = c.H(), {cs, x0, y0} = lay(), m = Math.floor(el / 15) % NC; if (m !== mi) { mi = m; c.banner(`⭐ 미션: ${CATS[m].k} 3개를 맞추면 점수 2배!`); }
+      // 터뜨리기 → 떨어뜨리기 → 채우기를 0.3초 간격으로 되풀이(연쇄 = 콤보)
+      if (busy) { wait -= dt; if (wait <= 0) { const hit = matches(); if (!hit.size) { busy = false; if (!hasMove()) { fill(); c.toast("🔀 맞출 곳이 없어 새로 섞었어요", true); } }
+        else { combo++; const ks = new Map(); for (const id of hit) { const r = Math.floor(id / 10), q = id % 10, tl = grid[r][q]; ks.set(tl.k, [...(ks.get(tl.k) || []), tl.it]); pops.push({x: x0 + (q + .5) * cs, y: y0 + (r + .5) * cs, t: .45, e: tl.it.e}); grid[r][q] = null; }
+          let pt = 0; const said = []; for (const [k, its] of ks) { const mul = (k === mi ? 2 : 1) * combo; pt += its.length * 20 * mul; said.push(`${[...new Set(its.map(v => v.e))].slice(0, 3).join("")} ${CATS[k].k}${k === mi ? " ⭐×2" : ""}`); }
+          c.add(pt); c.toast(`${said.join(" · ")} 팡! +${pt}${combo > 1 ? ` (${combo}콤보)` : ""}`, true);
+          for (let q = 0; q < COLS; q++) { let wr = ROWS - 1; for (let r = ROWS - 1; r >= 0; r--) if (grid[r][q]) { const tl = grid[r][q]; if (wr !== r) { tl.oy -= (wr - r); grid[wr][q] = tl; grid[r][q] = null; } wr--; } for (let r = wr, n = 1; r >= 0; r--, n++) { grid[r][q] = mk(R(NC)); grid[r][q].oy = -(wr + 1); } }
+          wait = .34; } } }
+      scene2(g, "pano-sky", w, h, .08); g.fillStyle = "#0b1230b0"; g.fillRect(0, 0, w, h); g.fillStyle = "#0b1230cc"; roundRect(g, x0 - 8, y0 - 8, cs * COLS + 16, cs * ROWS + 16, 18); g.fill();
+      g.save(); g.beginPath(); g.rect(x0 - 8, y0 - 8, cs * COLS + 16, cs * ROWS + 16); g.clip();
+      for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) { const tl = grid[r][q]; if (!tl) continue; if (tl.oy) tl.oy = Math.min(0, tl.oy + dt * 9); const x = x0 + q * cs, y = y0 + (r + tl.oy) * cs, on = sel && sel[0] === r && sel[1] === q, k = CATS[tl.k].k;
+        g.fillStyle = COL[k]; roundRect(g, x + 3, y + 3, cs - 6, cs - 6, cs * .2); g.fill(); g.fillStyle = "#ffffff38"; roundRect(g, x + 3, y + 3, cs - 6, (cs - 6) * .45, cs * .2); g.fill();
+        if (tl.k === mi) { g.strokeStyle = "#ffe066"; g.lineWidth = 3; roundRect(g, x + 4, y + 4, cs - 8, cs - 8, cs * .2); g.stroke(); }
+        if (on) { g.strokeStyle = "#fff"; g.lineWidth = 5; roundRect(g, x + 2, y + 2, cs - 4, cs - 4, cs * .2); g.stroke(); }
+        text(g, tl.it.e, x + cs / 2, y + cs * .43, cs * .46); g.fillStyle = "#0b1230cc"; roundRect(g, x + cs * .14, y + cs * .7, cs * .72, cs * .22, cs * .11); g.fill(); text(g, k, x + cs / 2, y + cs * .82, cs * .16, "#fff"); }
+      g.restore();
+      for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; if (p.t <= 0) { pops.splice(i, 1); continue; } g.globalAlpha = p.t * 2.2; text(g, "💥", p.x, p.y, cs * (1.1 - p.t)); } g.globalAlpha = 1;
+      text(g, "같은 갈래 3개를 한 줄로!", w / 2, 84, 17, "#ffe066");
+    }};
+  }},
 };
