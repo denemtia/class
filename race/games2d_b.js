@@ -6,6 +6,92 @@ import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW, MCQ, allowed, topi
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
 const R = n => Math.floor(Math.random() * n);
 
+// 무작위 팀 나누기: 번호 1~인원수를 판마다 다르게(seed) 섞어 차례로 팀에 넣는다 → 모든 기기가 같은 답을 내고, 팀 인원이 고르게 나뉜다
+const TEAMS = [["#ff5b6b", "🔴 빨강"], ["#4d8dff", "🔵 파랑"], ["#ffc93d", "🟡 노랑"], ["#51cf66", "🟢 초록"]];
+const teamOf = (no, seed, n, total) => { const m = Math.max(n, total || 0), a = Array.from({length: m}, (_, i) => i + 1); let s = (Math.abs(seed) % 2147483646) + 1; for (let i = m - 1; i > 0; i--) { s = s * 48271 % 2147483647; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } const k = a.indexOf(no); return (k < 0 ? Math.abs(no || 0) : k) % n; };
+
+// 땅따먹기: 개인전(TEAM 0) / 4팀전(TEAM 1). 팀전은 칸이 팀 색이 되고, 우리 팀 칸은 다시 못 먹는다
+const landGame = TEAM => ({name: TEAM ? "팀 땅따먹기" : "땅따먹기", icon: TEAM ? "🚩" : "🗺️", view: "2D", bg: "city", how: TEAM ? "반이 <b>무작위 4팀</b>(🔴🔵🟡🟢)으로 나뉘어 <b>한 지도</b>에서 땅을 차지해요! <b>칸을 탭</b>하면 문제가 나오고, 맞히면 그 칸이 <b>우리 팀 색</b>이 돼요. 다른 팀 땅도 문제를 맞히면 <b>빼앗을 수</b> 있어요. 끝났을 때 <b>팀 땅이 많을수록</b> 팀원 모두 점수가 커요!" : "반 친구들과 <b>한 지도</b>에서 땅을 차지해요! <b>칸을 탭</b>하면 문제가 나오고, 맞히면 그 칸이 <b>내 색</b>이 돼요. 친구 땅도 문제를 맞히면 <b>빼앗을 수</b> 있어요. 틀리면 잠깐 쉬어요. 끝났을 때 땅이 많을수록, 오래 지킬수록 점수가 커요!", start(c) {
+    const tmOf = no => TEAM ? teamOf(no, c.seed, 4, c.total) : -1, myTm = tmOf(c.no);
+    // 각자 "내가 차지한 칸 → 차지한 시각"만 보낸다. 같은 칸은 가장 나중에 차지한 사람 것(모두 같은 규칙으로 계산)
+    // 지도 크기는 인원에 맞춘다(선생님이 시작할 때 센 학생 수라 모든 기기가 같다): 6명까지 6×4, 16명까지 8×6, 그 이상 10×7
+    const [CW, CH] = !c.live ? [8, 6] : c.total <= 6 ? [6, 4] : c.total <= 16 ? [8, 6] : [10, 7], mine = {}, BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇"].map((n, k) => ({uid: "bot" + k, name: n, no: k + 2, tm: k % 4, ava: {c: [0, 3, 6, 7][k]}, rp: {l: {}}, next: 2 + k}));
+    let quiz = null, sel = -1, lock = 0, holdT = 0, owner = [], streak = 0;
+    // 세로 화면에서는 지도를 눕혀(가로·세로 바꿔) 그린다. 칸 번호는 그대로라 기기마다 같은 칸을 가리킨다
+    const geo = () => { const w = c.W(), h = c.H(), tall = h > w, nx = tall ? CH : CW, ny = tall ? CW : CH, s = Math.min(w * .94 / nx, (h * .8) / ny); return {w, h, s, tall, nx, ny, x0: (w - s * nx) / 2, y0: h * .14 + (h * .82 - s * ny) / 2}; };
+    const close = () => { quiz?.remove(); quiz = null; sel = -1; };
+    const ask = i => { close(); sel = i; const q = pick(MCQ), opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]), o = owner[i], el = document.createElement("div"); el.className = "tyquiz landq";
+      el.innerHTML = `<p>${o ? `⚔️ ${TEAM ? TEAMS[o.tm][1] + " 팀" : o.name}의 땅 빼앗기` : "🚩 빈 땅 차지하기"}</p><b>${q.q}</b>` + opts.map((t, k) => `<button type="button" data-qa="${k}">${t}</button>`).join(""); c.ui.appendChild(el); quiz = el;
+      el.querySelectorAll("[data-qa]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); if (opts[+b.dataset.qa] === q.opts[0]) { streak++; mine["c" + i] = Math.round(c.now() / 100); c.add(30 + (o ? 15 : 0) + Math.min(streak, 5) * 5); c.toast(o ? `⚔️ ${TEAM ? TEAMS[o.tm][1] + " 팀" : o.name}의 땅을 빼앗았다!` : TEAM ? "🚩 우리 팀 땅!" : "🚩 내 땅!", true); sfx("take"); c.send({l: {...mine}}); } else { streak = 0; lock = 2; c.toast(`정답: ${q.opts[0]} — 2초 쉬어요`, false); } close(); }); };
+    c.on(window, "pointerdown", e => { if (e.target.closest?.("button, .tyquiz")) return; if (lock > 0) return; const {s, x0, y0, tall, nx, ny} = geo(), gx = Math.floor((e.clientX - x0) / s), gy = Math.floor((e.clientY - y0) / s); if (gy < 0 || gy >= ny || gx < 0 || gx >= nx) return close(); const k = tall ? gx * CW + gy : gy * CW + gx; if (TEAM ? owner[k] && owner[k].tm === myTm : owner[k]?.me) return c.toast(TEAM ? "이미 우리 팀 땅이에요" : "이미 내 땅이에요", true); sfx("tap"); ask(k); });
+    return {update(dt, t) {
+      lock = Math.max(0, lock - dt); const g = c.g, {w, h, s, x0, y0, tall, nx, ny} = geo();
+      // 연습·미리 해보기에서는 봇이 가끔 땅을 차지한다(진짜 파티에서는 친구들만)
+      let ps = c.peers ? c.peers() : []; if (!c.live) { for (const b of BOTS) if ((b.next -= dt) <= 0) { b.next = 2.5 + Math.random() * 3; b.rp.l["c" + R(CW * CH)] = Math.round(c.now() / 100); } ps = BOTS; }
+      owner = []; const put = (p, me) => { for (const k in (p.rp?.l || {})) { const i = +k.slice(1), tm = p.rp.l[k]; if (i >= 0 && i < CW * CH && (!owner[i] || tm > owner[i].t || (tm === owner[i].t && p.uid > owner[i].uid))) owner[i] = {t: tm, uid: p.uid, name: p.name, ava: p.ava || {}, me, tm: me ? myTm : p.tm ?? tmOf(p.no)}; } };
+      ps.forEach(p => put(p, false)); put({uid: "~me", name: "나", ava: c.ava, rp: {l: mine}}, true);
+      for (const k in mine) if (!owner[+k.slice(1)]?.me) delete mine[k]; // 빼앗긴 칸은 내 목록에서 지운다
+      const cnt = {}; owner.forEach(o => { if (o) (cnt[TEAM ? "t" + o.tm : o.uid] ||= {n: 0, name: TEAM ? TEAMS[o.tm][1] : o.name}).n++; }); const myN = cnt[TEAM ? "t" + myTm : "~me"]?.n || 0, top = Object.values(cnt).sort((a, b) => b.n - a.n)[0];
+      holdT += dt; if (holdT >= 3) { holdT = 0; if (myN) c.add(TEAM ? Math.min(30, myN) : myN * 2); c.send({l: {...mine}}); } // 지키고 있는 땅 보너스
+      scene2(g, "aerial", w, h, .35);
+      for (let i = 0; i < CH; i++) for (let j = 0; j < CW; j++) { const k = i * CW + j, o = owner[k], x = x0 + (tall ? i : j) * s, y = y0 + (tall ? j : i) * s;
+        g.fillStyle = o ? (TEAM ? TEAMS[o.tm][0] : COLORS[(o.ava.c || 0) % COLORS.length]) + (o.me || (TEAM && o.tm === myTm) ? "ee" : "b0") : "#ffffff38"; roundRect(g, x + 2, y + 2, s - 4, s - 4, 8); g.fill();
+        g.strokeStyle = o?.me || (TEAM && o?.tm === myTm) ? "#ffd93d" : k === sel ? "#fff" : "#ffffff66"; g.lineWidth = o?.me || k === sel ? 4 : 1.5; g.stroke();
+        if (k === sel) { g.fillStyle = `rgba(255,255,255,${.25 + Math.sin(t / 120) * .2})`; g.fill(); }
+        if (o) { if (!o.me || s < 46) text(g, o.me ? "나" : o.name.slice(0, 3), x + s / 2, y + s / 2, Math.min(15, s / 4), "#111", s - 8); else { kid(g, x + s / 2, y + s * .46, s * .62, c.ava); } } }
+      if (lock > 0) { g.fillStyle = "#000a"; g.fillRect(x0, y0, s * nx, s * ny); text(g, `⏳ ${lock.toFixed(1)}초`, w / 2, y0 + s * ny / 2, 40, "#fff"); }
+      g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, (TEAM ? `우리 팀 ${TEAMS[myTm][1]} ${myN}칸` : `🚩 내 땅 ${myN}칸`) + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : TEAM ? `우리 팀은 ${TEAMS[myTm][1]}! 칸을 탭 — 다른 팀 땅도 빼앗아요` : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
+    }};
+  }});
+
+// 팀 경주(공통): 팀원들이 맞힌 수의 합으로 겨룬다. 각자 "내가 맞힌 수"만 보내고, 모든 기기가 같은 식으로 팀 합을 낸다
+//  · 팀 다리 놓기(RELAY 0): 누구든 맞히면 우리 팀 다리에 판자 하나. 다 놓이면 탈것이 건너가고 다음 다리
+//  · 이어달리기 퀴즈(RELAY 1): 지금 주자만 풀 수 있고, 맞히면 다음 번호 친구에게 바통이 넘어간다(주자가 8초 넘게 멈추면 다음 두 사람도 풀 수 있다)
+const teamRace = RELAY => ({name: RELAY ? "이어달리기 퀴즈" : "팀 다리 놓기", icon: RELAY ? "🏃" : "🌁", view: "2D", bg: RELAY ? "run" : "city",
+  how: RELAY ? "반이 <b>무작위 팀</b>으로 나뉘어 이어달리기를 해요! <b>바통을 든 주자만</b> 문제를 풀 수 있어요. 맞히면 한 구간을 달리고 <b>다음 친구에게 바통</b>이 넘어가요. 내 차례가 아닐 때는 우리 팀 주자를 응원해요 — 팀이 한 구간 갈 때마다 <b>팀원 모두 점수</b>를 받아요!" : "반이 <b>무작위 팀</b>으로 나뉘어 강에 다리를 놓아요! 누구든 문제를 맞히면 <b>우리 팀 다리에 판자가 하나</b> 놓여요. 다리가 다 놓이면 탈것이 건너가고 <b>팀원 모두 큰 점수</b>! 다리는 길과 길을 이어 <b>수송 시간을 줄여 줘요</b>.", start(c) {
+    const NT = c.live && c.total >= 12 ? 4 : 2, myT = c.live ? teamOf(c.no, c.seed, NT, c.total) : 0, NEED = RELAY ? Math.max(3, Math.ceil((c.live ? c.total : 6) / NT)) : 3 + 2 * Math.ceil((c.live ? c.total : 6) / NT);
+    let mine = 0, streak = 0, lock = 0, q, opts, btns = [], holdT = 0, seenSum = -1, seenDone = 0, stall = 0; const cross = Array(NT).fill(0), RIDE = ["🚗", "🚌", "🚚", "🚲"];
+    const bots = [1, 2, 3, 4, 5].map(k => ({uid: "bot" + k, name: ["번개봇", "질주봇", "터보봇", "로켓봇", "바람봇"][k - 1], no: 90 + k, tm: k % NT, ava: {c: k}, rp: {p: 0}, next: 2 + Math.random() * 3}));
+    const next = () => { q = pick(MCQ); opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]); }; let can = true;
+    const answer = k => { if (lock > 0 || !opts[k] || !can) return; if (opts[k] === q.opts[0]) { streak++; mine++; c.add(40 + Math.min(streak, 5) * 5); c.toast(RELAY ? "🏃 달렸다! 바통 넘기기" : "🔨 판자 하나 놓았다!", true); sfx("take"); c.send({p: mine}); next(); } else { streak = 0; lock = 1.6; c.toast(`정답: ${q.opts[0]}`, false); sfx("bad"); } };
+    c.on(window, "pointerdown", e => { const k = btns.findIndex(b => e.clientX > b[0] && e.clientX < b[0] + b[2] && e.clientY > b[1] && e.clientY < b[1] + b[3]); if (k >= 0) answer(k); });
+    c.on(window, "keydown", e => { const k = "123".indexOf(e.key); if (k >= 0) answer(k); });
+    next();
+    return {update(dt, t) {
+      const g = c.g, w = c.W(), h = c.H(); if (lock > 0) { lock -= dt; if (lock <= 0) next(); }
+      let ps = c.peers ? c.peers() : []; if (!c.live || ps.length < 2) { const bs = bots.slice(0, c.live ? 3 : 5); for (const b of bs) if ((b.next -= dt) <= 0) { b.next = 2.5 + Math.random() * 4; if (Math.random() < .7) b.rp.p++; } ps = [...ps, ...bs]; }
+      const team = Array.from({length: NT}, () => []); team[myT].push({uid: "~me", name: "나", no: c.no || 0, ava: c.ava, p: mine, me: true});
+      for (const p of ps) team[String(p.uid).startsWith("bot") ? p.tm : teamOf(p.no, c.seed, NT, c.total)].push({uid: p.uid, name: p.name, no: p.no || 0, ava: p.ava || {}, p: p.rp?.p || 0});
+      team.forEach(a => a.sort((x, y) => x.no - y.no || (x.uid > y.uid ? 1 : -1)));
+      const sum = team.map(a => a.reduce((s, p) => s + p.p, 0)), done = sum.map(s => Math.floor(s / NEED)), best = Math.max(...sum), my = team[myT], runner = my[sum[myT] % my.length], myIdx = my.findIndex(p => p.me), wait = (myIdx - sum[myT] % my.length + my.length) % my.length;
+      // 우리 팀이 한 칸 나아갈 때마다 팀원 모두 조금, 다리·바퀴를 끝내면 크게
+      if (seenSum < 0) { seenSum = sum[myT]; seenDone = done[myT]; } if (sum[myT] > seenSum) { c.add((sum[myT] - seenSum) * 12); seenSum = sum[myT]; stall = 0; } else stall += dt;
+      if (done[myT] > seenDone) { seenDone = done[myT]; c.add(60); c.toast(RELAY ? `🏁 우리 팀 ${done[myT]}바퀴 완주! +60` : `🌉 우리 팀 다리 ${done[myT]}개 완성! +60`, true); zap(true); }
+      done.forEach((n, k) => { if (n > (cross[k + "n"] || 0)) { cross[k + "n"] = n; cross[k] = 1; } cross[k] = Math.max(0, cross[k] - dt * .8); });
+      holdT += dt; if (holdT >= 3) { holdT = 0; if (sum[myT] === best && best > 0) c.add(6); c.send({p: mine}); }
+      can = !RELAY || wait === 0 || (stall > 8 && wait <= 2);
+      // 그리기: 팀마다 한 줄
+      scene2(g, RELAY ? "pano-fairy" : "pano-sky", w, h, RELAY ? .12 : 0); const y0 = 100, lh = (h * .62 - y0) / NT, xL = w * .19 + Math.min(lh * .55, w * .08), xR = w * .88;
+      team.forEach((arr, k) => { const y = y0 + k * lh, cy = y + lh * .56, pr = (sum[k] % NEED) / NEED, col = TEAMS[k][0];
+        g.fillStyle = k === myT ? "#ffffff30" : "#00000030"; roundRect(g, 6, y + 2, w - 12, lh - 4, 12); g.fill(); if (k === myT) { g.strokeStyle = "#ffd93d"; g.lineWidth = 3; g.stroke(); }
+        if (RELAY) { g.fillStyle = "#c8643c"; roundRect(g, xL, cy - lh * .16, xR - xL, lh * .32, 8); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(xL + 6, cy); g.lineTo(xR - 6, cy); g.stroke(); g.setLineDash([]);
+          for (let s = 1; s < NEED; s++) { g.fillStyle = "#ffffff99"; g.fillRect(xL + (xR - xL) * s / NEED - 1, cy - lh * .16, 2, lh * .32); } text(g, "🏁", xR + lh * .18, cy, lh * .34);
+          const rn = arr[sum[k] % arr.length], rx = xL + (xR - xL) * pr, bob = Math.sin(t / 90 + k) * 2; kid(g, rx, cy - lh * .1 + bob, lh * .5, rn.ava, {tilt: .15}); g.save(); g.translate(rx + lh * .17, cy - lh * .12 + bob); g.rotate(-.5); g.fillStyle = "#ffd93d"; g.fillRect(-2.5, -lh * .1, 5, lh * .2); g.strokeStyle = "#7a5a00"; g.lineWidth = 1; g.strokeRect(-2.5, -lh * .1, 5, lh * .2); g.restore(); /* 바통 */ text(g, rn.me ? "▲ 나" : rn.name.slice(0, 4), rx, cy + lh * .34, Math.min(13, lh * .16), rn.me ? "#ffd93d" : "#fff"); }
+        else { const wg = g.createLinearGradient(0, cy, 0, cy + lh * .3); wg.addColorStop(0, "#3d94e6"); wg.addColorStop(1, "#174f9c"); g.fillStyle = wg; g.fillRect(xL, cy, xR - xL, lh * .3); g.fillStyle = "#ffffff33"; for (let x = xL; x < xR; x += 46) { g.beginPath(); g.ellipse(x + (t / 40 + k * 13) % 46, cy + lh * .14, 14, 3, 0, 0, 7); g.fill(); }
+          g.fillStyle = "#6b6f7a"; roundRect(g, xL - lh * .5, cy - 4, lh * .5, lh * .34, 6); g.fill(); roundRect(g, xR, cy - 4, lh * .5, lh * .34, 6); g.fill(); g.fillStyle = "#7ac36a"; g.fillRect(xL - lh * .5, cy - 7, lh * .5, 6); g.fillRect(xR, cy - 7, lh * .5, 6);
+          const pw = (xR - xL) / NEED, n = cross[k] > 0 ? NEED : sum[k] % NEED; for (let s = 0; s < NEED; s++) { if (s < n) { g.fillStyle = "#b9824a"; g.fillRect(xL + s * pw + 1, cy - 6, pw - 2, 8); g.fillStyle = "#7a4a22"; g.fillRect(xL + s * pw + 1, cy + 1, pw - 2, 2); } else { g.strokeStyle = "#ffffff55"; g.lineWidth = 1; g.setLineDash([4, 4]); g.strokeRect(xL + s * pw + 2, cy - 6, pw - 4, 8); g.setLineDash([]); } }
+          if (n > 0) { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.moveTo(xL, cy - lh * .16); g.lineTo(xL + n * pw, cy - lh * .16); g.stroke(); } /* 난간 */
+          const vx = cross[k] > 0 ? xL - lh * .25 + (1 - cross[k]) * (xR - xL + lh * .5) : xL - lh * .25; g.save(); g.translate(vx, cy - lh * .17); g.scale(-1, 1); text(g, RIDE[done[k] % 4], 0, 0, lh * .3); g.restore(); }
+        g.fillStyle = col; roundRect(g, 12, y + lh * .16, w * .15, lh * .68, 10); g.fill(); text(g, TEAMS[k][1], 12 + w * .075, y + lh * .36, Math.min(16, lh * .2), "#111", w * .14); text(g, RELAY ? `${done[k]}바퀴 · ${arr.length}명` : `다리 ${done[k]}개 · ${arr.length}명`, 12 + w * .075, y + lh * .66, Math.min(13, lh * .17), "#111", w * .14); });
+      // 문제 + 답 단추 3개(이어달리기에서 내 차례가 아니면 흐리게)
+      const py = h * .64; g.fillStyle = "#0b1230ee"; roundRect(g, w * .04, py, w * .92, h * .32, 18); g.fill(); g.strokeStyle = TEAMS[myT][0]; g.lineWidth = 3; g.stroke();
+      text(g, can ? `우리 팀: ${TEAMS[myT][1]} · ❓ ${q.q}` : `🏃 지금 주자: ${runner.name} — 내 차례까지 ${wait}명 · 📣 응원해요!`, w / 2, py + h * .055, Math.min(22, w / 28), can ? "#fff" : "#ffe066", w * .86);
+      const bw = w * .27, bh = h * .15, gap = (w * .92 - bw * 3) / 4; btns = opts.map((o, k) => [w * .04 + gap + k * (bw + gap), py + h * .12, bw, bh]);
+      opts.forEach((o, k) => { const [x, y] = btns[k], show = lock > 0 && o === q.opts[0]; g.globalAlpha = !can ? .25 : lock > 0 && !show ? .35 : 1; g.fillStyle = show ? "#2e9b4f" : "#fff"; roundRect(g, x, y, bw, bh, 14); g.fill(); g.strokeStyle = "#ffd93d"; g.lineWidth = 3; g.stroke(); text(g, can ? o : "…", x + bw / 2, y + bh / 2, Math.min(24, bw / 6.5), show ? "#fff" : "#1a2040", bw - 12); g.globalAlpha = 1; });
+      c.banner?.(RELAY ? (can ? "🏃 내가 주자! 문제를 맞혀 바통을 넘겨요" : `우리 팀은 ${TEAMS[myT][1]} — 내 차례를 기다려요`) : sum[myT] === best && best > 0 ? "🎉 우리 팀이 앞서고 있어요!" : `우리 팀은 ${TEAMS[myT][1]} — 문제를 맞혀 판자를 놓아요`);
+    }};
+  }});
+
 export const G2B = {
   // 🚦 교통 타이쿤: 교차로 3곳의 신호를 관리하고, 번 돈으로 센서 신호·ITS를 사서 자동화
 
@@ -77,40 +163,11 @@ export const G2B = {
       g.fillStyle = "#000b"; roundRect(g, 10, 54, 190, 36, 12); g.fill(); text(g, `🗼 ${n}층 · 📶 전파 ${n * 2}km`, 105, 72, 17, "#ffd93d"); c.banner?.("탑 바로 위에서 탭! 높을수록 전파가 멀리 가요");
     }};
   }},
-  land: {name: "땅따먹기", icon: "🗺️", view: "2D", bg: "city", how: "반 친구들과 <b>한 지도</b>에서 땅을 차지해요! <b>칸을 탭</b>하면 문제가 나오고, 맞히면 그 칸이 <b>내 색</b>이 돼요. 친구 땅도 문제를 맞히면 <b>빼앗을 수</b> 있어요. 틀리면 잠깐 쉬어요. 끝났을 때 땅이 많을수록, 오래 지킬수록 점수가 커요!", start(c) {
-    // 각자 "내가 차지한 칸 → 차지한 시각"만 보낸다. 같은 칸은 가장 나중에 차지한 사람 것(모두 같은 규칙으로 계산)
-    // 지도 크기는 인원에 맞춘다(선생님이 시작할 때 센 학생 수라 모든 기기가 같다): 6명까지 6×4, 16명까지 8×6, 그 이상 10×7
-    const [CW, CH] = !c.live ? [8, 6] : c.total <= 6 ? [6, 4] : c.total <= 16 ? [8, 6] : [10, 7], mine = {}, BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇"].map((n, k) => ({uid: "bot" + k, name: n, ava: {c: [0, 3, 6, 7][k]}, rp: {l: {}}, next: 2 + k}));
-    let quiz = null, sel = -1, lock = 0, holdT = 0, owner = [], streak = 0;
-    // 세로 화면에서는 지도를 눕혀(가로·세로 바꿔) 그린다. 칸 번호는 그대로라 기기마다 같은 칸을 가리킨다
-    const geo = () => { const w = c.W(), h = c.H(), tall = h > w, nx = tall ? CH : CW, ny = tall ? CW : CH, s = Math.min(w * .94 / nx, (h * .8) / ny); return {w, h, s, tall, nx, ny, x0: (w - s * nx) / 2, y0: h * .14 + (h * .82 - s * ny) / 2}; };
-    const close = () => { quiz?.remove(); quiz = null; sel = -1; };
-    const ask = i => { close(); sel = i; const q = pick(MCQ), opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]), o = owner[i], el = document.createElement("div"); el.className = "tyquiz landq";
-      el.innerHTML = `<p>${o ? `⚔️ ${o.name}의 땅 빼앗기` : "🚩 빈 땅 차지하기"}</p><b>${q.q}</b>` + opts.map((t, k) => `<button type="button" data-qa="${k}">${t}</button>`).join(""); c.ui.appendChild(el); quiz = el;
-      el.querySelectorAll("[data-qa]").forEach(b => b.onpointerdown = e => { e.stopPropagation(); if (opts[+b.dataset.qa] === q.opts[0]) { streak++; mine["c" + i] = Math.round(c.now() / 100); c.add(30 + (o ? 15 : 0) + Math.min(streak, 5) * 5); c.toast(o ? `⚔️ ${o.name}의 땅을 빼앗았다!` : "🚩 내 땅!", true); sfx("take"); c.send({l: {...mine}}); } else { streak = 0; lock = 2; c.toast(`정답: ${q.opts[0]} — 2초 쉬어요`, false); } close(); }); };
-    c.on(window, "pointerdown", e => { if (e.target.closest?.("button, .tyquiz")) return; if (lock > 0) return; const {s, x0, y0, tall, nx, ny} = geo(), gx = Math.floor((e.clientX - x0) / s), gy = Math.floor((e.clientY - y0) / s); if (gy < 0 || gy >= ny || gx < 0 || gx >= nx) return close(); const k = tall ? gx * CW + gy : gy * CW + gx; if (owner[k]?.me) return c.toast("이미 내 땅이에요", true); sfx("tap"); ask(k); });
-    return {update(dt, t) {
-      lock = Math.max(0, lock - dt); const g = c.g, {w, h, s, x0, y0, tall, nx, ny} = geo();
-      // 연습·미리 해보기에서는 봇이 가끔 땅을 차지한다(진짜 파티에서는 친구들만)
-      let ps = c.peers ? c.peers() : []; if (!c.live) { for (const b of BOTS) if ((b.next -= dt) <= 0) { b.next = 2.5 + Math.random() * 3; b.rp.l["c" + R(CW * CH)] = Math.round(c.now() / 100); } ps = BOTS; }
-      owner = []; const put = (p, me) => { for (const k in (p.rp?.l || {})) { const i = +k.slice(1), tm = p.rp.l[k]; if (i >= 0 && i < CW * CH && (!owner[i] || tm > owner[i].t || (tm === owner[i].t && p.uid > owner[i].uid))) owner[i] = {t: tm, uid: p.uid, name: p.name, ava: p.ava || {}, me}; } };
-      ps.forEach(p => put(p, false)); put({uid: "~me", name: "나", ava: c.ava, rp: {l: mine}}, true);
-      for (const k in mine) if (!owner[+k.slice(1)]?.me) delete mine[k]; // 빼앗긴 칸은 내 목록에서 지운다
-      const cnt = {}; owner.forEach(o => { if (o) (cnt[o.uid] ||= {n: 0, name: o.name}).n++; }); const myN = cnt["~me"]?.n || 0, top = Object.values(cnt).sort((a, b) => b.n - a.n)[0];
-      holdT += dt; if (holdT >= 3) { holdT = 0; if (myN) c.add(myN * 2); c.send({l: {...mine}}); } // 지키고 있는 땅 보너스
-      scene2(g, "aerial", w, h, .35);
-      for (let i = 0; i < CH; i++) for (let j = 0; j < CW; j++) { const k = i * CW + j, o = owner[k], x = x0 + (tall ? i : j) * s, y = y0 + (tall ? j : i) * s;
-        g.fillStyle = o ? COLORS[(o.ava.c || 0) % COLORS.length] + (o.me ? "ee" : "b0") : "#ffffff38"; roundRect(g, x + 2, y + 2, s - 4, s - 4, 8); g.fill();
-        g.strokeStyle = o?.me ? "#ffd93d" : k === sel ? "#fff" : "#ffffff66"; g.lineWidth = o?.me || k === sel ? 4 : 1.5; g.stroke();
-        if (k === sel) { g.fillStyle = `rgba(255,255,255,${.25 + Math.sin(t / 120) * .2})`; g.fill(); }
-        if (o) { if (!o.me || s < 46) text(g, o.me ? "나" : o.name.slice(0, 3), x + s / 2, y + s / 2, Math.min(15, s / 4), "#111", s - 8); else { kid(g, x + s / 2, y + s * .46, s * .62, c.ava); } } }
-      if (lock > 0) { g.fillStyle = "#000a"; g.fillRect(x0, y0, s * nx, s * ny); text(g, `⏳ ${lock.toFixed(1)}초`, w / 2, y0 + s * ny / 2, 40, "#fff"); }
-      g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, `🚩 내 땅 ${myN}칸` + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
-    }};
-  }},
-  tug: {name: "줄다리기 팀전", icon: "🪢", view: "2D", bg: "final", how: "반이 <b>🔴 홀수 번호 팀</b>과 <b>🔵 짝수 번호 팀</b>으로 나뉘어 줄다리기를 해요! 문제를 <b>맞힐 때마다 우리 팀이 줄을 당겨요</b>. 연속으로 맞히면 더 세게 영차영차! 틀리면 잠깐 <b>헤롱헤롱</b> 💫 비틀거려요. 깃발을 우리 쪽으로 끌어오면 점수가 계속 쌓여요.", start(c) {
+  land: landGame(0), landteam: landGame(1),
+  bridgeteam: teamRace(0), relay: teamRace(1),
+  tug: {name: "줄다리기 팀전", icon: "🪢", view: "2D", bg: "final", how: "반이 <b>무작위로 🔴 빨강 팀</b>과 <b>🔵 파랑 팀</b>으로 나뉘어 줄다리기를 해요! 문제를 <b>맞힐 때마다 우리 팀이 줄을 당겨요</b>. 연속으로 맞히면 더 세게 영차영차! 틀리면 잠깐 <b>헤롱헤롱</b> 💫 비틀거려요. 깃발을 우리 쪽으로 끌어오면 점수가 계속 쌓여요.", start(c) {
     // 각자 "내가 당긴 횟수"만 보낸다. 줄 위치 = (빨강 합 − 파랑 합) ÷ 인원에 맞춘 값 — 모든 기기가 같은 식으로 계산
-    const myT = (c.no || 0) % 2 ? 0 : 1, TC = ["#ff5b6b", "#4d8dff"], TN = ["🔴 홀수 팀", "🔵 짝수 팀"]; let pulls = 0, streak = 0, lock = 0, q, opts, btns = [], pos = 0, holdT = 0, tug = 0, shake = 0; const fx = new Map(); /* fx: 사람마다 방금 당긴 힘(당기는 동작용) */
+    const tOf = no => c.live ? teamOf(no, c.seed, 2, c.total) : (no || 0) % 2 ? 0 : 1, myT = tOf(c.no), TC = ["#ff5b6b", "#4d8dff"], TN = ["🔴 빨강 팀", "🔵 파랑 팀"]; let pulls = 0, streak = 0, lock = 0, q, opts, btns = [], pos = 0, holdT = 0, tug = 0, shake = 0; const fx = new Map(); /* fx: 사람마다 방금 당긴 힘(당기는 동작용) */
     const bots = [1, 2, 3, 4, 5, 6, 7].map(k => ({uid: "bot" + k, name: ["번개봇", "질주봇", "터보봇", "로켓봇", "바람봇", "구름봇", "별똥봇"][k - 1], no: k, ava: {c: k}, rp: {p: 0}, next: 2 + Math.random() * 3}));
     const next = () => { q = pick(MCQ); opts = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]); };
     const answer = k => { if (lock > 0 || !opts[k]) return; if (opts[k] === q.opts[0]) { streak++; const n = streak >= 3 ? 2 : 1; pulls += n; tug = 1; c.add(40 + Math.min(streak, 5) * 6); c.toast(n > 1 ? `💪 ${streak}연속! 두 배로 당겼다` : "💪 영차!", true); sfx("take"); c.send({p: pulls, st: streak, z: 0}); next(); } else { streak = 0; lock = 1.6; c.send({p: pulls, st: 0, z: 1}); c.toast(`정답: ${q.opts[0]}`, false); sfx("bad"); } };
@@ -120,7 +177,7 @@ export const G2B = {
     return {update(dt, t) {
       const g = c.g, w = c.W(), h = c.H(); if (lock > 0) { lock -= dt; if (lock <= 0) { next(); c.send({p: pulls, st: 0, z: 0}); } } shake = Math.max(0, shake - dt * 3); tug = Math.max(0, tug - dt * 3);
       let ps = c.peers ? c.peers() : []; if (!c.live || ps.length < 2) { const bs = bots.slice(0, c.live ? 3 : 7); for (const b of bs) if ((b.next -= dt) <= 0) { b.next = 2.2 + Math.random() * 3.5; if (Math.random() < .7) { b.rp.st = (b.rp.st || 0) + 1; b.rp.p += b.rp.st >= 3 ? 2 : 1; b.rp.z = 0; } else { b.rp.st = 0; b.rp.z = 1; b.next = 1.6; } } ps = [...ps, ...bs]; }
-      const team = [[], []]; team[myT].push({uid: "me", name: "나", ava: c.ava, p: pulls, st: streak, z: lock > 0, me: true}); for (const p of ps) team[(p.no || 0) % 2 ? 0 : 1].push({uid: p.uid, name: p.name, ava: p.ava || {}, p: p.rp?.p || 0, st: p.rp?.st || 0, z: !!p.rp?.z});
+      const team = [[], []]; team[myT].push({uid: "me", name: "나", ava: c.ava, p: pulls, st: streak, z: lock > 0, me: true}); for (const p of ps) team[String(p.uid).startsWith("bot") ? (p.no || 0) % 2 ? 0 : 1 : tOf(p.no)].push({uid: p.uid, name: p.name, ava: p.ava || {}, p: p.rp?.p || 0, st: p.rp?.st || 0, z: !!p.rp?.z});
       for (const p of [...team[0], ...team[1]]) { let f = fx.get(p.uid); if (!f) fx.set(p.uid, f = {p: p.p, tug: 0}); if (p.p > f.p) { f.tug = 1; shake = 1; } f.p = p.p; f.tug = Math.max(0, f.tug - dt * 2.5); p.f = f; }
       const sum = team.map(a => a.reduce((s, p) => s + p.p, 0)), total = team[0].length + team[1].length, want = Math.max(-1, Math.min(1, (sum[0] - sum[1]) / (5 + total * 1.5))); pos += (want - pos) * Math.min(1, dt * 3); // pos: −1(파랑 쪽) ~ +1(빨강 쪽으로 끌려옴). 빨강이 왼쪽
       const lead = pos > .05 ? 0 : pos < -.05 ? 1 : -1; holdT += dt; if (holdT >= 3) { holdT = 0; if (lead === myT) c.add(6 + Math.round(Math.abs(pos) * 10)); c.send({p: pulls}); }
