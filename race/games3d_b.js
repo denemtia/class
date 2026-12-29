@@ -85,11 +85,11 @@ export const G3B = {
     const up = () => { drag = null; sx = sy = 0; stick.style.display = "none"; }; c.on(window, "pointerup", up); c.on(window, "pointercancel", up);
     c.on(window, "keydown", e => keys[e.key] = 1); c.on(window, "keyup", e => keys[e.key] = 0);
     return {update(dt, t) {
-      hurt = Math.max(0, hurt - dt); const spd = (hurt ? 9 : 16 + Math.min(streak, 6) * 2.2); z -= spd * dt;
+      hurt = Math.max(0, hurt - dt); const spd = (hurt ? 7 : 11 + Math.min(streak, 6) * 1.2); /* 너무 빠르다는 말이 있어 낮췄다(전에는 16 + 2.2씩) */ z -= spd * dt;
       const ix = sx + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), iy = sy + (keys.ArrowUp || keys.w ? 1 : 0) - (keys.ArrowDown || keys.s ? 1 : 0), k = Math.min(1, dt * (ix || iy ? 4 : 2));
       vx += (ix * 9 - vx) * k; vy += (iy * 7 - vy) * k; px = Math.max(-BX, Math.min(BX, px + vx * dt)); py = Math.max(-BY, Math.min(BY, py + vy * dt));
       const rz = z - 7.5; rk.position.set(px + (hurt ? Math.sin(t / 22) * .2 : 0), py, rz); rk.material.rotation = -vx * .05; flame.position.set(px, py - 1.2, rz + .3); flame.scale.setScalar(2.2 + Math.random() * .9 + streak * .2);
-      camera.position.set(px * .55, py * .55 + 1.1, z); camera.rotation.set(-.06, 0, -vx * .012); camera.fov = 72 + (spd - 16) * .8; camera.updateProjectionMatrix();
+      camera.position.set(px * .55, py * .55 + 1.1, z); camera.rotation.set(-.06, 0, -vx * .012); camera.fov = 72 + (spd - 11) * .8; camera.updateProjectionMatrix();
       stars.position.z = z - ((-z) % 120) + 120 - 120; stars2.position.z = stars.position.z - 120; planet.position.set(-26 + px * .1, -13, z - 80); moon.position.set(20, 9, z - 110);
       el += dt; const mNow = Math.floor(el / 12) % MS.length; if (mNow !== mi) { mi = mNow; items.forEach(o => scene.remove(o.m)); items = []; c.banner(`🎯 ${MS[mi].q}`); }
       sp -= dt; if (sp <= 0) { sp = Math.max(.6, 1.15 - streak * .06); const Mi = MS[mi], rock = Math.random() < .2, good = Math.random() < .55, v = rock ? null : pick(Mi.pool.filter(p => Mi.ok(p) === good)), m = new T.Group();
