@@ -11,6 +11,13 @@ let CLS = {}, clsName = ""; try { CLS = JSON.parse(localStorage.getItem("party-c
 if (!CLS[clsName]) { clsName = Object.keys(CLS)[0] || "우리 반"; let c0 = ""; try { c0 = localStorage.getItem("party-code") || ""; } catch {} CLS[clsName] ||= /^[a-z0-9]{6}$/.test(c0) ? c0 : newCode(); }
 const saveCls = () => { try { localStorage.setItem("party-classes", JSON.stringify(CLS)); localStorage.setItem("party-class", clsName); } catch {} }; saveCls();
 const code = CLS[clsName];
+// 선생님 번호: 반 목록을 서버에도 두어, 다른 컴퓨터에서 같은 번호를 넣으면 그대로 불러온다.
+// DB 규칙을 안 바꾸려고 방 기록과 같은 자리(escape/<6글자>/<uid>)에 둔다. 6글자는 번호의 해시이고 "0"으로 시작해 수업 코드(0을 안 씀)와 겹치지 않는다.
+// 번호를 아는 사람은 반 목록(이름·수업 코드)을 보고 바꿀 수 있다 — 비밀번호처럼 남이 짐작 못 할 번호를 쓴다(6자 이상).
+let TNO = ""; try { TNO = localStorage.getItem("party-teacher") || ""; } catch {}
+const tKey = async () => "0" + Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("party-teacher:" + TNO))).slice(0, 5), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+const pullCls = async () => { const s = await net.db.get(net.db.ref(net.d, `escape/${await tKey()}`)), v = Object.values(s.val() || {}).filter(x => x && x.cls).sort((a, b) => (b.seen || 0) - (a.seen || 0))[0]; try { const c = v && JSON.parse(v.cls); return c && Object.keys(c).length ? c : null; } catch { return null; } }; // 여러 컴퓨터가 저마다 기록을 남긴다 → 가장 나중 것
+const pushCls = async () => { if (TNO && net) await net.db.set(net.db.ref(net.d, `escape/${await tKey()}/${net.uid}`), {name: "선생님", no: 0, cls: JSON.stringify(CLS), seen: net.db.serverTimestamp()}).catch(() => {}); };
 let net, H = {phase: "lobby", plan: [], t0: 0, tot: {}, done: [], ctl: {}, all: {}}, P = {}; // all: 반 전체에게 보내는 지시(k: 모두 내보낸 시각, r: 모두 새로고침 시각)
 const imgs = {}, face = a => imgs[(a?.c || 0) + "-" + (a?.h || 0)] ||= avatarURL(a || {}, 96);
 const kicked = (uid, v) => { const k = Math.max(H.ctl[uid]?.k || 0, H.all?.k || 0); return k && (v.rj || 0) < k; };
@@ -27,18 +34,25 @@ async function start() {
   const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({cellSize: 6, margin: 0, scalable: true});
   $("code").textContent = code; bg("key"); show("lobby");
   try { net = await connect(code); } catch { $("info").textContent = "⚠ 연결 실패"; return; }
+  if (TNO) try { const r = await pullCls(); if (!r) await pushCls(); else if (JSON.stringify(r) !== JSON.stringify(CLS)) { CLS = r; if (!CLS[clsName]) clsName = Object.keys(CLS)[0]; saveCls(); if (CLS[clsName] !== code) return location.reload(); fillCls(); } } catch {} // 다른 컴퓨터에서 바꾼 반 목록 따라가기
   let first = true;
   net.db.onValue(net.all, s => { P = s.val() || {}; const m = P[net.uid]; if (first && m && m.host && m.party && m.phase === "party") { H = {...H, plan: m.plan || [], t0: m.t0, tot: m.tot || {}, done: m.done || [], phase: "party"}; }
     if (first && m && m.ctl) H.ctl = m.ctl; if (first && m && m.all) H.all = m.all; first = false; });
   push(); setInterval(tick, 300);
 }
-$("b-new").onclick = () => { if (!confirm(`「${clsName}」의 수업 코드를 새로 만들까요?\n지금 QR로 들어와 있는 학생은 모두 빠지고, 새 QR로 다시 들어와야 해요.`)) return; CLS[clsName] = newCode(); saveCls(); location.reload(); };
-{ const sel = $("b-class"); sel.innerHTML = Object.keys(CLS).map(n => `<option${n === clsName ? " selected" : ""}>${esc(n)}</option>`).join("") + `<option value="\u0001add">＋ 반 추가…</option>` + (Object.keys(CLS).length > 1 ? `<option value="\u0001del">－ 이 반 지우기…</option>` : "");
-  sel.onchange = () => { const v = sel.value; sel.value = clsName;
+$("b-new").onclick = () => { if (!confirm(`「${clsName}」의 수업 코드를 새로 만들까요?\n지금 QR로 들어와 있는 학생은 모두 빠지고, 새 QR로 다시 들어와야 해요.`)) return; CLS[clsName] = newCode(); saveCls(); pushCls().then(() => location.reload()); };
+const fillCls = () => { const sel = $("b-class"); sel.innerHTML = Object.keys(CLS).map(n => `<option${n === clsName ? " selected" : ""}>${esc(n)}</option>`).join("") + `<option value="\u0001add">＋ 반 추가…</option>` + (Object.keys(CLS).length > 1 ? `<option value="\u0001del">－ 이 반 지우기…</option>` : "") + `<option value="\u0001tno">🔑 선생님 번호${TNO ? " (설정됨)" : " 넣기…"}</option>`; };
+{ const sel = $("b-class"); fillCls();
+  sel.onchange = async () => { const v = sel.value; sel.value = clsName;
+    if (v === "\u0001tno") { if (!net) return; const n = prompt("선생님 번호를 넣으면 반 목록이 서버에 저장돼서, 다른 컴퓨터에서도 같은 번호로 불러올 수 있어요.\n남이 짐작 못 할 번호로 6자 이상 (비우면 이 컴퓨터에만 저장)", TNO); if (n === null) return; const t = n.trim();
+      if (t && t.length < 6) { alert("선생님 번호는 6자 이상이어야 해요."); return; }
+      TNO = t; try { localStorage.setItem("party-teacher", TNO); } catch {}
+      if (TNO) { const r = await pullCls().catch(() => null); if (r) { CLS = r; if (!CLS[clsName]) clsName = Object.keys(CLS)[0]; saveCls(); } else await pushCls(); } /* 서버에 있으면 그걸 쓰고, 없으면 지금 목록을 올린다 */
+      return location.reload(); }
     if (v === "\u0001add") { const n = (prompt("새 반 이름 (예: 3학년 2반)") || "").trim().slice(0, 16); if (!n) return; if (!CLS[n]) CLS[n] = newCode(); clsName = n; }
     else if (v === "\u0001del") { if (!confirm(`「${clsName}」 방을 지울까요? (학생 기록은 그대로 두고 목록에서만 빠져요)`)) return; delete CLS[clsName]; clsName = Object.keys(CLS)[0]; }
     else { if (H.phase === "party" && !confirm("진행 중인 파티를 두고 다른 반으로 바꿀까요?")) return; clsName = v; }
-    saveCls(); location.reload(); }; }
+    saveCls(); await pushCls(); location.reload(); }; }
 // 할 게임 고르기: 파티(무작위 4게임 + 카트) 또는 게임 하나만. 문제 범위를 바꾸면 목록도 그 범위에 맞춘다
 let again = false; const label = () => { const g = GAMES[$("b-one").value]; $("b-start").textContent = (again ? "▶ 한 번 더" : "▶ 시작") + (g ? ` (${g.icon} 1게임)` : " (5게임)"); };
 const fillOne = () => { const cur = $("b-one").value; $("b-one").innerHTML = `<option value="">🎉 파티 (5게임)</option>` + Object.entries(GAMES).filter(([, g]) => fits(g, $("b-topic").value)).map(([id, g]) => `<option value="${id}">${g.icon} ${g.name}만</option>`).join(""); $("b-one").value = [...$("b-one").options].some(o => o.value === cur) ? cur : ""; label(); };
