@@ -44,6 +44,9 @@ main{position:fixed;inset:62px 0 0 0}
 #try-frame{flex:1;width:100%;border:0;border-radius:12px;background:#000}
 #roul{gap:6px;max-width:1300px}#roul span{font-size:15px;padding:5px 10px;border-radius:12px}
 #stage{gap:10px;justify-content:center}#stage:has(#roul:not(:empty)) #st-icon{font-size:90px}#stage:has(#roul:not(:empty)) #st-big{width:96px;height:96px;line-height:92px;font-size:54px}
+/* 윗줄 단추가 많아져서: 좁은 화면에서는 줄이고, 그래도 넘치면 옆으로 민다 */
+@media (max-width:1500px){header{gap:6px;overflow-x:auto}header .btn{padding:7px 9px;font-size:14px}header select.btn{max-width:7.2em!important}header #info{font-size:12px}}
+@media (max-width:1150px){header .btn{padding:6px 7px;font-size:12.5px}header select.btn{max-width:5.6em!important}header h1{font-size:20px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style id="skin">
@@ -71,10 +74,11 @@ header{gap:8px;padding:0 10px}header h1,header #info,header .btn{white-space:now
 <body>
 <div id="bg"></div>
 <header><h1>🎉 기술 파티</h1><span id="info"></span>
-  <select id="b-class" class="btn ghost" title="반 고르기 — 반마다 수업 코드(QR)가 따로예요" style="max-width:11em"></select>
-  <select id="b-one" class="btn ghost" title="할 게임 고르기" style="max-width:15em"></select>
+  <select id="b-class" class="btn ghost" title="반 고르기 — 반마다 수업 코드(QR)가 따로예요" style="max-width:7.5em"></select>
+  <select id="b-one" class="btn ghost" title="할 게임 고르기" style="max-width:10.5em"></select>
+  <select id="b-count" class="btn ghost" style="max-width:6.6em" title="파티 게임 수 — 마지막 게임은 늘 카트 레이싱(6분)이에요"><option value="2">🎮 2게임</option><option value="3">🎮 3게임</option><option value="4">🎮 4게임</option><option value="5" selected>🎮 5게임</option><option value="6">🎮 6게임</option><option value="7">🎮 7게임</option><option value="8">🎮 8게임</option></select>
   <button id="b-start" class="btn" type="button">▶ 파티 시작 (5게임)</button>
-  <select id="b-topic" class="btn ghost" title="문제 범위(학년별)"><option value="all">📚 문제: 전체</option><option value="t">🚗 수송 기술만</option><option value="c">📡 정보 통신만</option></select>
+  <select id="b-topic" class="btn ghost" title="문제 범위(학년별)"><option value="all">📚 전체</option><option value="t">🚗 수송 기술만</option><option value="c">📡 정보 통신만</option></select>
   <button id="b-skip" class="btn ghost" type="button" hidden>다음 단계 ⏭</button>
   <button id="b-try" class="btn ghost" type="button">🎮 게임 미리 해보기</button>
   <button id="b-mng" class="btn ghost" type="button">👥 학생 관리</button>

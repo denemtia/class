@@ -55,11 +55,11 @@ const fillCls = () => { const sel = $("b-class"); sel.innerHTML = Object.keys(CL
     else { if (H.phase === "party" && !confirm("진행 중인 파티를 두고 다른 반으로 바꿀까요?")) return; clsName = v; }
     saveCls(); await pushCls(); location.reload(); }; }
 // 할 게임 고르기: 파티(무작위 4게임 + 카트) 또는 게임 하나만. 문제 범위를 바꾸면 목록도 그 범위에 맞춘다
-let again = false; const label = () => { const g = GAMES[$("b-one").value]; $("b-start").textContent = (again ? "▶ 한 번 더" : "▶ 시작") + (g ? ` (${g.icon} 1게임)` : " (5게임)"); };
-const fillOne = () => { const cur = $("b-one").value; $("b-one").innerHTML = `<option value="">🎉 파티 (5게임)</option>` + Object.entries(GAMES).filter(([, g]) => fits(g, $("b-topic").value)).map(([id, g]) => `<option value="${id}">${g.icon} ${g.name}만</option>`).join(""); $("b-one").value = [...$("b-one").options].some(o => o.value === cur) ? cur : ""; label(); };
-fillOne(); $("b-one").onchange = label; $("b-topic").addEventListener("change", fillOne);
+let again = false; const label = () => { const g = GAMES[$("b-one").value]; $("b-start").textContent = (again ? "▶ 한 번 더" : "▶ 시작") + (g ? ` (${g.icon} 1게임)` : ` (${$("b-count").value}게임)`); $("b-count").hidden = !!g; };
+const fillOne = () => { const cur = $("b-one").value; $("b-one").innerHTML = `<option value="">🎉 파티</option>` + Object.entries(GAMES).filter(([, g]) => fits(g, $("b-topic").value)).map(([id, g]) => `<option value="${id}">${g.icon} ${g.name}만</option>`).join(""); $("b-one").value = [...$("b-one").options].some(o => o.value === cur) ? cur : ""; label(); };
+fillOne(); $("b-one").onchange = label; $("b-count").onchange = label; $("b-topic").addEventListener("change", fillOne);
 $("b-start").onclick = () => { if (!players().length) return alert("아직 들어온 학생이 없어요.");
-  H = {phase: "party", topic: $("b-topic").value, plan: $("b-one").value ? [$("b-one").value] : makePlan($("b-topic").value), /* 한 게임만 고르면 그 게임 하나로 끝난다 */ t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, all: H.all, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
+  H = {phase: "party", topic: $("b-topic").value, plan: $("b-one").value ? [$("b-one").value] : makePlan($("b-topic").value, +$("b-count").value), /* 한 게임만 고르면 그 게임 하나로 끝난다 */ t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, all: H.all, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
 $("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, {sub, len, cyc} = slot(el, H.plan), marks = [TL.ready, TL.ready + TL.how, TL.ready + TL.how + len, cyc], nx = marks.find(m => m > sub + .5);
   H.t0 -= (nx - sub) * 1000; push(); };
 
