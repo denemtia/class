@@ -86,10 +86,10 @@ header{gap:8px;padding:0 10px}header h1,header #info,header .btn{white-space:now
   <button id="b-snd" class="btn ghost" type="button" title="배경 음악 켜기/끄기">🔊</button></header>
 <main>
   <section id="lobby" class="view"><div id="qrbox"><div id="qr"></div><p>수업 코드</p><p id="code"></p><small>QR로 들어와 번호·이름·캐릭터를 고르면 여기에 나타나요</small></div>
-    <div><p class="big" style="text-align:left">입장한 친구 <span id="cnt">0</span>명</p><div id="crowd"></div></div></section>
+    <div><p class="big" style="text-align:left">입장한 친구 <span id="cnt">0</span>명</p><p id="last" style="font-size:clamp(16px,1.8vw,24px);font-weight:800;margin:0 0 8px;color:#ffe66d"></p><div id="crowd"></div></div></section>
   <section id="stage" class="view" hidden><p id="st-top" class="big"></p><div id="roul"></div><p id="st-icon"></p><p id="st-name" class="big"></p><p id="st-sub"></p><p id="st-big"></p></section>
   <section id="board" class="view" hidden><p id="ptitle"></p><p id="ptimer"></p><div id="lb"></div></section>
-  <section id="end" class="view" hidden><p class="big">🏆 오늘의 기술 파티 순위</p><div id="podium"></div><div id="rest" style="font-size:20px;max-width:1100px;text-align:center"></div></section>
+  <section id="end" class="view" hidden><p class="big">🏆 오늘의 기술 파티 순위</p><div id="podium"></div><div id="rest" style="font-size:20px;max-width:1100px;text-align:center"></div><p id="end-left" style="font-size:16px;opacity:.75;margin:0"></p></section>
 </main>
 <div id="try" hidden><div class="tbox"><div class="mhead"><b>🎮 게임 미리 해보기</b><small>점검용 · 점수는 저장되지 않아요</small><button id="try-back" class="btn ghost" type="button" hidden>◀ 목록</button><button id="try-x" class="btn" type="button">닫기</button></div><div id="try-list"></div><iframe id="try-frame" hidden title="게임 미리 해보기"></iframe></div></div>
 <div id="mng" hidden><div class="mbox"><div class="mhead"><b>👥 학생 관리</b><small>👀 다른 화면 = 지금 다른 앱·탭을 보는 중 · 이탈 N번 = 게임 화면을 떠난 횟수</small><button id="mng-reload" class="btn ghost" type="button">🔄 전체 새로고침</button><button id="mng-kickall" class="btn ghost" type="button">🚪 전체 내보내기</button><button id="mng-x" class="btn" type="button">닫기</button></div><div id="mng-list"></div></div></div>

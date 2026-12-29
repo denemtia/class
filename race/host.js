@@ -55,7 +55,7 @@ const fillCls = () => { const sel = $("b-class"); sel.innerHTML = Object.keys(CL
     else { if (H.phase === "party" && !confirm("진행 중인 파티를 두고 다른 반으로 바꿀까요?")) return; clsName = v; }
     saveCls(); await pushCls(); location.reload(); }; }
 // 할 게임 고르기: 파티(무작위 4게임 + 카트) 또는 게임 하나만. 문제 범위를 바꾸면 목록도 그 범위에 맞춘다
-let again = false; const label = () => { const g = GAMES[$("b-one").value]; $("b-start").textContent = (again ? "▶ 한 번 더" : "▶ 시작") + (g ? ` (${g.icon} 1게임)` : ` (${$("b-count").value}게임)`); $("b-count").hidden = !!g; };
+let again = false, endT = 0; const label = () => { const g = GAMES[$("b-one").value]; $("b-start").textContent = (again ? "▶ 한 번 더" : "▶ 시작") + (g ? ` (${g.icon} 1게임)` : ` (${$("b-count").value}게임)`); $("b-count").hidden = !!g; };
 const fillOne = () => { const cur = $("b-one").value; $("b-one").innerHTML = `<option value="">🎉 파티</option>` + Object.entries(GAMES).filter(([, g]) => fits(g, $("b-topic").value)).map(([id, g]) => `<option value="${id}">${g.icon} ${g.name}만</option>`).join(""); $("b-one").value = [...$("b-one").options].some(o => o.value === cur) ? cur : ""; label(); };
 fillOne(); $("b-one").onchange = label; $("b-count").onchange = label; $("b-topic").addEventListener("change", fillOne);
 $("b-start").onclick = () => { if (!players().length) return alert("아직 들어온 학생이 없어요.");
@@ -75,7 +75,7 @@ function tick() {
   $("b-topic").disabled = $("b-one").disabled = H.phase === "party"; $("b-start").hidden = H.phase === "party"; $("b-skip").hidden = H.phase !== "party";
   if (H.phase === "lobby" || H.phase === "end" && false) { music("lobby"); show("lobby"); bg("key"); $("cnt").textContent = ps.length;
     setHTML($("crowd"), ps.sort((a, b) => a.no - b.no).map(p => `<div class="who"><img src="${face(p.ava)}" alt=""><span>${p.no}. ${esc(p.name)}</span>${flag(p)}</div>`).join("")); return; }
-  if (H.phase === "end") { music("win"); return endView(ps); }
+  if (H.phase === "end") { music("win"); endT ||= Date.now(); const left = (location.hash === "#test" ? 4 : 12) - (Date.now() - endT) / 1000; if (left <= 0) { /* 순위를 보여 준 뒤 바로 대기 화면으로. 지난 판 1~3등은 대기 화면 위에 남긴다 */ const top = [...ps].sort((a, b) => (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0)).slice(0, 3); $("last").innerHTML = top.length ? "지난 판 " + top.map((p, k) => `${["🥇", "🥈", "🥉"][k]} ${esc(p.name)} <b>${H.tot[p.uid] || 0}</b>`).join(" · ") : ""; endT = 0; H.phase = "lobby"; again = true; label(); push(); return; } endView(ps); $("end-left").textContent = `${Math.ceil(left)}초 뒤 대기 화면으로 돌아가요`; return; }
   const el = (net.now() - H.t0) / 1000;
   if (el < 0) { stage("🎉 파티 시작!", "", "", "", Math.ceil(-el)); return; }
   const {i, sub, len, cyc} = slot(el, H.plan);
