@@ -94,17 +94,20 @@ function end(P) { if (!$("end").hidden) return; show("end"); const tot = host &&
   $("en-score").textContent = tot; const win = host && net && host.winner === net.uid; $("en-title").textContent = win ? "👑 우승! 오늘의 1등!" : "🎉 기술 파티 끝!"; if (win) sfx("win"); solo = null; }
 
 // ── 미니게임 실행기 ──
-let three = null;
+// 3D 게임마다 새 캔버스·새 렌더러를 만들고, 끝나면 그래픽 문맥째 버린다(stopGame).
+// 예전엔 렌더러 하나를 계속 썼는데, 게임 중에 치운 물체의 그림·도형이 그래픽 메모리에 남아 쌓여서
+// 여러 판(30분쯤) 하면 패드에서 문맥이 날아가고 그 뒤 3D 게임이 전부 "문제가 생겼어요"가 됐다.
+let T3 = null;
 async function getThree() {
-  if (three) return three;
-  const T = await import("../escape/vendor/three.module.min.js");
-  const renderer = new T.WebGLRenderer({canvas: $("cv3"), antialias: false, powerPreference: "high-performance"}); /* 계단 현상 줄이기(antialias)는 학교 패드에서 느려서 끔 */ renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1)); // ponytail: 학교 패드 성능 때문에 해상도를 낮게 고정
-  return three = {T, renderer};
+  const T = T3 ||= await import("../escape/vendor/three.module.min.js");
+  const old = $("cv3"), fresh = old.cloneNode(false); old.replaceWith(fresh);
+  const renderer = new T.WebGLRenderer({canvas: fresh, antialias: false, powerPreference: "high-performance"}); /* 계단 현상 줄이기(antialias)는 학교 패드에서 느려서 끔 */ renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1)); // ponytail: 학교 패드 성능 때문에 해상도를 낮게 고정
+  return {T, renderer};
 }
 async function play(i, gid, endAt) {
   setTopic(solo || prac ? new URLSearchParams(location.search).get("topic") || (host && host.topic) : host && host.topic); // 문제 범위(학년별)
   running = i; cur = 0; let G = GAMES[gid] || GAMES.catch; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
-  const ui = $("gui"), cv = $("cv"), cv3 = $("cv3"), g = cv.getContext("2d"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
+  const ui = $("gui"), cv = $("cv"), g = cv.getContext("2d"); let cv3 = $("cv3"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let done = false, toastT = 0, rpT = 0, bannerV = "", timerV = "", barV = -1;
   const ctx = {g, ui, ava: S.ava, no: S.no, W: () => innerWidth, H: () => innerHeight,
     add: n => { fx(n); cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
@@ -120,8 +123,8 @@ async function play(i, gid, endAt) {
   const oops = why => { console.error(why && (why.stack || why)); if (ui.querySelector(".oops")) return; game = null; ui.insertAdjacentHTML("beforeend", `<div class="oops"><b>😵</b>이 게임에 문제가 생겼어요.<br>지금까지 점수는 그대로예요 — 다음 게임을 기다려요!</div>`); };
   let game = null, three3 = null;
   if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["catch", "tower", "fiber", "cross"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요", false); } }
-  const is3 = G.view === "3D"; cv.hidden = is3; cv3.hidden = !is3;
-  const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (three) { three.renderer.setPixelRatio(r); three.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
+  const is3 = G.view === "3D"; cv3 = $("cv3"); cv.hidden = is3; cv3.hidden = !is3;
+  const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (ctx.renderer) { ctx.renderer.setPixelRatio(r); ctx.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
   if (is3) { const {T, renderer} = three3; ctx.on(cv3, "webglcontextlost", e => { e.preventDefault(); oops("webgl context lost"); }); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
   fit(); ctx.on(window, "resize", fit);
   try { game = G.start(ctx); } catch (e) { oops(e); }
@@ -135,7 +138,7 @@ async function play(i, gid, endAt) {
     const left = Math.max(0, Math.ceil((endAt - now()) / 1000)); const tv = left >= 60 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : `⏱ ${left}`, bv = Math.round(Math.min(100, (1 - (endAt - now()) / (playLen(gid) * 1000)) * 100)); if (tv !== timerV) $("timer").textContent = timerV = tv; if (bv !== barV) $("bar").style.width = (barV = bv) + "%"; /* 화면 글자는 바뀔 때만 고친다 */
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
   stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
-    if (is3) { ctx.scene.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); }
+    if (is3) { ctx.scene.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); try { ctx.renderer.dispose(); ctx.renderer.forceContextLoss(); } catch {} }
     running = -1; stopGame = null; $("pexit").hidden = $("ptag").hidden = true; music("");
     if (prac) { prac = false; const sc = cur; cur = 0; if (!plan()) { lobby(); $("lb-prac-note").textContent = `방금 연습 ⭐ ${sc}점 · 연습 점수는 순위에 안 들어가요 · 선생님이 시작하면 바로 넘어가요`; } return; }
     S.gs = {...(S.gs || {}), [i]: cur}; save(); put(true); };
