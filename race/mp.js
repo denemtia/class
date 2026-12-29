@@ -15,7 +15,7 @@ let net = null, base = null, host = null, roomV = {}, lastRp = 0, lastKey = "", 
 const now = () => net ? net.now() : Date.now();
 function put(force) {
   if (!net || !S.name) return;
-  const go = () => { lastPut = Date.now(); net.db.update(net.me, {no: S.no, name: S.name, ava: S.ava || {}, party: 1, gs: S.gs || {}, cur, gi: S.gi ?? -1, on: true, away: !!document.hidden, awayN: S.awayN || 0, rj: S.rj || 0, seen: net.db.serverTimestamp()}).then(() => net.db.onDisconnect(net.me).update({on: false})).catch(() => {}); };
+  const go = () => { lastPut = Date.now(); net.db.update(net.me, {no: S.no, name: S.name, ava: S.ava || {}, party: 1, gs: S.gs || {}, pt: S.pt || 0, cur, gi: S.gi ?? -1, on: true, away: !!document.hidden, awayN: S.awayN || 0, rj: S.rj || 0, seen: net.db.serverTimestamp()}).then(() => net.db.onDisconnect(net.me).update({on: false})).catch(() => {}); };
   clearTimeout(putT); if (force || Date.now() - lastPut > 1000) go(); else putT = setTimeout(go, 1000);
 }
 async function startNet() {
@@ -86,6 +86,9 @@ function tick() {
   if (!S.name || !$("join").hidden) return;
   if (host && host.phase === "lobby" && running < 0 && !prac && $("lobby").hidden && !solo) { /* !prac: 연습 중에는 대기실로 되돌리지 않는다(연습이 바로 꺼지던 버그) */ S.gs = {}; save(); lobby(); }
   const P = plan(); if (prac) { if (P && stopGame) stopGame(); else return; } if (!P) return;
+  // 새 판(시작 시각 t0가 바뀜)이면 지난 판의 게임별 점수를 비운다. 예전엔 대기실을 거칠 때만 비워서, 끝난 화면에서 바로 "한 판 더"를 하면
+  // 학생 기기가 "이 게임은 이미 했다"고 여겨 게임을 아예 시작하지 않았다(새로고침해도 그대로, 방을 새로 만들어야 풀림)
+  if (S.pt !== P.t0) { S.pt = P.t0; S.gs = {}; save(); put(true); }
   const el = (now() - P.t0) / 1000, {i, sub, len, cyc, start} = slot(el, P.plan);
   if (el < 0) return countdown(-el);
   if (i >= P.plan.length || (host && host.phase === "end")) return end(P);

@@ -22,6 +22,7 @@ let net, H = {phase: "lobby", plan: [], t0: 0, tot: {}, done: [], ctl: {}, all: 
 const imgs = {}, face = a => imgs[(a?.c || 0) + "-" + (a?.h || 0)] ||= avatarURL(a || {}, 96);
 const kicked = (uid, v) => { const k = Math.max(H.ctl[uid]?.k || 0, H.all?.k || 0); return k && (v.rj || 0) < k; };
 const players = () => Object.entries(P).filter(([uid, v]) => v && v.party && !v.host && v.name && !kicked(uid, v)).map(([uid, v]) => ({uid, ...v, name: H.ctl[uid]?.n || v.name}));
+const mine = p => !p.pt || p.pt === H.t0; // 학생이 올린 게임별 점수(gs)가 지금 판의 것인지(pt = 그 학생이 보고 있는 판의 시작 시각; 옛 코드인 학생은 pt가 없다)
 const flag = p => p.on === false ? `<i class="st off">연결 끊김</i>` : p.away ? `<i class="st away">👀 다른 화면</i>` : p.awayN ? `<i class="st warn">이탈 ${p.awayN}번</i>` : "";
 const push = () => net && net.db.update(net.me, {no: 0, name: "선생님", host: true, party: 1, ...H, on: true, seen: net.db.serverTimestamp()}).then(() => net.db.onDisconnect(net.me).update({on: false})).catch(() => {}); // on: 선생님 화면이 켜져 있는지(학생 탭이 쉬는 연결을 끊을 때 본다)
 const show = id => document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== id);
@@ -63,7 +64,7 @@ $("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, {sub, len, c
   H.t0 -= (nx - sub) * 1000; push(); };
 
 function award(i) {
-  if (H.done.includes(i)) return; const ps = players().map(p => ({uid: p.uid, s: (p.gs && p.gs[i]) || 0})).sort((a, b) => b.s - a.s);
+  if (H.done.includes(i)) return; const ps = players().map(p => ({uid: p.uid, s: (mine(p) && p.gs && p.gs[i]) || 0})).sort((a, b) => b.s - a.s);
   ps.forEach((p, r) => { H.tot[p.uid] = (H.tot[p.uid] || 0) + (p.s > 0 ? PTS[r] ?? 2 : 1); }); H.done = [...H.done, i]; push();
 }
 const bgmOf = G => G.live ? "live" : G.view === "3D" ? "play3d" : "play2d";
@@ -96,7 +97,7 @@ function stage(top, icon, name, sub, big, roul, gi) {
 }
 function board(ps, i, G, left, res) {
   show("board"); bg(G.bg || "key"); $("ptitle").textContent = `${G.icon} ${G.name}` + (res ? " — 결과!" : ""); $("ptimer").textContent = `⏱ ${left}`;
-  const sc = p => res ? (p.gs && p.gs[i]) ?? p.cur ?? 0 : p.gi === i ? p.cur || 0 : 0;
+  const sc = p => res ? (mine(p) && p.gs && p.gs[i]) ?? p.cur ?? 0 : p.gi === i ? p.cur || 0 : 0;
   const list = ps.sort((a, b) => res ? (H.tot[b.uid] || 0) - (H.tot[a.uid] || 0) : sc(b) - sc(a)).slice(0, 14), max = Math.max(1, ...list.map(p => res ? H.tot[p.uid] || 0 : sc(p)));
   setHTML($("lb"), list.map((p, r) => { const v = res ? H.tot[p.uid] || 0 : sc(p); return `<div class="row"><b>${["🥇", "🥈", "🥉"][r] || r + 1}</b><img src="${face(p.ava)}" alt=""><span>${esc(p.name)} ${flag(p)}</span><div><div class="barx" style="width:${v / max * 100}%"></div></div><span>${res ? `🏆 ${v}` : `⭐ ${v}`}</span></div>`; }).join("")
     + (res ? `<p style="text-align:center;font-size:20px;margin-top:8px;opacity:.85">누적 순위 (이번 게임 점수: 1등 10 · 2등 8 · 3등 6 …)</p>` : ""));
