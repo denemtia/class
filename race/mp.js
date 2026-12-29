@@ -138,7 +138,10 @@ async function play(i, gid, endAt) {
   // 게임에 문제가 생기면: ① 무슨 일인지 선생님 화면에 남기고(report) ② 그 자리에서 게임을 다시 띄워 본다(retry, 두 번까지) ③ 그래도 안 되면 안내만 띄운다(oops)
   let boots = 0, busy = false, errN = 0; const said = new Set();
   const report = why => { const m = String(why && (why.message || why)).slice(0, 140); console.error(why && (why.stack || why)); if (!net || solo || said.has(m) || said.size >= 3) return; said.add(m);
-    net.db.update(net.me, {err: {g: G.name, m, n: boots, t: net.db.serverTimestamp(), ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+/g, "").slice(0, 90)}}).catch(() => {}); };
+    const e = {g: G.name, m, n: boots, t: net.db.serverTimestamp(), ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+/g, "").slice(0, 90)};
+    net.db.update(net.me, {err: e}).catch(() => {});
+    // 모든 반의 오류를 한곳에도 모은다(escape/0errlg): 수업 코드를 몰라도 tests/errlog.mjs 로 읽을 수 있게. 이 자리는 누구나 읽을 수 있으므로 학생 이름·번호·수업 코드는 넣지 않는다
+    net.db.update(net.db.ref(net.d, `escape/0errlg/${net.uid}`), {name: "log", no: 0, [`e/${Date.now()}`]: {...e, mem: navigator.deviceMemory || 0, px: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, q: Q, gi: i}}).catch(() => {}); }; /* name·no는 DB 규칙이 요구하는 칸 */
   const retry = async why => { report(why); if (done || busy) return; if (++boots > 2) return oops(why); busy = true;
     try { game && game.stop && game.stop(); } catch {} game = null; offs.splice(0).forEach(f => f()); ui.innerHTML = ""; errN = 0;
     if (is3) { try { ctx.renderer.dispose(); } catch {} Q = Math.max(.5, Math.min(Q, .75)); try { sessionStorage.partyQ = Q; } catch {} /* 3D 화면이 꺼졌으면 메모리가 모자란 것 → 해상도를 낮춰 다시 */
