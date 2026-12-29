@@ -108,8 +108,9 @@ function how(i, G, left) { if ($("card").dataset.k === "h" + i) return void ($("
   $("card").style.backgroundImage = `linear-gradient(#0b1020cc,#0b1020ee),url(img/${G.bg || "key"}.webp)`; sfx("unlock"); }
 function result(i, G, left) { const k = "x" + i; if ($("res").dataset.k === k) return void ($("rs-left").textContent = Math.ceil(left)); show("res"); $("res").dataset.k = k;
   $("rs-icon").textContent = G.icon; $("rs-score").textContent = (S.gs || {})[i] ?? 0; const tot = host && host.tot && net ? host.tot[net.uid] || 0 : null; $("rs-tot").textContent = tot == null ? "" : `누적 ⭐ ${tot}점`; $("rs-left").textContent = Math.ceil(left); sfx("win"); }
-function end(P) { if (!$("end").hidden) return; show("end"); const tot = host && host.tot && net ? host.tot[net.uid] || 0 : Object.values(S.gs || {}).reduce((a, b) => a + b, 0);
-  $("en-score").textContent = tot; const win = host && net && host.winner === net.uid; $("en-title").textContent = win ? "👑 우승! 오늘의 1등!" : "🎉 기술 파티 끝!"; if (win) sfx("win"); solo = null; }
+let endedT0 = null;
+function end(P) { if (endedT0 === P.t0) return; endedT0 = P.t0; show("end"); setTimeout(() => { if (!$("end").hidden && !plan()) lobby(); }, 12000); /* 등수를 보여 준 뒤 바로 대기 화면으로(선생님 화면도 같은 때 대기로 돌아간다) */ const tot = host && host.tot && net ? host.tot[net.uid] || 0 : Object.values(S.gs || {}).reduce((a, b) => a + b, 0);
+  $("en-score").textContent = tot; const win = host && net && host.winner === net.uid; const rk = host && net && host.tot ? Object.values(host.tot).filter(v => v > (host.tot[net.uid] || 0)).length + 1 : 0; $("en-title").textContent = win ? "👑 우승! 오늘의 1등!" : rk ? `🎉 기술 파티 끝! ${rk}등` : "🎉 기술 파티 끝!"; if (win) sfx("win"); solo = null; }
 
 // ── 미니게임 실행기 ──
 // 3D 게임마다 새 캔버스·새 렌더러를 만들고, 끝나면 그래픽 문맥째 버린다(stopGame).
@@ -124,11 +125,11 @@ async function getThree() {
 }
 async function play(i, gid, endAt) {
   setTopic(solo || prac ? new URLSearchParams(location.search).get("topic") || (host && host.topic) : host && host.topic); // 문제 범위(학년별)
-  running = i; cur = 0; let G = GAMES[gid] || GAMES.catch; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
+  running = i; cur = !prac && S.live && S.live.pt === S.pt && S.live.i === i ? S.live.c || 0 : 0; /* 튕겨서 다시 들어왔으면 하던 게임의 점수를 이어 간다 */ let liveT = 0; let G = GAMES[gid] || GAMES.catch; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
   const ui = $("gui"), cv = $("cv"), g = cv.getContext("2d"); let cv3 = $("cv3"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let done = false, toastT = 0, rpT = 0, bannerV = "", timerV = "", barV = -1;
   const ctx = {g, ui, ava: S.ava, no: S.no, W: () => innerWidth, H: () => innerHeight,
-    add: n => { fx(n); cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) put(); if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
+    add: n => { fx(n); cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) { put(); if (Date.now() - liveT > 1000) { liveT = Date.now(); S.live = {pt: S.pt, i, c: cur}; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} } } if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
     toast: (t, good) => { const e = $("toast"); e.textContent = t; e.className = good ? "good" : "bad"; clearTimeout(toastT); toastT = setTimeout(() => e.textContent = "", 1300); },
     banner: t => { if (t !== bannerV) $("banner").textContent = bannerV = t; }, /* 같은 글이면 다시 안 쓴다(게임들이 매 프레임 부른다) */ now, seed: Math.floor(endAt / 1000), len: playLen(gid), left: () => (endAt - now()) / 1000, total: net && !prac && !solo ? host?.n || 1 : 1, live: !!(net && !prac && !solo), // live: 진짜 파티 중(친구들과 경쟁). 혼자 연습·미리 해보기만 봇이 나온다
     // 실시간 게임용: 같은 게임 중인 친구들 / 내 위치 보내기(0.4초마다)
@@ -173,7 +174,7 @@ async function play(i, gid, endAt) {
     running = -1; stopGame = null; $("pexit").hidden = $("ptag").hidden = true; music("");
     if (prac) { prac = false; const sc = cur; cur = 0; if (!plan()) { lobby(); $("lb-prac-note").textContent = `방금 연습 ⭐ ${sc}점 · 연습 점수는 순위에 안 들어가요 · 선생님이 시작하면 바로 넘어가요`; } return; }
     S.gs = {...(S.gs || {}), [i]: cur}; save(); put(true); };
-  $("hud").textContent = "⭐ 0"; raf = requestAnimationFrame(frame);
+  $("hud").textContent = `⭐ ${cur}`; if (cur) ctx.toast("다시 들어왔어요 — 점수는 그대로예요", true); raf = requestAnimationFrame(frame);
   const mates = () => { if (done) return; const el = $("mates"); if (prac || solo || !net) { el.innerHTML = ""; return; }
     const all = Object.entries(roomV).filter(([u, v]) => v && v.party && !v.host && v.name && v.gi === i).map(([u, v]) => ({u, n: v.name, s: u === net.uid ? cur : v.cur || 0, away: v.away})).sort((a, b) => b.s - a.s), me = all.findIndex(a => a.u === net.uid);
     el.innerHTML = `<b>${me + 1}등/${all.length}</b>` + all.slice(0, 5).map((a, k) => `<span class="${a.u === net.uid ? "me" : ""}">${k + 1}.${a.n.slice(0, 4)} ${a.s}</span>`).join(""); setTimeout(mates, 1000); };
