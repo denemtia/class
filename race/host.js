@@ -6,14 +6,17 @@ import {GAMES, TL, CYCLE, makePlan, fits, slot} from "./party.js";
 const $ = id => document.getElementById(id);
 const PTS = [10, 8, 6, 5, 4, 3, 2];          // 게임 순위 점수(8등부터 2점, 참여 0점이면 1점)
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
-let code = ""; try { code = localStorage.getItem("party-code") || ""; } catch {}
-if (!/^[a-z0-9]{6}$/.test(code)) { code = newCode(); try { localStorage.setItem("party-code", code); } catch {} }
-let net, H = {phase: "lobby", plan: [], t0: 0, tot: {}, done: [], ctl: {}}, P = {};
+// 반별 방: 반 이름마다 수업 코드를 따로 기억한다(이 컴퓨터의 localStorage). 예전에 쓰던 코드 하나는 "우리 반"이 된다
+let CLS = {}, clsName = ""; try { CLS = JSON.parse(localStorage.getItem("party-classes")) || {}; clsName = localStorage.getItem("party-class") || ""; } catch {}
+if (!CLS[clsName]) { clsName = Object.keys(CLS)[0] || "우리 반"; let c0 = ""; try { c0 = localStorage.getItem("party-code") || ""; } catch {} CLS[clsName] ||= /^[a-z0-9]{6}$/.test(c0) ? c0 : newCode(); }
+const saveCls = () => { try { localStorage.setItem("party-classes", JSON.stringify(CLS)); localStorage.setItem("party-class", clsName); } catch {} }; saveCls();
+const code = CLS[clsName];
+let net, H = {phase: "lobby", plan: [], t0: 0, tot: {}, done: [], ctl: {}, all: {}}, P = {}; // all: 반 전체에게 보내는 지시(k: 모두 내보낸 시각, r: 모두 새로고침 시각)
 const imgs = {}, face = a => imgs[(a?.c || 0) + "-" + (a?.h || 0)] ||= avatarURL(a || {}, 96);
-const kicked = (uid, v) => { const k = H.ctl[uid]?.k; return k && (v.rj || 0) < k; };
+const kicked = (uid, v) => { const k = Math.max(H.ctl[uid]?.k || 0, H.all?.k || 0); return k && (v.rj || 0) < k; };
 const players = () => Object.entries(P).filter(([uid, v]) => v && v.party && !v.host && v.name && !kicked(uid, v)).map(([uid, v]) => ({uid, ...v, name: H.ctl[uid]?.n || v.name}));
 const flag = p => p.on === false ? `<i class="st off">연결 끊김</i>` : p.away ? `<i class="st away">👀 다른 화면</i>` : p.awayN ? `<i class="st warn">이탈 ${p.awayN}번</i>` : "";
-const push = () => net && net.db.update(net.me, {no: 0, name: "선생님", host: true, party: 1, ...H, seen: net.db.serverTimestamp()});
+const push = () => net && net.db.update(net.me, {no: 0, name: "선생님", host: true, party: 1, ...H, on: true, seen: net.db.serverTimestamp()}).then(() => net.db.onDisconnect(net.me).update({on: false})).catch(() => {}); // on: 선생님 화면이 켜져 있는지(학생 탭이 쉬는 연결을 끊을 때 본다)
 const show = id => document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== id);
 const bg = n => $("bg").style.backgroundImage = `url(img/${n}.webp)`;
 const setHTML = (el, html) => { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } }; // 바뀔 때만 다시 그려 애니메이션이 끊기지 않게
@@ -26,16 +29,22 @@ async function start() {
   try { net = await connect(code); } catch { $("info").textContent = "⚠ 연결 실패"; return; }
   let first = true;
   net.db.onValue(net.all, s => { P = s.val() || {}; const m = P[net.uid]; if (first && m && m.host && m.party && m.phase === "party") { H = {...H, plan: m.plan || [], t0: m.t0, tot: m.tot || {}, done: m.done || [], phase: "party"}; }
-    if (first && m && m.ctl) H.ctl = m.ctl; first = false; });
+    if (first && m && m.ctl) H.ctl = m.ctl; if (first && m && m.all) H.all = m.all; first = false; });
   push(); setInterval(tick, 300);
 }
-$("b-new").onclick = () => { if (H.phase === "party" && !confirm("진행 중인 파티를 버리고 새 코드로 시작할까요?")) return; try { localStorage.setItem("party-code", newCode()); } catch {} location.reload(); };
+$("b-new").onclick = () => { if (!confirm(`「${clsName}」의 수업 코드를 새로 만들까요?\n지금 QR로 들어와 있는 학생은 모두 빠지고, 새 QR로 다시 들어와야 해요.`)) return; CLS[clsName] = newCode(); saveCls(); location.reload(); };
+{ const sel = $("b-class"); sel.innerHTML = Object.keys(CLS).map(n => `<option${n === clsName ? " selected" : ""}>${esc(n)}</option>`).join("") + `<option value="\u0001add">＋ 반 추가…</option>` + (Object.keys(CLS).length > 1 ? `<option value="\u0001del">－ 이 반 지우기…</option>` : "");
+  sel.onchange = () => { const v = sel.value; sel.value = clsName;
+    if (v === "\u0001add") { const n = (prompt("새 반 이름 (예: 3학년 2반)") || "").trim().slice(0, 16); if (!n) return; if (!CLS[n]) CLS[n] = newCode(); clsName = n; }
+    else if (v === "\u0001del") { if (!confirm(`「${clsName}」 방을 지울까요? (학생 기록은 그대로 두고 목록에서만 빠져요)`)) return; delete CLS[clsName]; clsName = Object.keys(CLS)[0]; }
+    else { if (H.phase === "party" && !confirm("진행 중인 파티를 두고 다른 반으로 바꿀까요?")) return; clsName = v; }
+    saveCls(); location.reload(); }; }
 // 할 게임 고르기: 파티(무작위 4게임 + 카트) 또는 게임 하나만. 문제 범위를 바꾸면 목록도 그 범위에 맞춘다
 let again = false; const label = () => { const g = GAMES[$("b-one").value]; $("b-start").textContent = (again ? "▶ 한 번 더" : "▶ 시작") + (g ? ` (${g.icon} 1게임)` : " (5게임)"); };
 const fillOne = () => { const cur = $("b-one").value; $("b-one").innerHTML = `<option value="">🎉 파티 (5게임)</option>` + Object.entries(GAMES).filter(([, g]) => fits(g, $("b-topic").value)).map(([id, g]) => `<option value="${id}">${g.icon} ${g.name}만</option>`).join(""); $("b-one").value = [...$("b-one").options].some(o => o.value === cur) ? cur : ""; label(); };
 fillOne(); $("b-one").onchange = label; $("b-topic").addEventListener("change", fillOne);
 $("b-start").onclick = () => { if (!players().length) return alert("아직 들어온 학생이 없어요.");
-  H = {phase: "party", topic: $("b-topic").value, plan: $("b-one").value ? [$("b-one").value] : makePlan($("b-topic").value), /* 한 게임만 고르면 그 게임 하나로 끝난다 */ t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
+  H = {phase: "party", topic: $("b-topic").value, plan: $("b-one").value ? [$("b-one").value] : makePlan($("b-topic").value), /* 한 게임만 고르면 그 게임 하나로 끝난다 */ t0: net.now() + 3000, tot: {}, done: [], winner: "", ctl: H.ctl, all: H.all, n: Object.values(P).filter(v => v && v.party && !v.host && v.name).length}; /* n: 시작할 때 학생 수(게임이 인원에 맞춰 크기를 정한다) */ sfx("unlock"); push(); };
 $("b-skip").onclick = () => { const el = (net.now() - H.t0) / 1000, {sub, len, cyc} = slot(el, H.plan), marks = [TL.ready, TL.ready + TL.how, TL.ready + TL.how + len, cyc], nx = marks.find(m => m > sub + .5);
   H.t0 -= (nx - sub) * 1000; push(); };
 
@@ -93,6 +102,9 @@ function mngList(ps) {
 }
 $("b-mng").onclick = () => { $("mng").hidden = false; $("mng-list").dataset.sig = ""; mngList(players()); };
 $("mng-x").onclick = () => $("mng").hidden = true;
+// 반 전체: 모두 내보내기(다음 반을 받기 전에 명단 비우기) · 모두 새로고침(화면이 멈춘 패드 되살리기)
+$("mng-kickall").onclick = () => { if (!net || !confirm(`지금 들어와 있는 학생 ${players().length}명을 모두 내보낼까요?\n학생 화면이 입장 화면으로 돌아가요. 같은 QR로 다시 들어올 수 있어요.`)) return; H.all = {...H.all, k: net.now()}; H.tot = {}; push(); $("mng-list").dataset.sig = ""; mngList(players()); };
+$("mng-reload").onclick = () => { if (!net || !confirm("학생 화면을 모두 새로고침할까요?\n이름과 점수는 그대로이고, 하던 게임은 처음부터 다시 그려져요.")) return; H.all = {...H.all, r: net.now()}; push(); };
 $("mng-list").onclick = e => { const r = e.target.closest("[data-ren]"), k = e.target.closest("[data-kick]");
   if (r) { const p = players().find(x => x.uid === r.dataset.ren); if (!p) return; const n = (prompt(`${p.no}번 ${p.name}의 새 이름 (12자까지)`, p.name) || "").trim().slice(0, 12); if (!n || n === p.name) return;
     H.ctl = {...H.ctl, [p.uid]: {...H.ctl[p.uid], n}}; push(); $("mng-list").dataset.sig = ""; mngList(players()); }

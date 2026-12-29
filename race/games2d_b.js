@@ -198,8 +198,8 @@ export const G2B = {
       hop = Math.max(0, hop - dt * 5.5); if (dead > 0) { dead -= dt; if (dead <= 0) { if (deadKind === "ok" || deadKind === "no") next(); else { fx = 4; row = 0; } deadKind = ""; } }
       for (const k of cars) { k.x += k.v * sp * dt; if (k.x > COLS + 1.5) k.x -= wrap; if (k.x < -1.5) k.x += wrap; } for (const l of logs) { l.x += l.v * sp * dt; if (l.x > COLS + 1.5) l.x -= wrap; if (l.x < -1.5 - l.len) l.x += wrap; }
       // 강에서는 통나무 위에 있어야 하고, 통나무와 함께 떠내려간다
-      if (!dead && RIVER.includes(row)) { const on = logs.find(l => l.r === row && fx > l.x - .15 && fx < l.x + l.len - .85 + .15); if (on && hop < .35) { fx += on.v * sp * dt; if (fx < -.4 || fx > COLS - .6) die("water", "🌊 화면 밖으로 떠내려갔어요!"); } else if (!on && hop < .2) { ripples.push({x: X(fx), y: Y(row), k: 0}); die("water", "💦 풍덩! 통나무를 타야 해요"); } }
-      if (!dead && ROAD.includes(row)) { const hit = cars.find(k => k.r === row && Math.abs(k.x - fx) < .78); if (hit && hop < .5) die("car", "🚗 빵! 차 조심"); }
+      if (dead <= 0 && RIVER.includes(row)) { const on = logs.find(l => l.r === row && fx > l.x - .15 && fx < l.x + l.len - .85 + .15); if (on && hop < .35) { fx += on.v * sp * dt; if (fx < -.4 || fx > COLS - .6) die("water", "🌊 화면 밖으로 떠내려갔어요!"); } else if (!on && hop < .2) { ripples.push({x: X(fx), y: Y(row), k: 0}); die("water", "💦 풍덩! 통나무를 타야 해요"); } }
+      if (dead <= 0 && ROAD.includes(row)) { const hit = cars.find(k => k.r === row && Math.abs(k.x - fx) < .78); if (hit && hop < .5) die("car", "🚗 빵! 차 조심"); }
       vx += (fx - vx) * Math.min(1, dt * 16); vy += (row - vy) * Math.min(1, dt * 16);
       // 바탕: 풀밭 · 찻길 · 강
       g.fillStyle = "#63b455"; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const gx = (i * 137.5) % w, gy = y0 + ((i * 71.3) % (h * .82 - y0)); g.fillStyle = i % 3 ? "#57a549" : "#7fca6c"; g.fillRect(gx, gy, 5, 3); }

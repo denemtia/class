@@ -11,7 +11,7 @@ const save = () => { if (new URLSearchParams(location.search).get("try")) return
 const show = id => document.querySelectorAll(".scr").forEach(e => e.hidden = e.id !== id);
 
 // ── 연결 ──
-let net = null, host = null, roomV = {}, lastRp = 0, lastKey = "", lastPut = 0, putT = 0, cur = 0;
+let net = null, base = null, host = null, roomV = {}, lastRp = 0, lastKey = "", lastPut = 0, putT = 0, cur = 0;
 const now = () => net ? net.now() : Date.now();
 function put(force) {
   if (!net || !S.name) return;
@@ -27,10 +27,25 @@ async function startNet() {
 
 // 선생님 지시 따르기
 function control() {
-  const c = host && host.ctl && net && host.ctl[net.uid]; if (!c || !S.name) return;
-  if (c.k && c.k > (S.rj || 0)) { if (stopGame) stopGame(); S.rj = c.k; S.name = ""; S.gs = {}; solo = null; save(); net.db.update(net.me, {name: "", party: 0, rj: c.k}).catch(() => {}); joinScreen(); $("j-msg").textContent = "선생님이 내보냈어요. 다시 들어오려면 선생님께 말씀드려요."; return; }
+  if (!host || !net) return;
+  const out = (k, msg) => { if (stopGame) stopGame(); S.rj = k; S.name = ""; S.gs = {}; solo = null; save(); net.db.update(net.me, {name: "", party: 0, rj: k}).catch(() => {}); joinScreen(); $("j-msg").textContent = msg; };
+  // 반 전체 지시: 새로고침(r) · 모두 내보내기(k). 페이지를 열었을 때 이미 있던 지시(base)는 지난 일이라 따르지 않는다(시계가 틀린 패드에서도 새로고침이 되풀이되지 않게 시각 대신 이렇게 가린다)
+  const a = host.all || {}; base ||= {r: a.r || 0, k: a.k || 0};
+  if (a.r > base.r) return location.reload();
+  if (a.k > (S.rj || 0)) { if (a.k <= base.k || !S.name) { S.rj = a.k; save(); } else return out(a.k, "선생님이 모두 내보냈어요. 다시 하려면 번호와 이름을 넣어요."); }
+  const c = host.ctl && host.ctl[net.uid]; if (!c || !S.name) return;
+  if (c.k && c.k > (S.rj || 0)) return out(c.k, "선생님이 내보냈어요. 다시 들어오려면 선생님께 말씀드려요.");
   if (c.n && c.n !== S.name) { S.name = c.n.slice(0, 12); save(); put(true); if (!$("lobby").hidden) $("lb-name").textContent = `${S.no}번 ${S.name}`; }
 }
+// ── 쉬는 탭은 서버 연결을 끊는다(무료 한도: 동시 접속 100개) ──
+// 파티·게임·연습 중이 아니고 10분 동안 화면을 누르지도 않았으면 끊고, 화면을 누르거나 탭으로 돌아오면 다시 붙는다.
+// 선생님 화면이 켜져 있는 동안(수업 중)은 30분까지 기다린다: 대기실에서 설명을 듣느라 안 누르고 있는 학생이 끊기지 않게.
+let lastAct = Date.now(), asleep = false;
+const wake = () => { lastAct = Date.now(); if (!asleep) return; asleep = false; net.db.goOnline(net.d); $("sleep").hidden = true; $("net").textContent = "📡 연결됨"; put(true); };
+["pointerdown", "keydown"].forEach(e => addEventListener(e, wake, true)); document.addEventListener("visibilitychange", () => document.hidden || wake());
+setInterval(() => { if (!net || asleep || solo) return; const P = plan(), going = running >= 0 || prac || !!(P && host.phase !== "end" && slot((now() - P.t0) / 1000, P.plan).i < P.plan.length);
+  if (going) { lastAct = Date.now(); return; }
+  if (Date.now() - lastAct > (host && host.on ? 30 : 10) * (location.hash === "#test" ? 1e3 : 60e3)) /* 시험(#test)에서는 분 대신 초 */ { asleep = true; net.db.goOffline(net.d); $("net").textContent = "💤 쉬는 중"; $("sleep").hidden = false; } }, 5000);
 // 다른 화면으로 가면 선생님 화면에 알림
 let awayAt = 0;
 document.addEventListener("visibilitychange", () => { if (!S.name) return; if (document.hidden) { awayAt = Date.now(); S.awayN = (S.awayN || 0) + 1; } save(); put(true); });
