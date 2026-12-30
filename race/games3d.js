@@ -117,7 +117,7 @@ export const G3D = {
     const mk = () => { const q = pick(MCQ), grp = new T.Group(), gz = z - Math.max(48, spd * 4), list = shuffle([q.opts[0], ...shuffle(q.opts.slice(1)).slice(0, 2)]), pos = []; let sep = 7;
       while (pos.length < list.length) { sep *= .97; const p = [(Math.random() * 2 - 1) * (BX - 2.5), Y0 + 1.5 + Math.random() * (Y1 - Y0 - 3)]; if (pos.every(o => Math.hypot(o[0] - p[0], o[1] - p[1]) > sep)) pos.push(p); }
       list.forEach((o, j) => { const r = S.prop(T, "hoop", 4.8, 1.03), halo = S.glow(T, "#" + new T.Color(COL[j]).getHexString(), 8); halo.material.opacity = .35; r.center.set(.5, .5); r.position.set(pos[j][0], pos[j][1], 0); halo.position.copy(r.position);
-        const l = label(T, o, {w: 3.9, h: 1.3, font: 76}); l.position.set(pos[j][0], pos[j][1], .05); grp.add(halo, r, l); });
+        const l = label(T, o, {w: 3.9, h: 1.3, font: 76, far: [14, 1.8]}); l.position.set(pos[j][0], pos[j][1], .05); grp.add(halo, r, l); });
       grp.position.z = gz; scene.add(grp); gates = {z: gz, ans: list.indexOf(q.opts[0]), grp, q, pos}; c.banner(`❓ ${q.q}`);
       // 게이트까지 가는 길에 배터리를 흩어 놓는다
       for (let i = 1; i <= 3; i++) { const b = S.glow(T, "#5cffb0", 1.6), t = label(T, "🔋", {w: .8, h: .8, bg: "#00000000", font: 200}); b.add(t); t.scale.setScalar(.6); b.position.set((Math.random() * 2 - 1) * (BX - 2), Y0 + 1 + Math.random() * (Y1 - Y0 - 2), z + (gz - z) * i / 4); scene.add(b); cells.push(b); } };

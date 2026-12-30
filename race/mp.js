@@ -157,7 +157,7 @@ async function play(i, gid, endAt) {
   const is3 = G.view === "3D"; cv3 = $("cv3"); cv.hidden = is3; cv3.hidden = !is3;
   // 안내 띠가 양옆 칩 자리(약 276px)를 덮을 만큼 넓으면 칩을 띠 아래로 내린다(휴대폰 세로 화면 등)
   const top = () => { const r = $("banner").getBoundingClientRect(); TOP.b = r.width ? Math.round(r.bottom) : 50; TOP.y = r.width && (r.left < 276 || r.right > innerWidth - 276) ? TOP.b + 6 : 54; $("gui").style.setProperty("--top", TOP.y + "px"); };
-  const fit = () => { top(); const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (ctx.renderer) { ctx.renderer.setPixelRatio(r); ctx.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
+  const fit = () => { top(); const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (ctx.renderer) { ctx.renderer.setPixelRatio(r); ctx.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.zoom = Math.max(.62, Math.min(1, ctx.camera.aspect * 1.3)) /* 세로 화면은 좌우가 너무 좁게 잡혀 물체·이름표가 크게 늘어나므로 시야를 넓힌다 */; ctx.camera.updateProjectionMatrix(); } } };
   const setup = () => { if (is3) { const {T, renderer} = three3; ctx.on(cv3, "webglcontextlost", e => { e.preventDefault(); retry("webgl context lost"); }); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
     fit(); ctx.on(window, "resize", fit);
     try { game = G.start(ctx); } catch (e) { retry(e); } };

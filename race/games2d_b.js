@@ -4,6 +4,14 @@ import {scene2, topCar, img, quizPop, pic, kid} from "./games2d.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW, MCQ, allowed, topic} from "./qs.js";
 
 const text = (g, t, x, y, size, col = "#fff", w) => { g.fillStyle = col; g.font = `bold ${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y, w); };
+// 팀 게임 문제 패널: 가로 화면은 보기를 옆으로, 세로 화면은 아래로 쌓고 문제는 두 줄까지. 보기 단추 자리 [x, y, w, h]를 돌려준다
+const qpanel = (g, w, h, title, col, tcol, opts, btn) => { const py = h * .64, ph = h * .32, tall = h > w * 1.15, fs = Math.max(15, Math.min(tall ? 26 : 30, w / (tall ? 19 : 30))), mw = w * .86;
+  g.fillStyle = "#0b1230ee"; roundRect(g, w * .04, py, w * .92, ph, 18); g.fill(); g.strokeStyle = col; g.lineWidth = 3; g.stroke(); g.font = `bold ${fs}px sans-serif`;
+  let lines = [title]; if (g.measureText(title).width > mw) { const ws = title.split(" "); let a = ""; while (ws.length > 1 && g.measureText(a + ws[0]).width < mw) a += ws.shift() + " "; lines = [a.trim(), ws.join(" ")]; }
+  lines.forEach((l, i) => text(g, l, w / 2, py + 12 + fs * (.6 + i * 1.2), fs, tcol, mw)); const qh = 12 + fs * 1.2 * lines.length + 8;
+  const n = opts.length, rects = tall ? opts.map((o, k) => { const bh = (ph - qh - 8) / n - 6; return [w * .09, py + qh + k * (bh + 6), w * .82, bh]; }) : opts.map((o, k) => { const bw = w * .27, gap = (w * .92 - bw * n) / (n + 1), bh = Math.min(h * .15, ph - qh - 14); return [w * .04 + gap + k * (bw + gap), py + qh + (ph - qh - bh) / 2 - 3, bw, bh]; });
+  opts.forEach((o, k) => { const [x, y, bw, bh] = rects[k], [alpha, fill, fg, label] = btn(o, k); g.globalAlpha = alpha; g.fillStyle = fill; roundRect(g, x, y, bw, bh, 14); g.fill(); g.strokeStyle = "#ffd93d"; g.lineWidth = 3; g.stroke(); text(g, label, x + bw / 2, y + bh / 2, Math.max(15, Math.min(32, bh * .46, bw / 6.5)), fg, bw - 12); g.globalAlpha = 1; });
+  return rects; };
 const R = n => Math.floor(Math.random() * n);
 
 // 무작위 팀 나누기: 번호 1~인원수를 판마다 다르게(seed) 섞어 차례로 팀에 넣는다 → 모든 기기가 같은 답을 내고, 팀 인원이 고르게 나뉜다
@@ -84,10 +92,7 @@ const teamRace = RELAY => ({name: RELAY ? "이어달리기 퀴즈" : "팀 다리
           const vx = cross[k] > 0 ? xL - lh * .25 + (1 - cross[k]) * (xR - xL + lh * .5) : xL - lh * .25; g.save(); g.translate(vx, cy - lh * .17); g.scale(-1, 1); text(g, RIDE[done[k] % 4], 0, 0, lh * .3); g.restore(); }
         g.fillStyle = col; roundRect(g, 12, y + lh * .16, w * .15, lh * .68, 10); g.fill(); text(g, TEAMS[k][1], 12 + w * .075, y + lh * .36, Math.min(16, lh * .2), "#111", w * .14); text(g, RELAY ? `${done[k]}바퀴 · ${arr.length}명` : `다리 ${done[k]}개 · ${arr.length}명`, 12 + w * .075, y + lh * .66, Math.min(13, lh * .17), "#111", w * .14); });
       // 문제 + 답 단추 3개(이어달리기에서 내 차례가 아니면 흐리게)
-      const py = h * .64; g.fillStyle = "#0b1230ee"; roundRect(g, w * .04, py, w * .92, h * .32, 18); g.fill(); g.strokeStyle = TEAMS[myT][0]; g.lineWidth = 3; g.stroke();
-      text(g, can ? `우리 팀: ${TEAMS[myT][1]} · ❓ ${q.q}` : `🏃 지금 주자: ${runner.name} — 내 차례까지 ${wait}명 · 📣 응원해요!`, w / 2, py + h * .055, Math.min(22, w / 28), can ? "#fff" : "#ffe066", w * .86);
-      const bw = w * .27, bh = h * .15, gap = (w * .92 - bw * 3) / 4; btns = opts.map((o, k) => [w * .04 + gap + k * (bw + gap), py + h * .12, bw, bh]);
-      opts.forEach((o, k) => { const [x, y] = btns[k], show = lock > 0 && o === q.opts[0]; g.globalAlpha = !can ? .25 : lock > 0 && !show ? .35 : 1; g.fillStyle = show ? "#2e9b4f" : "#fff"; roundRect(g, x, y, bw, bh, 14); g.fill(); g.strokeStyle = "#ffd93d"; g.lineWidth = 3; g.stroke(); text(g, can ? o : "…", x + bw / 2, y + bh / 2, Math.min(24, bw / 6.5), show ? "#fff" : "#1a2040", bw - 12); g.globalAlpha = 1; });
+      btns = qpanel(g, w, h, can ? `우리 팀: ${TEAMS[myT][1]} · ❓ ${q.q}` : `🏃 지금 주자: ${runner.name} — 내 차례까지 ${wait}명 · 📣 응원해요!`, TEAMS[myT][0], can ? "#fff" : "#ffe066", opts, o => { const show = lock > 0 && o === q.opts[0]; return [!can ? .25 : lock > 0 && !show ? .35 : 1, show ? "#2e9b4f" : "#fff", show ? "#fff" : "#1a2040", can ? o : "…"]; });
       c.banner?.(RELAY ? (can ? "🏃 내가 주자! 문제를 맞혀 바통을 넘겨요" : `우리 팀은 ${TEAMS[myT][1]} — 내 차례를 기다려요`) : sum[myT] === best && best > 0 ? "🎉 우리 팀이 앞서고 있어요!" : `우리 팀은 ${TEAMS[myT][1]} — 문제를 맞혀 판자를 놓아요`);
     }};
   }});
@@ -201,9 +206,7 @@ export const G2B = {
         if (arr.length > 5) text(g, `+${arr.length - 5}명`, flagX + dir * (w * .09 + 5 * sz * 1.02), cy - 20, 16, "#fff");
         const bx = k ? w - 150 : 10; g.fillStyle = "#000b"; roundRect(g, bx, TOP.y, 140, 40, 12); g.fill(); g.strokeStyle = TC[k]; g.lineWidth = k === myT ? 4 : 1.5; g.stroke(); text(g, `${TN[k]} ${sum[k]}`, bx + 70, TOP.y + 20, 15, "#fff", 130); });
       // 문제 + 답 버튼 3개
-      const py = h * .64; g.fillStyle = "#0b1230ee"; roundRect(g, w * .04, py, w * .92, h * .32, 18); g.fill(); g.strokeStyle = TC[myT]; g.lineWidth = 3; g.stroke(); text(g, `우리 팀: ${TN[myT]} · ❓ ${q.q}`, w / 2, py + h * .055, Math.min(22, w / 28), "#fff", w * .86);
-      const bw = w * .27, bh = h * .15, gap = (w * .92 - bw * 3) / 4; btns = opts.map((o, k) => [w * .04 + gap + k * (bw + gap), py + h * .12, bw, bh]);
-      opts.forEach((o, k) => { const [x, y] = btns[k]; g.globalAlpha = lock > 0 && o !== q.opts[0] ? .35 : 1; g.fillStyle = lock > 0 && o === q.opts[0] ? "#2e9b4f" : "#fff"; roundRect(g, x, y, bw, bh, 14); g.fill(); g.strokeStyle = "#ffd93d"; g.lineWidth = 3; g.stroke(); text(g, o, x + bw / 2, y + bh / 2, Math.min(24, bw / 6.5), lock > 0 && o === q.opts[0] ? "#fff" : "#1a2040", bw - 12); g.globalAlpha = 1; });
+      btns = qpanel(g, w, h, `우리 팀: ${TN[myT]} · ❓ ${q.q}`, TC[myT], "#fff", opts, o => { const show = lock > 0 && o === q.opts[0]; return [lock > 0 && !show ? .35 : 1, show ? "#2e9b4f" : "#fff", show ? "#fff" : "#1a2040", o]; });
       c.banner?.(lead < 0 ? "팽팽해요! 문제를 맞혀 줄을 당겨요" : lead === myT ? "🎉 우리 팀이 이기고 있어요!" : "😤 밀리고 있어요 — 힘내요!");
     }};
   }},
@@ -353,9 +356,9 @@ export const G2B = {
   }},
   // 📦 화물 10톤 묶기: 숫자(톤)가 적힌 화물을 네모로 묶어 합이 딱 10이면 트럭이 싣고 떠난다. 넘으면 과적이라 못 떠난다
   cargo10: {topic: "t", name: "화물 10톤 묶기", icon: "📦", view: "2D", bg: "city", how: "화물차 한 대에는 <b>딱 10톤</b>만 실어요(더 실으면 <b>과적</b> — 위험해서 못 떠나요). 화물 위를 <b>손가락으로 끌어 네모로 묶어</b> 숫자의 합이 <b>10</b>이 되면 🚚 출발! 화물을 많이 묶을수록 점수가 커요. 가끔 나오는 <b>보너스 퀴즈</b>도 맞혀요.", start(c) {
-    const COLS = 10, ROWS = 6, quiz = quizPop(c, 20); let grid = [], sel = null, trucks = 0, el = 0; const pops = [];
+    const tall = c.H() > c.W() * 1.15, COLS = tall ? 6 : 10, ROWS = tall ? 10 : 6 /* 세로 휴대폰은 판을 세워 칸을 키운다 */, quiz = quizPop(c, 20); let grid = [], sel = null, trucks = 0, el = 0; const pops = [];
     const fill = () => { grid = Array.from({length: ROWS}, () => Array.from({length: COLS}, () => 1 + R(9))); };
-    const lay = () => { const w = c.W(), h = c.H(), top = 104, cs = Math.floor(Math.min((w - 16) / COLS, (h - top - 14) / ROWS)); return {cs, x0: (w - cs * COLS) / 2, y0: top + (h - top - 14 - cs * ROWS) / 2}; };
+    const lay = () => { const w = c.W(), h = c.H(), top = Math.max(104, TOP.b + 30), cs = Math.floor(Math.min((w - 16) / COLS, (h - top - 14) / ROWS)); return {cs, x0: (w - cs * COLS) / 2, y0: top + (h - top - 14 - cs * ROWS) / 2}; };
     const cellAt = e => { const {cs, x0, y0} = lay(); return [Math.max(0, Math.min(ROWS - 1, Math.floor((e.clientY - y0) / cs))), Math.max(0, Math.min(COLS - 1, Math.floor((e.clientX - x0) / cs)))]; };
     const boxOf = s => ({r0: Math.min(s.a[0], s.b[0]), r1: Math.max(s.a[0], s.b[0]), c0: Math.min(s.a[1], s.b[1]), c1: Math.max(s.a[1], s.b[1])});
     const sumOf = b => { let s = 0, n = 0; for (let r = b.r0; r <= b.r1; r++) for (let q = b.c0; q <= b.c1; q++) if (grid[r][q]) { s += grid[r][q]; n++; } return [s, n]; };
@@ -382,7 +385,7 @@ export const G2B = {
         g.strokeStyle = col; g.lineWidth = 5; roundRect(g, bx + 1, by + 1, bw - 2, bh - 2, 10); g.stroke(); g.fillStyle = col + "33"; g.fill();
         const ly = Math.max(88, by - 22); g.fillStyle = "#0b1230ee"; roundRect(g, bx + bw / 2 - 62, ly - 18, 124, 36, 18); g.fill(); text(g, s === 10 ? "✔ 10톤!" : s > 10 ? `${s}톤 과적` : `${s} / 10톤`, bx + bw / 2, ly + 1, 20, col); }
       for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; if (p.t <= 0) { pops.splice(i, 1); continue; } g.globalAlpha = p.t * 2; text(g, "🚚", p.x + (.5 - p.t) * cs * 2.4, p.y, cs * .6); } g.globalAlpha = 1;
-      text(g, `🚚 보낸 트럭 ${trucks}대`, w / 2, 84, 18, "#ffe066");
+      text(g, `🚚 보낸 트럭 ${trucks}대`, w / 2, Math.max(84, TOP.b + 14), 18, "#ffe066");
     }};
   }},
 
@@ -396,7 +399,7 @@ export const G2B = {
     const swap = (a, b) => { const x = grid[a[0]][a[1]]; grid[a[0]][a[1]] = grid[b[0]][b[1]]; grid[b[0]][b[1]] = x; };
     const hasMove = () => { for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) for (const [dr, dq] of [[0, 1], [1, 0]]) { if (r + dr >= ROWS || q + dq >= COLS) continue; swap([r, q], [r + dr, q + dq]); const ok = matches().size > 0; swap([r, q], [r + dr, q + dq]); if (ok) return true; } return false; };
     const fill = () => { do { grid = Array.from({length: ROWS}, () => Array.from({length: COLS}, () => mk(R(NC)))); for (let r = 0; r < ROWS; r++) for (let q = 0; q < COLS; q++) while ((q >= 2 && grid[r][q - 1].k === grid[r][q].k && grid[r][q - 2].k === grid[r][q].k) || (r >= 2 && grid[r - 1][q].k === grid[r][q].k && grid[r - 2][q].k === grid[r][q].k)) grid[r][q] = mk(R(NC)); } while (!hasMove()); };
-    const lay = () => { const w = c.W(), h = c.H(), top = 104, cs = Math.floor(Math.min((w - 16) / COLS, (h - top - 14) / ROWS)); return {cs, x0: (w - cs * COLS) / 2, y0: top + (h - top - 14 - cs * ROWS) / 2}; };
+    const lay = () => { const w = c.W(), h = c.H(), top = Math.max(104, TOP.b + 30), cs = Math.floor(Math.min((w - 16) / COLS, (h - top - 14) / ROWS)); return {cs, x0: (w - cs * COLS) / 2, y0: top + (h - top - 14 - cs * ROWS) / 2}; };
     const cellAt = e => { const {cs, x0, y0} = lay(), r = Math.floor((e.clientY - y0) / cs), q = Math.floor((e.clientX - x0) / cs); return r >= 0 && r < ROWS && q >= 0 && q < COLS ? [r, q] : null; };
     const trySwap = (a, b) => { if (busy || !a || !b || !at(b[0], b[1]) || !at(a[0], a[1]) || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return; /* 판 밖으로 끌면 무시 */ swap(a, b); if (!matches().size) { swap(a, b); c.toast("3개가 한 줄로 안 맞아요", false); sfx("bad"); return; } busy = true; combo = 0; wait = .12; sfx("tap"); };
     fill();
@@ -421,7 +424,7 @@ export const G2B = {
         text(g, tl.it.e, x + cs / 2, y + cs * .43, cs * .46); g.fillStyle = "#0b1230cc"; roundRect(g, x + cs * .14, y + cs * .7, cs * .72, cs * .22, cs * .11); g.fill(); text(g, k, x + cs / 2, y + cs * .82, cs * .16, "#fff"); }
       g.restore();
       for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; if (p.t <= 0) { pops.splice(i, 1); continue; } g.globalAlpha = p.t * 2.2; text(g, "💥", p.x, p.y, cs * (1.1 - p.t)); } g.globalAlpha = 1;
-      text(g, "같은 갈래 3개를 한 줄로!", w / 2, 84, 17, "#ffe066");
+      text(g, "같은 갈래 3개를 한 줄로!", w / 2, Math.max(84, TOP.b + 14), 17, "#ffe066");
     }};
   }},
 };
