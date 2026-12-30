@@ -21,6 +21,8 @@ export function avatar(ctx, x, y, s, ava = {}, opt = {}) {
 }
 // 구형 브라우저(크롬 98 이하·사파리 15 이하)에는 캔버스 roundRect가 없어 3D 이름표가 깨진다 → 채워 넣는다
 if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+// 화면 위쪽 상태 표시(왼쪽·오른쪽 칩)를 그릴 높이. 좁은 화면에서 안내 띠가 칩 자리까지 넓어지면 mp.js가 띠 아래로 내린다
+export const TOP = {y: 54, b: 50}; // y: 칩을 그릴 높이, b: 안내 띠의 아래 끝(게임 판이 띠에 가리지 않게 여기부터 그린다)
 export function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function shade(hex, d) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, v + d)); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; }
 export const avatarURL = (ava, s = 64) => { const c = document.createElement("canvas"); c.width = c.height = s; avatar(c.getContext("2d"), s / 2, s * .55, s * .8, ava); return c.toDataURL(); };

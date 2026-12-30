@@ -1,6 +1,6 @@
 // 기술 파티 — 학생 화면. 선생님 화면이 정한 5게임을 같은 시간표로 진행한다(준비 3초 · 설명 8초 · 게임 45초 · 결과 5초).
 // 선생님은 자기 기록의 ctl[uid]로 이름 바꾸기(n)·내보내기(k: 시각)를 보낸다. 학생은 다른 화면으로 가면 away를 올린다.
-import {COLORS, HATS, avatar, avatarURL, connect, sfx, music} from "./core.js";
+import {COLORS, HATS, avatar, avatarURL, connect, sfx, music, TOP} from "./core.js";
 import {setTopic} from "./qs.js";
 import {GAMES, TL, CYCLE, makePlan, slot, playLen, fits} from "./party.js";
 const $ = id => document.getElementById(id);
@@ -131,7 +131,7 @@ async function play(i, gid, endAt) {
   const ctx = {g, ui, ava: S.ava, no: S.no, W: () => innerWidth, H: () => innerHeight,
     add: n => { fx(n); cur = Math.max(0, cur + n); $("hud").textContent = `⭐ ${cur}`; if (!prac) { put(); if (Date.now() - liveT > 1000) { liveT = Date.now(); S.live = {pt: S.pt, i, c: cur}; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} } } if (n >= 40) sfx("ok"); else if (n < 0) sfx("bad"); },
     toast: (t, good) => { const e = $("toast"); e.textContent = t; e.className = good ? "good" : "bad"; clearTimeout(toastT); toastT = setTimeout(() => e.textContent = "", 1300); },
-    banner: t => { if (t !== bannerV) $("banner").textContent = bannerV = t; }, /* 같은 글이면 다시 안 쓴다(게임들이 매 프레임 부른다) */ now, seed: Math.floor(endAt / 1000), len: playLen(gid), left: () => (endAt - now()) / 1000, total: net && !prac && !solo ? host?.n || 1 : 1, live: !!(net && !prac && !solo), // live: 진짜 파티 중(친구들과 경쟁). 혼자 연습·미리 해보기만 봇이 나온다
+    banner: t => { if (t !== bannerV) { $("banner").textContent = bannerV = t; top(); } }, /* 같은 글이면 다시 안 쓴다(게임들이 매 프레임 부른다) */ now, seed: Math.floor(endAt / 1000), len: playLen(gid), left: () => (endAt - now()) / 1000, total: net && !prac && !solo ? host?.n || 1 : 1, live: !!(net && !prac && !solo), // live: 진짜 파티 중(친구들과 경쟁). 혼자 연습·미리 해보기만 봇이 나온다
     // 실시간 게임용: 같은 게임 중인 친구들 / 내 위치 보내기(0.4초마다)
     peers: () => net && !prac && !solo ? Object.entries(roomV).filter(([u, v]) => u !== net.uid && v && v.party && !v.host && v.name && v.gi === i).map(([uid, v]) => ({uid, name: v.name, no: v.no, ava: v.ava, rp: v.rp})) : [],
     // 보내는 간격: 사람이 적으면 자주(0.2초), 많으면 드물게(0.7초). 당기기·땅 먹기 같은 '사건'은 0.15초만 지나면 바로 보내고, 막혔으면 조금 뒤에 마지막 것을 꼭 보낸다(친구 화면에 늦게 뜨던 것 줄임)
@@ -155,7 +155,9 @@ async function play(i, gid, endAt) {
   let game = null, three3 = null;
   if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["catch", "tower", "fiber", "cross"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요", false); } }
   const is3 = G.view === "3D"; cv3 = $("cv3"); cv.hidden = is3; cv3.hidden = !is3;
-  const fit = () => { const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (ctx.renderer) { ctx.renderer.setPixelRatio(r); ctx.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
+  // 안내 띠가 양옆 칩 자리(약 276px)를 덮을 만큼 넓으면 칩을 띠 아래로 내린다(휴대폰 세로 화면 등)
+  const top = () => { const r = $("banner").getBoundingClientRect(); TOP.b = r.width ? Math.round(r.bottom) : 50; TOP.y = r.width && (r.left < 276 || r.right > innerWidth - 276) ? TOP.b + 6 : 54; $("gui").style.setProperty("--top", TOP.y + "px"); };
+  const fit = () => { top(); const r = Math.min(1.25, devicePixelRatio || 1) * Q; cv.width = innerWidth * r; cv.height = innerHeight * r; g.setTransform(r, 0, 0, r, 0, 0); if (ctx.renderer) { ctx.renderer.setPixelRatio(r); ctx.renderer.setSize(innerWidth, innerHeight, false); if (ctx.camera) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); } } };
   const setup = () => { if (is3) { const {T, renderer} = three3; ctx.on(cv3, "webglcontextlost", e => { e.preventDefault(); retry("webgl context lost"); }); Object.assign(ctx, {T, renderer, scene: new T.Scene(), camera: new T.PerspectiveCamera(70, innerWidth / innerHeight, .1, 300)}); }
     fit(); ctx.on(window, "resize", fit);
     try { game = G.start(ctx); } catch (e) { retry(e); } };

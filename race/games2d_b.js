@@ -1,5 +1,5 @@
 // 기술 파티 2D 미니게임 2차
-import {roundRect, avatar, sfx, splash, COLORS, zap} from "./core.js";
+import {roundRect, avatar, sfx, splash, COLORS, zap, TOP} from "./core.js";
 import {scene2, topCar, img, quizPop, pic, kid} from "./games2d.js";
 import {pick, shuffle, VEH, VCAT, COMM, DATA, HIST, OX, FLOW, MCQ, allowed, topic} from "./qs.js";
 
@@ -40,7 +40,7 @@ const landGame = TEAM => ({name: TEAM ? "팀 땅따먹기" : "땅따먹기", ico
         if (k === sel) { g.fillStyle = `rgba(255,255,255,${.25 + Math.sin(t / 120) * .2})`; g.fill(); }
         if (o) { if (!o.me || s < 46) text(g, o.me ? "나" : o.name.slice(0, 3), x + s / 2, y + s / 2, Math.min(15, s / 4), "#111", s - 8); else { kid(g, x + s / 2, y + s * .46, s * .62, c.ava); } } }
       if (lock > 0) { g.fillStyle = "#000a"; g.fillRect(x0, y0, s * nx, s * ny); text(g, `⏳ ${lock.toFixed(1)}초`, w / 2, y0 + s * ny / 2, 40, "#fff"); }
-      g.fillStyle = "#000b"; roundRect(g, 10, 54, 260, 36, 12); g.fill(); text(g, (TEAM ? `우리 팀 ${TEAMS[myTm][1]} ${myN}칸` : `🚩 내 땅 ${myN}칸`) + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, 72, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : TEAM ? `우리 팀은 ${TEAMS[myTm][1]}! 칸을 탭 — 다른 팀 땅도 빼앗아요` : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
+      g.fillStyle = "#000b"; roundRect(g, 10, TOP.y, 260, 36, 12); g.fill(); text(g, (TEAM ? `우리 팀 ${TEAMS[myTm][1]} ${myN}칸` : `🚩 내 땅 ${myN}칸`) + (top ? ` · 👑 ${top.name} ${top.n}칸` : ""), 140, TOP.y + 18, 15, "#ffd93d", 244); c.banner?.(quiz ? "문제를 맞혀 땅을 차지해요!" : TEAM ? `우리 팀은 ${TEAMS[myTm][1]}! 칸을 탭 — 다른 팀 땅도 빼앗아요` : "칸을 탭! 친구 땅도 빼앗을 수 있어요");
     }};
   }});
 
@@ -114,7 +114,7 @@ export const G2B = {
     const lit = () => { const seen = new Set(), st = []; if (cur(sr, 0) & 8) st.push([sr, 0]); while (st.length) { const [i, j] = st.pop(), k = i + "," + j; if (seen.has(k)) continue; seen.add(k); const m = cur(i, j); for (let d = 0; d < 4; d++) if (m >> d & 1) { const ni = i + D[d][0], nj = j + D[d][1]; if (ni >= 0 && ni < N && nj >= 0 && nj < N && (cur(ni, nj) >> ((d + 2) % 4) & 1)) st.push([ni, nj]); } }
       const on = homes.map(h => seen.has(h + "," + (N - 1)) && !!(cur(h, N - 1) & 2)); return {seen, on}; };
     gen();
-    const geo = () => { const w = c.W(), h = c.H(), s = Math.min(w / (N + 3.2), h * .66 / N); return {w, h, s, x0: (w - s * N) / 2, y0: h * .2}; };
+    const geo = () => { const w = c.W(), h = c.H(), s = Math.min(w / (N + 3.2), h * .66 / N); return {w, h, s, x0: (w - s * N) / 2, y0: Math.max(h * .2, TOP.y > 54 ? TOP.y + 50 : 0) /* 상태 표시가 띠 아래로 내려온 화면에서는 판도 그 아래로 */}; };
     c.on(window, "pointerdown", e => { if (e.target.closest("button") || flash) return; const {s, x0, y0} = geo(), j = Math.floor((e.clientX - x0) / s), i = Math.floor((e.clientY - y0) / s); if (i < 0 || i >= N || j < 0 || j >= N) return; rot[i][j] = (rot[i][j] + 1) % 4; sfx("tap");
       const {on} = lit(), n = on.filter(Boolean).length; if (n > done0) { c.add(40); sfx("take"); c.toast(`🏠 ${n}/${homes.length}집 연결!`, true); } done0 = n;
       if (n === homes.length) { lvl++; speedUp = Math.min(10, speedUp * 2); c.add(100 + N * 15 + homes.length * 20); c.toast(`💡 동네 전체 개통! 인터넷 ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, true); sfx("win"); flash = 1.2; } });
@@ -133,7 +133,7 @@ export const G2B = {
         for (const d of n) arm(cx, cy, cx + D[d][1] * s / 2, cy + D[d][0] * s / 2, live);
         if (n.length > 2) { if (!pic(g, "cabinet", cx, cy, s * .46)) { g.fillStyle = "#9aa4b8"; g.fillRect(cx - s * .14, cy - s * .14, s * .28, s * .28); } } // 갈림 = 분배기
         if (live) for (const d of n) { const k = (t / 500 + (i + j) * .3) % 1; g.fillStyle = "#fff"; g.beginPath(); g.arc(cx + D[d][1] * s / 2 * k, cy + D[d][0] * s / 2 * k, s * .035, 0, 7); g.fill(); } } // 빛 알갱이가 흐른다
-      const nOn = on.filter(Boolean).length; g.fillStyle = "#000b"; roundRect(g, 10, 96, 250, 36, 12); g.fill(); text(g, `🏠 ${nOn}/${homes.length}집 · 동네 ${lvl + 1} · ⚡ ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, 135, 114, 15, "#7cf0ff");
+      const nOn = on.filter(Boolean).length; g.fillStyle = "#000b"; roundRect(g, 10, TOP.y, 250, 36, 12); g.fill(); text(g, `🏠 ${nOn}/${homes.length}집 · 동네 ${lvl + 1} · ⚡ ${speedUp >= 10 ? "10Gbps" : speedUp + "00Mbps"}`, 135, TOP.y + 18, 15, "#7cf0ff");
       if (flash) { g.fillStyle = `rgba(124,240,255,${Math.min(.35, flash * .3)})`; g.fillRect(0, 0, w, h); }
     }};
   }},
@@ -160,7 +160,7 @@ export const G2B = {
           else { miss++; streak = 0; c.add(-15); c.toast("앗! 빗나갔어요", false); sfx("bad"); if (stack.length > 3 && miss % 2 === 0) stack.pop(); }
           drop = null; sw = dir > 0 ? -1 : 1; } }
       fx = fx.filter(f => (f.k += dt * 3) < 1); for (const f of fx) { g.strokeStyle = `rgba(255,230,120,${1 - f.k})`; g.lineWidth = 5; g.beginPath(); g.arc(f.x, f.y, sW * (.5 + f.k * 1.6), 0, 7); g.stroke(); }
-      g.fillStyle = "#000b"; roundRect(g, 10, 54, 190, 36, 12); g.fill(); text(g, `🗼 ${n}층 · 📶 전파 ${n * 2}km`, 105, 72, 17, "#ffd93d"); c.banner?.("탑 바로 위에서 탭! 높을수록 전파가 멀리 가요");
+      g.fillStyle = "#000b"; roundRect(g, 10, TOP.y, 190, 36, 12); g.fill(); text(g, `🗼 ${n}층 · 📶 전파 ${n * 2}km`, 105, TOP.y + 18, 17, "#ffd93d"); c.banner?.("탑 바로 위에서 탭! 높을수록 전파가 멀리 가요");
     }};
   }},
   land: landGame(0), landteam: landGame(1),
@@ -199,7 +199,7 @@ export const G2B = {
           if (p.z) { for (let q = 0; q < 3; q++) text(g, "💫", x + Math.cos(t / 160 + q * 2.1) * sz * .36, cy - sz * .5 + Math.sin(t / 160 + q * 2.1) * sz * .1, sz * .26); }
           else if (tg > .3) text(g, pw >= 3 ? "🔥" : "💪", x, cy - sz * .72 - (1 - tg) * sz * .3, sz * (.3 + pw * .03)); else if (pw >= 3) text(g, "🔥", x, cy - sz * .7 + heave * 2, sz * .3); if (!p.z && pw >= 2 && heave > .6) text(g, "💦", x + dir * sz * .32, cy - sz * .35, sz * .2); text(g, p.me ? "▲ 나" : p.name.slice(0, 4), x, cy + sz * 1.12, p.me ? 15 : 12, p.me ? "#ffd93d" : "#fff"); });
         if (arr.length > 5) text(g, `+${arr.length - 5}명`, flagX + dir * (w * .09 + 5 * sz * 1.02), cy - 20, 16, "#fff");
-        const bx = k ? w - 150 : 10; g.fillStyle = "#000b"; roundRect(g, bx, 54, 140, 40, 12); g.fill(); g.strokeStyle = TC[k]; g.lineWidth = k === myT ? 4 : 1.5; g.stroke(); text(g, `${TN[k]} ${sum[k]}`, bx + 70, 74, 15, "#fff", 130); });
+        const bx = k ? w - 150 : 10; g.fillStyle = "#000b"; roundRect(g, bx, TOP.y, 140, 40, 12); g.fill(); g.strokeStyle = TC[k]; g.lineWidth = k === myT ? 4 : 1.5; g.stroke(); text(g, `${TN[k]} ${sum[k]}`, bx + 70, TOP.y + 20, 15, "#fff", 130); });
       // 문제 + 답 버튼 3개
       const py = h * .64; g.fillStyle = "#0b1230ee"; roundRect(g, w * .04, py, w * .92, h * .32, 18); g.fill(); g.strokeStyle = TC[myT]; g.lineWidth = 3; g.stroke(); text(g, `우리 팀: ${TN[myT]} · ❓ ${q.q}`, w / 2, py + h * .055, Math.min(22, w / 28), "#fff", w * .86);
       const bw = w * .27, bh = h * .15, gap = (w * .92 - bw * 3) / 4; btns = opts.map((o, k) => [w * .04 + gap + k * (bw + gap), py + h * .12, bw, bh]);
@@ -232,7 +232,7 @@ export const G2B = {
       const rx = st === 3 ? x0 - 30 + Math.min(1, k / .55) * (gap + pw / 2 + 30) : st === 4 ? x0 - 30 + Math.min(1, k * 2) * Math.min(len + 20, gap * .6) : x0 - 30, ry = st === 4 && k > .5 ? gy + (k - .5) * h * .9 : gy;
       const rh = Math.min(h * .09, 60), bob = st === 3 && k < .55 ? Math.sin(t / 40) * 1.5 : 0; g.save(); g.translate(rx, ry - rh / 2 - 6 + bob); if (st === 4 && k > .5) g.rotate((k - .5) * 2.4); if (!pic(g, RIDES[ride][0], 0, 0, rh)) { g.scale(-1, 1); text(g, RIDES[ride][1], 0, 0, 40); } g.restore(); g.restore();
       if (st <= 1) { g.fillStyle = "#000a"; roundRect(g, w / 2 - 130, h * .86, 260, 40, 12); g.fill(); text(g, st ? "손을 떼면 다리가 놓여요!" : "👆 꾹 누르고 있기", w / 2, h * .86 + 20, 18, "#fff"); }
-      g.fillStyle = "#000b"; roundRect(g, 10, 54, 190, 36, 12); g.fill(); text(g, `🌉 놓은 다리 ${n}개` + (streak > 1 ? ` · 🎯×${streak}` : ""), 105, 72, 15, "#ffd93d"); c.banner?.(`${kind} — 건너편 기둥에 딱 닿게!`);
+      g.fillStyle = "#000b"; roundRect(g, 10, TOP.y, 190, 36, 12); g.fill(); text(g, `🌉 놓은 다리 ${n}개` + (streak > 1 ? ` · 🎯×${streak}` : ""), 105, TOP.y + 18, 15, "#ffd93d"); c.banner?.(`${kind} — 건너편 기둥에 딱 닿게!`);
     }};
   }},
   cross: {name: "개구리 길 건너기", icon: "🐸", view: "2D", bg: "city", how: "개구리가 되어 <b>찻길과 강</b>을 건너 <b>정답 연잎</b>까지 가요! <b>▲</b>(또는 화면 탭)으로 앞으로, <b>◀ ▶ ▼</b>나 밀기로 옆·뒤로 폴짝. 찻길에서는 <b>차를 피하고</b>, 강에서는 <b>통나무를 타야</b> 해요 — 물에 빠지면 처음부터! 연속으로 맞히면 차와 통나무가 빨라져요.", start(c) {
@@ -251,7 +251,7 @@ export const G2B = {
     c.on(window, "keydown", e => { const m = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (m) move(...m); });
     next();
     return {update(dt, t) {
-      const g = c.g, w = c.W(), h = c.H(), y0 = h * .13, rh = (h * .87 - y0) / ROWS, cw = w / COLS, Y = r => y0 + (ROWS - 1 - r + .5) * rh, X = x => (x + .5) * cw, sp = 1 + Math.min(streak, 6) * .13, wrap = COLS + 3;
+      const g = c.g, w = c.W(), h = c.H(), y0 = Math.max(h * .13, TOP.b + 4) /* 맨 윗줄(정답 연잎)이 안내 띠에 가리지 않게 */, rh = (h * .87 - y0) / ROWS, cw = w / COLS, Y = r => y0 + (ROWS - 1 - r + .5) * rh, X = x => (x + .5) * cw, sp = 1 + Math.min(streak, 6) * .13, wrap = COLS + 3;
       hop = Math.max(0, hop - dt * 5.5); if (dead > 0) { dead -= dt; if (dead <= 0) { if (deadKind === "ok" || deadKind === "no") next(); else { fx = 4; row = 0; } deadKind = ""; } }
       for (const k of cars) { k.x += k.v * sp * dt; if (k.x > COLS + 1.5) k.x -= wrap; if (k.x < -1.5) k.x += wrap; } for (const l of logs) { l.x += l.v * sp * dt; if (l.x > COLS + 1.5) l.x -= wrap; if (l.x < -1.5 - l.len) l.x += wrap; }
       // 강에서는 통나무 위에 있어야 하고, 통나무와 함께 떠내려간다

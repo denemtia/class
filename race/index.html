@@ -117,13 +117,6 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 .kget{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);background:#0b1230ee;border:3px solid #ffd93d;border-radius:18px;padding:10px 22px;color:#fff;text-align:center;display:flex;flex-direction:column;gap:2px;max-width:86vw;animation:kget .25s}.kget[hidden]{display:none}.kget i{font-style:normal;font-size:clamp(48px,9vw,72px);line-height:1.1}.kget b{font-size:clamp(24px,4.5vw,36px);color:#ffd93d}.kget span{font-size:clamp(17px,3vw,24px);font-weight:700}.kget small{font-size:clamp(13px,2vw,16px);opacity:.8}#gui>.kget{pointer-events:none}@keyframes kget{from{transform:translate(-50%,-50%) scale(.5);opacity:0}}
 .kround{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:radial-gradient(#0b1230cc,#0b123066 60%,#0000);color:#fff;text-align:center;font-weight:900;text-shadow:0 4px 0 #000a}.kround[hidden]{display:none}.kround{isolation:isolate}.kround::before{content:"";position:absolute;inset:0;z-index:-1;background:#070b1c;opacity:0}.kround.end::before{animation:kout 2.4s ease-in forwards}.kround.start::before{animation:kin 1.2s ease-out forwards}@keyframes kout{to{opacity:1}}@keyframes kin{from{opacity:1}to{opacity:0}}
 /* 문제 창: 점수판 바로 아래 한가운데, 크게. 문제가 뜬 동안에는 안내 글·지도·순위 줄을 숨긴다 */
-.kquiz{top:calc(60px + env(safe-area-inset-top));width:min(94vw,680px);padding:12px 12px 16px;border-width:4px;border-radius:18px;z-index:8;box-shadow:0 8px 0 #0007,0 0 0 100vmax #0b123033;animation:kq .2s}
-.kquiz b{font-size:clamp(18px,3.2vw,26px);margin-bottom:10px;line-height:1.3}
-.kquiz div{gap:10px}
-.kquiz button{min-height:56px;padding:10px 6px;font-size:clamp(16px,2.8vw,22px);border-width:3px;box-shadow:0 4px 0 #b98a00;touch-action:manipulation}
-.kquiz button:active{transform:translateY(3px);box-shadow:0 1px 0 #b98a00;background:#fff3c4}
-.kquiz i{height:7px}
-@media (max-width:560px) and (orientation:portrait){.kquiz div{flex-direction:column}.kquiz button{min-height:50px}}
 @keyframes kq{from{transform:translateX(-50%) scale(.85);opacity:0}}
 .kq .kmap,.kq .lrank,.kq .kget{opacity:0;transition:opacity .15s}
 /* 달리기 시작 전 조작법 카드 */
@@ -139,6 +132,21 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 @keyframes kget2{from{transform:scale(.6);opacity:0}}.kround small{font-size:clamp(20px,4vw,34px);letter-spacing:.4em;color:#ffd93d}.kround b{font-size:clamp(64px,14vw,130px);line-height:1}.kround b i{font-style:normal;font-size:.45em;opacity:.8}.kround span{font-size:clamp(24px,5vw,44px)}.kround em{font-style:normal;font-size:clamp(15px,2.6vw,22px);font-weight:700;opacity:.9}.kround u{text-decoration:none;font-size:clamp(54px,11vw,100px);color:#5cff8a;margin-top:6px}#gui>.kround{pointer-events:none}
 .kmap{position:absolute;right:10px;top:96px;width:min(22vw,132px);height:min(22vw,132px);background:#0b123088;border-radius:14px;pointer-events:none}#gui>.kmap{pointer-events:none}
 .kquiz{position:absolute;left:50%;top:92px;transform:translateX(-50%);width:min(94vw,640px);background:#0b1230f2;border:3px solid #ff9a1f;border-radius:16px;padding:8px 10px 12px;text-align:center;z-index:5;overflow:hidden}.kquiz b{display:block;color:#fff;font-size:clamp(15px,2.6vw,21px);margin-bottom:6px}.kquiz div{display:flex;gap:8px}.kquiz button{flex:1;padding:10px 4px;border-radius:12px;border:2px solid #ffd93d;background:#fff;color:#1a2040;font-size:clamp(14px,2.4vw,19px);font-weight:800}.kquiz i{position:absolute;left:0;bottom:0;height:5px;background:#ff9a1f;width:100%}
+/* 카트 문제 창: 문제는 노란 띠에 검은 큰 글씨(배경 그림 위에서도 또렷하게), 보기는 큰 버튼. 예전 꾸밈 규칙은 이 줄보다 앞에 있어 덮여서 글씨가 15px로 나왔다 */
+.kquiz{top:calc(50px + env(safe-area-inset-top));width:min(96vw,720px);padding:0 0 16px;border:4px solid #ffd93d;border-radius:20px;background:#0b1230;z-index:8;box-shadow:0 8px 0 #0008,0 0 0 100vmax #0b123055;animation:kq .2s}
+.kquiz b{background:#ffd93d;color:#1a2040;font-size:clamp(20px,5vw,32px);line-height:1.3;padding:10px 12px;margin:0 0 12px;word-break:keep-all}
+.kquiz div{gap:10px;padding:0 12px}
+.kquiz button{min-height:58px;padding:10px 6px;font-size:clamp(18px,4.4vw,26px);border-width:3px;box-shadow:0 4px 0 #b98a00;touch-action:manipulation;word-break:keep-all}
+.kquiz button:active{transform:translateY(3px);box-shadow:0 1px 0 #b98a00;background:#fff3c4}
+.kquiz i{height:8px}
+#game:has(.kquiz:not([hidden])) #banner{display:none}
+/* 낮은 가로 화면(휴대폰을 눕혔을 때): 위쪽 띠와 조작 버튼을 줄여 게임 화면을 넓힌다 */
+@media (max-height:480px) and (orientation:landscape){#banner{top:46px;font-size:clamp(14px,2.6vw,18px);padding:4px 12px;border-width:2px;max-width:62vw}#hud,#timer{font-size:18px}#toast{top:30%;font-size:clamp(18px,3.6vw,28px);padding:6px 16px}
+  .pad3{justify-content:flex-end;gap:6px;padding-right:calc(10px + env(safe-area-inset-right));bottom:8px}.pad3 button{width:58px;height:58px;font-size:26px}.kbtns{bottom:8px}.kbtns button{width:84px;height:84px;font-size:34px}}
+/* 좁은 세로 화면(작은 휴대폰): 안내 띠 글씨를 조금 줄여 두 줄을 넘기지 않게 */
+@media (max-width:420px){#banner{font-size:16px;padding:6px 12px;max-width:96vw}#toast{font-size:20px;white-space:normal;text-align:center;max-width:92vw}}
+@media (max-width:560px) and (orientation:portrait){.kquiz div{flex-direction:column}}
+@media (max-height:480px) and (orientation:landscape){.kquiz{top:calc(46px + env(safe-area-inset-top));width:min(96vw,860px);padding-bottom:12px}.kquiz b{font-size:clamp(18px,3.4vw,24px);padding:6px 10px;margin-bottom:8px}.kquiz button{min-height:46px;font-size:clamp(17px,3vw,22px)}}
 #gui .landq{top:50%;left:50%;transform:translate(-50%,-50%);z-index:5}
 #gui .tyshop~.tyquiz{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));left:10px}.tyquiz button{background:#ffffff;color:#1a2040;border:2px solid #ffd93d}
 .tyshop{align-items:center}.tyshop span{background:#000b;color:#ffd93d;font-weight:800;font-size:14px;padding:6px 10px;border-radius:10px}
@@ -156,7 +164,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 .pad3.split{justify-content:flex-start;padding:0 max(16px,3vw);bottom:calc(18px + env(safe-area-inset-bottom));flex-wrap:nowrap}.pad3.split button{width:min(22vw,112px);height:min(22vw,112px);font-size:44px}.pad3.split button:last-child{margin-left:auto;width:min(26vw,132px);height:min(26vw,132px);font-size:56px;background:radial-gradient(circle at 35% 30%,#ffd76b,#ff9a1f 60%,#c96a00)}
 .pad3.side{justify-content:space-between;padding:0 max(18px,4vw);bottom:calc(18px + env(safe-area-inset-bottom))}.pad3.side button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}.pad3.side small{font-size:13px}
 .pad3.side~.speedo{right:12px;top:56px;bottom:auto;width:92px;height:92px}.pad3.side~.speedo b{font-size:30px}
-.depth{position:absolute;left:12px;top:56px;background:#021626cc;border:2px solid #2ee6ff;border-radius:12px;padding:4px 14px;color:#bff1ff;font-size:18px;pointer-events:none!important}.depth b{color:#ffd93d;font-size:22px}
+.depth{position:absolute;left:12px;top:var(--top,56px);background:#021626cc;border:2px solid #2ee6ff;border-radius:12px;padding:4px 14px;color:#bff1ff;font-size:18px;pointer-events:none!important}.depth b{color:#ffd93d;font-size:22px}
 .warnlamp{position:absolute;left:50%;transform:translateX(-50%);top:120px;background:#3a0b0bcc;border:3px solid #ff4655;border-radius:12px;padding:5px 16px;color:#ffb3b3;font-size:18px;opacity:.15;pointer-events:none!important}.warnlamp.on{opacity:1;animation:blink .4s infinite}@keyframes blink{50%{filter:brightness(1.8)}}
 .speedo{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2c2f6e,#0b0d2a);border:5px solid #2ee6ff;box-shadow:0 0 18px #2ee6ff88,0 6px 0 #0008;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#fff}.speedo b{font-size:38px;line-height:1}.speedo small{font-size:13px;opacity:.8}.speedo i{font-style:normal;font-size:14px;color:#ffd93d;height:16px}.speedo.hot{border-color:#ff6b3d;box-shadow:0 0 26px #ff6b3dcc,0 6px 0 #0008}.speedo.hot b{color:#ffd93d}
 #lb-prac[hidden],#lb-prac-note[hidden]{display:none!important}
