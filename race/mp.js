@@ -18,11 +18,22 @@ function put(force) {
   const go = () => { lastPut = Date.now(); net.db.update(net.me, {no: S.no, name: S.name, ava: S.ava || {}, party: 1, gs: S.gs || {}, pt: S.pt || 0, cur, gi: S.gi ?? -1, on: true, away: !!document.hidden, awayN: S.awayN || 0, rj: S.rj || 0, seen: net.db.serverTimestamp()}).then(() => net.db.onDisconnect(net.me).update({on: false})).catch(() => {}); };
   clearTimeout(putT); if (force || Date.now() - lastPut > 1000) go(); else putT = setTimeout(go, 1000);
 }
+// ── 진단 코드 ── 화면 캡처 없이도 무슨 일이었는지 가리려고, 학생 기기에서 생긴 일을 짧은 코드로 남긴다(escape/0errlg, tests/errlog.mjs 로 읽는다).
+// 이 자리는 누구나 읽을 수 있으므로 이름·번호·수업 코드는 넣지 않는다. 같은 코드는 화면 문구 끝에도 붙여 선생님이 말로 전할 수 있게 한다.
+// C1 보던 탭이 게임 도중 꺼짐(브라우저가 죽였거나 닫음) · C2 뒤에 있던 탭이 꺼짐 · N1 서버 연결이 끊겼다 다시 붙음 · N0 처음부터 연결 실패(기록 못 남김, 화면에만)
+// K1 선생님이 한 명 내보냄 · K2 모두 내보냄 · R1 모두 새로고침 · S1 오래 안 눌러 쉬다가 깸 · E1 게임 오류로 다시 띄움 · E2 3D 화면 꺼짐 · E3 다시 띄워도 안 돼 멈춤 · E4 3D를 못 써 다른 게임으로 바꿈
+const UA = navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+/g, "").slice(0, 90); let marks = 0; const markT = {};
+const mark = (code, m = "", g = "-") => { if (!net || solo || Date.now() - (markT[code] || 0) < 30000 || marks++ >= 12) return; markT[code] = Date.now(); /* 같은 코드는 30초에 한 번, 한 번 연 화면에서 12번까지 */ net.db.update(net.db.ref(net.d, `escape/0errlg/${net.uid}`), {name: "log", no: 0, [`e/${Date.now()}`]: {g, m: `[${code}] ${m}`.slice(0, 140), n: 0, t: net.db.serverTimestamp(), ua: UA, mem: navigator.deviceMemory || 0, px: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, q: Q, gi: S.gi ?? -1}}).catch(() => {}); };
+// 게임 중이라는 표시를 기기에 남겨 둔다. 정상으로 끝나거나 페이지를 떠나면 지우므로, 다음에 열었을 때 남아 있으면 그 탭은 도중에 꺼진 것이다
+const ALIVE = "party-alive", alive = g => { try { g ? localStorage.setItem(ALIVE, JSON.stringify({g, t: Date.now(), h: document.hidden})) : localStorage.removeItem(ALIVE); } catch {} }, beat = () => { try { const a = JSON.parse(localStorage.getItem(ALIVE) || "null"); if (a) alive(a.g); } catch {} };
+addEventListener("pagehide", () => alive(null)); document.addEventListener("visibilitychange", beat); setInterval(beat, 5000);
 async function startNet() {
   if (!room || typeof fb !== "function") return;
   try { net = await connect(room); put(true); $("net").textContent = "📡 연결됨";
+    try { const a = JSON.parse(localStorage.getItem(ALIVE) || "null"); if (a) { alive(null); mark(a.h ? "C2" : "C1", `앞 탭이 게임 도중 꺼짐(${a.h ? "뒤에 있을 때" : "보고 있을 때"}), 마지막 신호 ${Math.round((Date.now() - a.t) / 1000)}초 전`, a.g); } } catch {}
+    { let downAt = 0, first = true; net.db.onValue(net.db.ref(net.d, ".info/connected"), sn => { if (sn.val()) { if (downAt && !asleep && Date.now() - downAt > 8000) mark("N1", `서버 연결이 ${Math.round((Date.now() - downAt) / 1000)}초 끊겼다 다시 붙음`, running >= 0 ? "게임 중" : "-"); downAt = 0; first = false; if (!asleep) $("net").textContent = "📡 연결됨"; } else if (!first && !asleep) { downAt ||= Date.now(); $("net").textContent = "⚠ 연결 끊김 (N1)"; } }); }
     net.db.onValue(net.all, s => { const n0 = performance.now(); queueMicrotask(() => { netMs += performance.now() - n0; netN++; }); const v = s.val() || {}; roomV = v; host = Object.values(v).filter(x => x && x.host && x.party).sort((a, b) => (b.seen || 0) - (a.seen || 0))[0] || null; control(); });
-  } catch { $("net").textContent = "⚠ 연결 안 됨"; }
+  } catch { $("net").textContent = "⚠ 연결 안 됨 (N0)"; }
 }
 
 // 선생님 지시 따르기
@@ -31,17 +42,17 @@ function control() {
   const out = (k, msg) => { if (stopGame) stopGame(); S.rj = k; S.name = ""; S.gs = {}; solo = null; save(); net.db.update(net.me, {name: "", party: 0, rj: k}).catch(() => {}); joinScreen(); $("j-msg").textContent = msg; };
   // 반 전체 지시: 새로고침(r) · 모두 내보내기(k). 페이지를 열었을 때 이미 있던 지시(base)는 지난 일이라 따르지 않는다(시계가 틀린 패드에서도 새로고침이 되풀이되지 않게 시각 대신 이렇게 가린다)
   const a = host.all || {}; base ||= {r: a.r || 0, k: a.k || 0};
-  if (a.r > base.r) return location.reload();
-  if (a.k > (S.rj || 0)) { if (a.k <= base.k || !S.name) { S.rj = a.k; save(); } else return out(a.k, "선생님이 모두 내보냈어요. 다시 하려면 번호와 이름을 넣어요."); }
+  if (a.r > base.r) { base.r = a.r; mark("R1", "선생님이 모두 새로고침"); return setTimeout(() => location.reload(), 300); }
+  if (a.k > (S.rj || 0)) { if (a.k <= base.k || !S.name) { S.rj = a.k; save(); } else { mark("K2", "선생님이 모두 내보냄"); return out(a.k, "선생님이 모두 내보냈어요. 다시 하려면 번호와 이름을 넣어요. (K2)"); } }
   const c = host.ctl && host.ctl[net.uid]; if (!c || !S.name) return;
-  if (c.k && c.k > (S.rj || 0)) return out(c.k, "선생님이 내보냈어요. 다시 들어오려면 선생님께 말씀드려요.");
+  if (c.k && c.k > (S.rj || 0)) { mark("K1", "선생님이 이 학생을 내보냄"); return out(c.k, "선생님이 내보냈어요. 다시 들어오려면 선생님께 말씀드려요. (K1)"); }
   if (c.n && c.n !== S.name) { S.name = c.n.slice(0, 12); save(); put(true); if (!$("lobby").hidden) $("lb-name").textContent = `${S.no}번 ${S.name}`; }
 }
 // ── 쉬는 탭은 서버 연결을 끊는다(무료 한도: 동시 접속 100개) ──
 // 파티·게임·연습 중이 아니고 10분 동안 화면을 누르지도 않았으면 끊고, 화면을 누르거나 탭으로 돌아오면 다시 붙는다.
 // 선생님 화면이 켜져 있는 동안(수업 중)은 30분까지 기다린다: 대기실에서 설명을 듣느라 안 누르고 있는 학생이 끊기지 않게.
 let lastAct = Date.now(), asleep = false;
-const wake = () => { lastAct = Date.now(); if (!asleep) return; asleep = false; net.db.goOnline(net.d); $("sleep").hidden = true; $("net").textContent = "📡 연결됨"; put(true); };
+const wake = () => { lastAct = Date.now(); if (!asleep) return; asleep = false; net.db.goOnline(net.d); mark("S1", "오래 안 눌러 연결을 쉬다가 다시 붙음"); $("sleep").hidden = true; $("net").textContent = "📡 연결됨"; put(true); };
 ["pointerdown", "keydown"].forEach(e => addEventListener(e, wake, true)); document.addEventListener("visibilitychange", () => document.hidden || wake());
 setInterval(() => { if (!net || asleep || solo) return; const P = plan(), going = running >= 0 || prac || !!(P && host.phase !== "end" && slot((now() - P.t0) / 1000, P.plan).i < P.plan.length);
   if (going) { lastAct = Date.now(); return; }
@@ -125,7 +136,7 @@ async function getThree() {
 }
 async function play(i, gid, endAt) {
   setTopic(solo || prac ? new URLSearchParams(location.search).get("topic") || (host && host.topic) : host && host.topic); // 문제 범위(학년별)
-  running = i; cur = !prac && S.live && S.live.pt === S.pt && S.live.i === i ? S.live.c || 0 : 0; /* 튕겨서 다시 들어왔으면 하던 게임의 점수를 이어 간다 */ let liveT = 0; let G = GAMES[gid] || GAMES.catch; show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
+  running = i; cur = !prac && S.live && S.live.pt === S.pt && S.live.i === i ? S.live.c || 0 : 0; /* 튕겨서 다시 들어왔으면 하던 게임의 점수를 이어 간다 */ let liveT = 0; let G = GAMES[gid] || GAMES.catch; if (!prac && !solo) alive(G.name); show("game"); if (prac || solo) music(G.live ? "live" : G.view === "3D" ? "play3d" : "play2d"); $("pexit").hidden = !prac; $("ptag").hidden = !prac; $("ptag").textContent = `🎮 연습 중 · ${G.icon} ${G.name} — 점수는 안 들어가요`;
   const ui = $("gui"), cv = $("cv"), g = cv.getContext("2d"); let cv3 = $("cv3"); ui.innerHTML = ""; $("banner").textContent = ""; $("toast").textContent = "";
   const offs = []; let done = false, toastT = 0, rpT = 0, bannerV = "", timerV = "", barV = -1;
   const ctx = {g, ui, ava: S.ava, no: S.no, W: () => innerWidth, H: () => innerHeight,
@@ -141,19 +152,19 @@ async function play(i, gid, endAt) {
   // 예외 처리: 3D를 못 쓰는 기기는 2D 게임으로 바꾸고, 게임이 멈추면 안내만 띄우고 점수·시간표는 그대로 간다
   // 게임에 문제가 생기면: ① 무슨 일인지 선생님 화면에 남기고(report) ② 그 자리에서 게임을 다시 띄워 본다(retry, 두 번까지) ③ 그래도 안 되면 안내만 띄운다(oops)
   let boots = 0, busy = false, errN = 0; const said = new Set();
-  const report = why => { const m = String(why && (why.message || why)).slice(0, 140); console.error(why && (why.stack || why)); if (!net || solo || said.has(m) || said.size >= 3) return; said.add(m);
+  const report = (why, code = "E1") => { const m = `[${code}] ` + String(why && (why.message || why)).slice(0, 130); console.error(why && (why.stack || why)); if (!net || solo || said.has(m) || said.size >= 3) return; said.add(m);
     const e = {g: G.name, m, n: boots, t: net.db.serverTimestamp(), ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+/g, "").slice(0, 90)};
     net.db.update(net.me, {err: e}).catch(() => {});
     // 모든 반의 오류를 한곳에도 모은다(escape/0errlg): 수업 코드를 몰라도 tests/errlog.mjs 로 읽을 수 있게. 이 자리는 누구나 읽을 수 있으므로 학생 이름·번호·수업 코드는 넣지 않는다
     net.db.update(net.db.ref(net.d, `escape/0errlg/${net.uid}`), {name: "log", no: 0, [`e/${Date.now()}`]: {...e, mem: navigator.deviceMemory || 0, px: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, q: Q, gi: i}}).catch(() => {}); }; /* name·no는 DB 규칙이 요구하는 칸 */
-  const retry = async why => { report(why); if (done || busy) return; if (++boots > 2) return oops(why); busy = true;
+  const retry = async why => { report(why, /webgl/i.test(String(why)) ? "E2" : "E1"); if (done || busy) return; if (++boots > 2) return oops(why); busy = true;
     try { game && game.stop && game.stop(); } catch {} game = null; offs.splice(0).forEach(f => f()); ui.innerHTML = ""; errN = 0;
     if (is3) { try { ctx.renderer.dispose(); } catch {} Q = Math.max(.5, Math.min(Q, .75)); try { sessionStorage.partyQ = Q; } catch {} /* 3D 화면이 꺼졌으면 메모리가 모자란 것 → 해상도를 낮춰 다시 */
       try { three3 = await getThree(); } catch (e) { busy = false; return oops(e); } cv3 = $("cv3"); cv3.hidden = false; }
     busy = false; if (done) return; setup(); ctx.toast("화면을 다시 불러왔어요 — 점수는 그대로예요", false); };
-  const oops = why => { report(why); if (ui.querySelector(".oops")) return; game = null; ui.insertAdjacentHTML("beforeend", `<div class="oops"><b>😵</b>이 게임에 문제가 생겼어요.<br>지금까지 점수는 그대로예요 — 다음 게임을 기다려요!</div>`); };
+  const oops = why => { report(why, "E3"); if (ui.querySelector(".oops")) return; game = null; ui.insertAdjacentHTML("beforeend", `<div class="oops"><b>😵</b>이 게임에 문제가 생겼어요.<br>지금까지 점수는 그대로예요 — 다음 게임을 기다려요!<br><small>코드 E3</small></div>`); };
   let game = null, three3 = null;
-  if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["catch", "tower", "fiber", "cross"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요", false); } }
+  if (G.view === "3D") { try { three3 = await getThree(); } catch (e) { console.error(e); const alt = ["catch", "tower", "fiber", "cross"]; G = GAMES[alt[Math.abs(i) % alt.length]]; ctx.toast("이 기기는 3D를 쓸 수 없어 다른 게임으로 바꿨어요 (E4)", false); mark("E4", "3D를 쓸 수 없어 다른 게임으로 바꿈: " + String(e && e.message || e).slice(0, 60), gid); } }
   const is3 = G.view === "3D"; cv3 = $("cv3"); cv.hidden = is3; cv3.hidden = !is3;
   // 안내 띠가 양옆 칩 자리(약 276px)를 덮을 만큼 넓으면 칩을 띠 아래로 내린다(휴대폰 세로 화면 등)
   const top = () => { const r = $("banner").getBoundingClientRect(); TOP.b = r.width ? Math.round(r.bottom) : 50; TOP.y = r.width && (r.left < 276 || r.right > innerWidth - 276) ? TOP.b + 6 : 54; $("gui").style.setProperty("--top", TOP.y + "px"); };
@@ -171,7 +182,7 @@ async function play(i, gid, endAt) {
     if (FPS) { fpsN++; if (t - fpsT > 1000) { $("net").textContent = `${fpsN}fps · 계산 ${(upMs / fpsN).toFixed(1)}ms · 그리기 ${(drMs / fpsN).toFixed(1)}ms · 통신 ${netN}번 ${netMs.toFixed(0)}ms/초` + (is3 ? ` · ${ctx.renderer.info.render.calls}번 그림` : ""); console.log("FPS", G.name, Object.keys(roomV).length + "명", $("net").textContent); fpsN = 0; fpsT = t; upMs = drMs = netMs = netN = 0; } } /* 주소에 ?fps=1 을 붙이면 성능 표시 */
     const left = Math.max(0, Math.ceil((endAt - now()) / 1000)); const tv = left >= 60 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : `⏱ ${left}`, bv = Math.round(Math.min(100, (1 - (endAt - now()) / (playLen(gid) * 1000)) * 100)); if (tv !== timerV) $("timer").textContent = timerV = tv; if (bv !== barV) $("bar").style.width = (barV = bv) + "%"; /* 화면 글자는 바뀔 때만 고친다 */
     if (now() >= endAt) return stopGame(); raf = requestAnimationFrame(frame); };
-  stopGame = () => { if (done) return; done = true; cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
+  stopGame = () => { if (done) return; done = true; alive(null); cancelAnimationFrame(raf); offs.forEach(f => f()); try { game && game.stop && game.stop(); } catch {} ui.innerHTML = "";
     if (is3) { ctx.scene.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); try { ctx.renderer.dispose(); ctx.renderer.forceContextLoss(); } catch {} }
     running = -1; stopGame = null; $("pexit").hidden = $("ptag").hidden = true; music("");
     if (prac) { prac = false; const sc = cur; cur = 0; if (!plan()) { lobby(); $("lb-prac-note").textContent = `방금 연습 ⭐ ${sc}점 · 연습 점수는 순위에 안 들어가요 · 선생님이 시작하면 바로 넘어가요`; } return; }
