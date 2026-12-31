@@ -10,7 +10,7 @@ import * as S from "./scenery.js";
 const BOTS = ["번개봇", "질주봇", "터보봇", "로켓봇", "바람봇"];
 // 아이템은 순위에 따라 나올 확률이 다르다(숫자 = 가중치). 앞쪽은 지키고 달아나는 것(방패·부스터·기름), 뒤쪽은 따라잡는 것(자석·번개·무적).
 // 번개는 여럿이 한꺼번에 느려지는 아이템이라 드물게: 앞쪽 1/3에는 안 나오고, 가운데 약 5%, 뒤쪽 약 12%.
-const ITEM_W = {front: {b: 3, s: 3, o: 2, q: 2, t: 1}, mid: {b: 3, s: 2, o: 2, q: 2, t: 1, m: 1.4, z: .6}, back: {b: 2, t: 2, m: 3.5, q: 2, s: 1, z: 1.5}};
+const ITEM_W = {front: {b: 3, s: 3, o: 2, q: 2, t: 1}, mid: {b: 3, s: 2, o: 2, q: 2, t: 1, m: 1.4, z: .3}, back: {b: 2, t: 2, m: 3.5, q: 2, s: 1, z: .6}};
 export const itemTable = (rank, n) => n < 2 ? ITEM_W.front : (rank - 1) / (n - 1) <= .34 ? ITEM_W.front : (rank - 1) / (n - 1) >= .66 ? ITEM_W.back : ITEM_W.mid; /* 혼자면 번개·자석이 쓸모없으니 front */
 const rollItem = (rank, n) => { const w = itemTable(rank, n); let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((r -= w[k]) <= 0) return k; return "b"; };
 const ZAP_REACH = 5, ZAP_SAFE = 5; /* 번개는 쓴 사람 바로 앞 5명까지만 맞고, 한 번 맞으면 5초 동안은 다시 안 맞는다 */
