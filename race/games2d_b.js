@@ -145,7 +145,7 @@ export const G2B = {
   tower: {topic: "c", name: "통신탑 쌓기", icon: "🗼", view: "2D", bg: "city", how: "크레인에 매달린 <b>철탑 조각</b>이 좌우로 흔들려요. 탑 바로 위에 왔을 때 <b>화면을 탭</b>해서 떨어뜨려요! 딱 맞게 쌓을수록 점수가 커요. 통신탑은 <b>높을수록 전파가 멀리</b> 가요. 중간에 나오는 퀴즈도 맞혀 보세요.", start(c) {
     let stack = [0], sw = 0, dir = 1, drop = null, streak = 0, camY = 0, miss = 0, fx = [];
     const fire = () => { if (!drop) { drop = {x: sw, y: 0, vy: 0}; sfx("tap"); } }; c.on(window, "pointerdown", e => { if (!e.target.closest("button")) fire(); }); c.on(window, "keydown", e => { if (e.code === "Space") fire(); });
-    const quiz = quizPop(c, 15);
+    const quiz = quizPop(c, 15, true);
     return {update(dt, t) { quiz(dt);
       const g = c.g, w = c.W(), h = c.H(), sh = h * .15, sW = sh * .44, top = stack[stack.length - 1], n = stack.length - 1, amp = Math.min(w * .36, sW * 3.4), spd = 1.1 + Math.min(n, 12) * .12;
       if (!drop) { sw += dir * spd * dt; if (Math.abs(sw) > 1) { sw = Math.sign(sw); dir = -dir; } }
