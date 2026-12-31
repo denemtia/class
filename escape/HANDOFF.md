@@ -6,6 +6,10 @@
 - 수업에서 들어온 증상. 게임 캔버스는 `touch-action:none`이라 두 손가락 동작을 받지 않으므로, 버튼·글자 위에서 한번 확대되면 줄일 방법이 없다. iOS 사파리는 뷰포트의 `maximum-scale`을 무시하고 확대를 허용한다.
 - 고침: `index.html` 뷰포트에 `user-scalable=no`, `html,body`의 `touch-action`을 `manipulation`→`pan-x pan-y`(두 손가락 확대·두 번 두드려 확대 막음, 목록 스크롤은 유지). `mp.js` — `gesturestart` 막기(iOS), `visualViewport` 배율이 1을 넘으면 뷰포트 메타를 잠깐 바꿔 원래 크기로 되돌림.
 - 확인 한계: Chrome 휴대폰 흉내에서는 고치기 전에도 확대가 안 돼(배율 1 유지) 증상을 재현하지 못했다. 실제 아이폰·갤럭시에서 확인 필요. run.mjs PARTY PASS(다른 동작 안 깨짐). escape/ 미변경이라 escape 테스트 미실행.
+## 2026-12-31 기술 파티: 이어달리기에서 모든 기기가 멈춤 (PR relay-empty-team, 수업 중 긴급 반영)
+- 12/31 10:31 수업에서 20대가 동시에 이어달리기에서 `Cannot read properties of undefined (reading 'ava')`(사파리 `rn.ava`). 오류 기록으로 확인.
+- 원인: `games2d_b.js` 이어달리기가 팀마다 주자를 그릴 때 팀 명단이 비어 있으면(`arr[sum % 0]`) 멈춘다. 12명 이상이면 4팀인데, 게임이 막 시작돼 다른 학생이 아직 안 보이거나 그 팀에 해당하는 번호가 없으면 빈 팀이 생긴다.
+- 고침: 빈 팀은 주자를 그리지 않는다. 문법 확인만 하고 바로 반영(수업 중). 반영 뒤 팀 게임 시험 결과는 대화 기록 참고.
 
 ## 2026-12-31 기술 파티: 카트가 시작하자마자 모든 기기에서 "문제가 생겼어요" (PR kart-stale-pos)
 - 증상: 12/31 09:35 수업에서 20대가 3초 사이에 한꺼번에 카트에서 `Cannot read properties of undefined (reading 'tx')`(사파리는 `a.tx`). 다시 띄우기 1번으로 대부분 넘어갔다. 오류 기록(`race/tests/errlog.mjs`)으로 확인.
