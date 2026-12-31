@@ -182,7 +182,7 @@ export const GLIVE = {
         gave += sp * dt; if (gave >= 10) { c.add(Math.floor(gave / 10) * 5); gave %= 10; }
         c.send && c.send({d: Math.round((tot0 + d) * 10) / 10, b: Math.round(tot0 * 10) / 10, c: cut ? 1 : 0, x: Math.round(x * 10) / 10, s: Math.round(sp), t: c.now(), o: myOil, z: myZap});
         // 상대 위치 + 상대가 뿌린 기름
-        let ps = c.peers ? c.peers().filter(p => p.rp) : [];
+        let ps = c.peers ? c.peers().filter(p => p.rp && Number.isFinite(p.rp.d)) : []; /* 위치가 숫자가 아닌 기록(다른 게임이 남긴 것 등)은 건너뛴다. 그대로 쓰면 트랙 자리를 못 찾아 모든 기기가 멈춘다 */
         if (!c.live || ps.length < 2) ps = [...ps, ...bots.slice(0, c.live ? 3 : bots.length).map(b => { b.bot.v += (BASE * (.8 + Math.random() * .45) - b.bot.v) * dt * .5; if (hold > .7) b.bot.v = 0; b.bot.d += b.bot.v * dt; b.bot.ph += dt * .5; return {...b, rp: {d: b.bot.d, b: tot0, x: b.bot.x + Math.sin(b.bot.ph) * 3, s: b.bot.v, t: c.now()}}; })];
         const all = [{uid: "me", name: "나", d: tot0 + d, l: d}];
         for (const p of ps) { const r = rivalObj(p), pd = p.rp.d + (p.rp.s || 0) * Math.max(0, Math.min(2, (c.now() - (p.rp.t || c.now())) / 1000));
