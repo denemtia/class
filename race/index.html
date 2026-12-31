@@ -100,6 +100,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 .tyquiz button,.doors button{font-family:inherit}
 .mcard{font-family:inherit;box-shadow:0 5px 0 #2a1480}
 #mates b,#mates span{font-family:inherit;font-size:13px;border:2px solid #ffffff33}
+@media (max-width:560px) and (orientation:portrait){#mates{top:calc(52px + env(safe-area-inset-top))}#mates span{display:none}} /* 세로 휴대폰: 순위 목록(1~5등)이 판·팀 표시·화물 칸을 가려서, 내 등수만 시계 밑에 남긴다 */
 #rs-score,#en-score{font-size:clamp(70px,16vw,120px);color:#ffe66d;-webkit-text-stroke:3px #5a2a00;paint-order:stroke fill;text-shadow:0 7px 0 #5a2a00,0 0 30px #ffd93d99;animation:pop .5s}
 #rs-icon{font-size:80px}#res>p:not([id]){font-size:24px}
 #again{font-family:inherit}
@@ -108,7 +109,7 @@ input:focus{outline:none;border-color:#ffd93d;box-shadow:0 0 0 4px #ffd93d55}
 .osdx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px;color:#7dffb0aa;pointer-events:none!important;z-index:1}
 .opts2{position:absolute;left:0;right:0;bottom:calc(128px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:14px;pointer-events:none!important;z-index:2}.opts2 span{font-size:20px;color:#fff;padding:6px 16px;border-radius:14px;border:3px solid #fff}.opts2 .a{background:#d93a52}.opts2 .b{background:#2f62d9}
 #gui .tyquiz{z-index:3;top:150px}
-@media (max-aspect-ratio:4/5){#gui .tyquiz:not(.up){top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:8px;right:8px;width:auto;padding:8px 10px;gap:5px;flex-direction:row;flex-wrap:wrap;align-items:center}#gui .tyquiz:not(.up) p{font-size:13px}#gui .tyquiz:not(.up) b{flex:1 1 60%;font-size:15px}#gui .tyquiz:not(.up) button{flex:1 1 30%;min-height:44px;padding:6px 4px;font-size:15px}} /* 세로 휴대폰: 보너스 퀴즈를 판 위(왼쪽 위)가 아니라 맨 아래에 깐다. 위에 뜨면 통신국·집·탑을 가린다 */
+@media (max-aspect-ratio:4/5){#gui .tyquiz:not(.up):not(.landq){top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:8px;right:8px;width:auto;padding:8px 10px;gap:5px;flex-direction:row;flex-wrap:wrap;align-items:center}#gui .tyquiz:not(.up):not(.landq) p{font-size:13px}#gui .tyquiz:not(.up):not(.landq) b{flex:1 1 60%;font-size:15px}#gui .tyquiz:not(.up):not(.landq) button{flex:1 1 30%;min-height:44px;padding:6px 4px;font-size:15px}} /* 세로 휴대폰: 보너스 퀴즈를 판 위(왼쪽 위)가 아니라 맨 아래에 깐다. 위에 뜨면 통신국·집·탑을 가린다 */
 /* 교통 타이쿤: 살 수 있을 때만 버튼이 밝게 빛나고, 문제 상자는 왼쪽 아래(교차로를 안 가리게) */
 /* 카트 레이싱: 아이템·드리프트 버튼, 문제 띠 */
 .kbtn{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));width:min(22vw,112px);height:min(22vw,112px);border-radius:50%;border:5px solid #fff;font-size:min(9vw,44px);line-height:1;color:#fff;box-shadow:0 7px 0 #0008;touch-action:none}.kbtn small{display:block;font-size:12px;font-weight:800;margin-top:2px}
