@@ -185,9 +185,8 @@ async function play(i, gid, endAt) {
 
 // 점수 효과: 크게 얻으면 +N이 떠오르고, 잃으면 화면이 흔들린다
 function fx(n) { const g = $("game"); if (n >= 20) { const e = document.createElement("i"); e.className = "pop"; e.textContent = "+" + n; g.appendChild(e); setTimeout(() => e.remove(), 850); } else if (n < 0) { g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); } }
-// 화면 확대 막기: 게임 화면(캔버스)은 두 손가락 동작을 받지 않아, 한번 확대되면 다시 줄일 수 없다. 확대 자체를 막고, 그래도 확대됐으면 원래 크기로 되돌린다
+// 화면 확대 막기: 게임 화면(캔버스)은 두 손가락 동작을 받지 않아, 한번 확대되면 다시 줄일 수 없다. 확대 자체를 막는다(뷰포트·touch-action·아래 gesturestart)
 addEventListener("gesturestart", e => e.preventDefault()); /* iOS 사파리는 뷰포트 설정을 무시하고 두 손가락 확대를 허용한다 */
-{ const vv = window.visualViewport, m = document.querySelector("meta[name=viewport]"); let busy = false; vv && vv.addEventListener("resize", () => { if (vv.scale <= 1.01 || busy) return; busy = true; const c = m.content; m.content = "width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no"; setTimeout(() => { m.content = c; busy = false; }, 400); }); }
 addEventListener("unhandledrejection", e => { console.error(e.reason); e.preventDefault(); });
 // 시작
 $("pexit").onclick = () => stopGame && stopGame();
