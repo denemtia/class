@@ -93,7 +93,7 @@ function tick() {
   if (el < 0) return countdown(-el);
   if (i >= P.plan.length || (host && host.phase === "end")) return end(P);
   const gid = P.plan[i], G = GAMES[gid] || GAMES.catch; // 모르는 게임 이름(옛 판)이면 기본 게임으로
-  S.gi = i;
+  if (S.gi !== i && net && !prac && !solo) net.db.update(net.me, {rp: null}).catch(() => {}); S.gi = i; /* 게임이 바뀌는 순간 한 번, 앞 게임에서 보낸 위치(rp)를 지운다. 남아 있으면 새 게임 번호와 함께 다른 기기에 보여, 모양이 다른 값을 읽은 게임이 멈춘다(12/31 카트) */
   if (sub < TL.ready) return ready(i, G, TL.ready - sub);
   if (sub < TL.ready + TL.how) return how(i, G, TL.ready + TL.how - sub);
   if (sub < TL.ready + TL.how + len) { if (running !== i && !(i in (S.gs || {}))) play(i, gid, P.t0 + (start + TL.ready + TL.how + len) * 1000); return; }
